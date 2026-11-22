@@ -84,37 +84,6 @@ button, [role="button"], a, input, select, textarea {
   cursor: pointer;
 }
 
-/* Picture-in-Picture Floating Mode Layout Guard (Active ONLY in PiP) */
-.pip-mode-active {
-  overflow: hidden !important;
-  width: 100vw !important;
-  height: 100vh !important;
-}
-
-.pip-mode-active #root {
-  zoom: 0.46 !important;
-  width: 390px !important;
-  min-width: 390px !important;
-  max-width: 390px !important;
-  overflow: hidden !important;
-  transform-origin: top left !important;
-}
-
-/* In PiP mode, prevent horizontal wrapping and ensure header/nav span full 390px canvas */
-.pip-mode-active nav,
-.pip-mode-active header,
-.pip-mode-active footer {
-  width: 390px !important;
-  max-width: 390px !important;
-  white-space: nowrap !important;
-}
-
-.pip-mode-active nav span,
-.pip-mode-active header span {
-  display: inline-block;
-  white-space: nowrap;
-}
-
 /* Custom Global Scrollbar */
 ::-webkit-scrollbar {
   width: 6px;

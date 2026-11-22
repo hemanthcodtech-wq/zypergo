@@ -82,28 +82,6 @@ export default function App() {
     };
   }, []);
 
-  // Sync Activity/Window dimensions with WebView to trigger PiP miniature scaling
-  useEffect(() => {
-    const handleDimensions = ({ window: win, screen: scr }) => {
-      const isPip = win.width < scr.width * 0.85 || win.height < scr.height * 0.75;
-      if (webViewRef.current) {
-        webViewRef.current.injectJavaScript(`
-          (function() {
-            try {
-              if (window.__setPipState) {
-                window.__setPipState(${isPip}, ${win.width}, ${win.height});
-              }
-            } catch (e) {}
-          })();
-          true;
-        `);
-      }
-    };
-
-    const sub = Dimensions.addEventListener('change', handleDimensions);
-    return () => sub?.remove?.();
-  }, []);
-
   // Suppress browser "The page at https://zypergo.com says:" alert dialogs in WebView
   const INJECTED_SUPPRESS_ALERTS = `
     (function() {
@@ -424,33 +402,7 @@ export default function App() {
     <SafeAreaView style={styles.container}>
       <StatusBar barStyle="dark-content" backgroundColor="#FFFFFF" translucent={false} />
 
-      <View 
-        style={styles.webViewContainer}
-        onLayout={(e) => {
-          try {
-            const { width, height } = e.nativeEvent.layout;
-            const scr = Dimensions.get('screen');
-            const isPip = width < scr.width * 0.8 || height < scr.height * 0.7;
-            if (webViewRef.current) {
-              webViewRef.current.injectJavaScript(`
-                (function() {
-                  try {
-                    if (window.__setPipState) {
-                      window.__setPipState(${isPip}, ${width}, ${height});
-                    }
-                    if (${isPip}) {
-                      document.body.classList.add('pip-mode-active');
-                    } else {
-                      document.body.classList.remove('pip-mode-active');
-                    }
-                  } catch (e) {}
-                })();
-                true;
-              `);
-            }
-          } catch (err) {}
-        }}
-      >
+      <View style={styles.webViewContainer}>
         <WebView
           ref={webViewRef}
           source={{ uri: currentUrl }}
