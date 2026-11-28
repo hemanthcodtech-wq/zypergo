@@ -1633,68 +1633,56 @@ export default function BookingFlow() {
                       </label>
                     </div>
 
-                    {/* Pickup Time - From Time and End Time Options */}
+                    {/* Pickup Time - Preset Slot Buttons */}
                     <div>
                       <div className="flex items-center justify-between mb-2">
-                        <h3 className="text-sm font-black text-slate-900">Pickup Time Window</h3>
-                        <span className="text-[11px] font-bold text-slate-500">
-                          Window: <span className="text-[#0052CC] font-black">{formData.pickupTimeSlot || '09:00 AM - 12:00 PM'}</span>
-                        </span>
+                        <h3 className="text-sm font-black text-slate-900">Pickup Time Slot</h3>
+                        {formData.pickupTimeSlot && (
+                          <span className="text-[11px] font-bold text-slate-500">
+                            Selected: <span className="text-[#0052CC] font-black">{formData.pickupTimeSlot}</span>
+                          </span>
+                        )}
                       </div>
 
-                      <div className="bg-slate-50 border border-slate-200 rounded-2xl p-4 shadow-2xs space-y-3.5">
-                        <div className="grid grid-cols-2 gap-3">
-                          {/* From Time Input */}
-                          <div className="bg-white p-3 rounded-xl border border-slate-200 shadow-2xs">
-                            <label className="text-[10px] font-black text-slate-500 uppercase block mb-1.5">
-                              From Time
-                            </label>
-                            <div className="flex items-center gap-2">
-                              <Clock size={16} className="text-[#0052CC] shrink-0" />
-                              <input 
-                                type="time"
-                                value={formData.pickupFromTime || '09:00'}
-                                onChange={(e) => {
-                                  const newFrom = e.target.value;
-                                  const from12 = formatTime12h(newFrom);
-                                  const end12 = formatTime12h(formData.pickupEndTime || '12:00');
-                                  setFormData(prev => ({
-                                    ...prev,
-                                    pickupFromTime: newFrom,
-                                    pickupTimeSlot: from12 + ' - ' + end12
-                                  }));
-                                }}
-                                className="w-full text-xs font-black text-slate-900 bg-transparent outline-none cursor-pointer"
-                              />
-                            </div>
-                          </div>
-
-                          {/* End Time Input */}
-                          <div className="bg-white p-3 rounded-xl border border-slate-200 shadow-2xs">
-                            <label className="text-[10px] font-black text-slate-500 uppercase block mb-1.5">
-                              End Time
-                            </label>
-                            <div className="flex items-center gap-2">
-                              <Clock size={16} className="text-[#0052CC] shrink-0" />
-                              <input 
-                                type="time"
-                                value={formData.pickupEndTime || '12:00'}
-                                onChange={(e) => {
-                                  const newEnd = e.target.value;
-                                  const from12 = formatTime12h(formData.pickupFromTime || '09:00');
-                                  const end12 = formatTime12h(newEnd);
-                                  setFormData(prev => ({
-                                    ...prev,
-                                    pickupEndTime: newEnd,
-                                    pickupTimeSlot: from12 + ' - ' + end12
-                                  }));
-                                }}
-                                className="w-full text-xs font-black text-slate-900 bg-transparent outline-none cursor-pointer"
-                              />
-                            </div>
-                          </div>
-                        </div>
-
+                      <div className="grid grid-cols-2 gap-2.5">
+                        {(() => {
+                          let slots = [
+                            { label: '9 AM - 12 PM', from: '09:00', to: '12:00' },
+                            { label: '12 PM - 3 PM', from: '12:00', to: '15:00' },
+                            { label: '3 PM - 6 PM', from: '15:00', to: '18:00' },
+                            { label: '6 PM - 9 PM', from: '18:00', to: '21:00' }
+                          ];
+                          try {
+                            const stored = localStorage.getItem('zypergo_pickup_time_slots');
+                            if (stored) {
+                              const parsed = JSON.parse(stored);
+                              const enabled = parsed.filter(s => s.isEnabled);
+                              if (enabled.length > 0) slots = enabled;
+                            }
+                          } catch (e) {}
+                          return slots.map(slot => (
+                            <button
+                              key={slot.label}
+                              type="button"
+                              onClick={() => {
+                                setFormData(prev => ({
+                                  ...prev,
+                                  pickupFromTime: slot.from,
+                                  pickupEndTime: slot.to,
+                                  pickupTimeSlot: slot.label
+                                }));
+                              }}
+                              className={`py-3 px-3 rounded-2xl text-xs font-black border-2 transition-all cursor-pointer text-center flex items-center justify-center gap-1.5 ${
+                                formData.pickupTimeSlot === slot.label
+                                  ? 'bg-[#0052CC] border-[#0052CC] text-white shadow-md scale-[1.02]'
+                                  : 'bg-white border-slate-200 text-slate-700 hover:border-[#0052CC] hover:text-[#0052CC] hover:bg-blue-50'
+                              }`}
+                            >
+                              <Clock size={12} className="shrink-0" />
+                              {slot.label}
+                            </button>
+                          ));
+                        })()}
                       </div>
                     </div>
                   </div>
