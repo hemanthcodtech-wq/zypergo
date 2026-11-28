@@ -209,7 +209,11 @@ export default function RiderTaskFlow({ activeJob, onCompleteJob }) {
                       onClick={() => openTurnByTurnNavigation({
                         lat: activeJob.pickupLocation?.lat,
                         lng: activeJob.pickupLocation?.lng,
-                        address: activeJob.pickupLocation?.address || ''
+                        address: activeJob.pickupLocation?.address || '',
+                        orderId: activeJob._id,
+                        orderNumber: activeJob.trackingId || activeJob._id?.slice(-6)?.toUpperCase(),
+                        customerName: activeJob.sender?.name || activeJob.customerName || 'Customer',
+                        status: activeJob.status
                       })}
                       className="px-4 py-2 bg-blue-50 text-blue-600 hover:bg-blue-100 rounded-xl text-xs font-black flex items-center gap-1 w-fit transition-colors"
                     >
@@ -235,7 +239,11 @@ export default function RiderTaskFlow({ activeJob, onCompleteJob }) {
                       onClick={() => openTurnByTurnNavigation({
                         lat: isHubDrop ? activeJob.metadata?.sourceHub?.lat : activeJob.dropLocation?.lat,
                         lng: isHubDrop ? activeJob.metadata?.sourceHub?.lng : activeJob.dropLocation?.lng,
-                        address: isHubDrop ? (activeJob.metadata?.sourceHub?.addressLine1 || activeJob.metadata?.sourceHub?.name || 'ZyperGo Hub') : (activeJob.dropLocation?.address || '')
+                        address: isHubDrop ? (activeJob.metadata?.sourceHub?.addressLine1 || activeJob.metadata?.sourceHub?.name || 'ZyperGo Hub') : (activeJob.dropLocation?.address || ''),
+                        orderId: activeJob._id,
+                        orderNumber: activeJob.trackingId || activeJob._id?.slice(-6)?.toUpperCase(),
+                        customerName: activeJob.receiver?.name || activeJob.customerName || 'Customer',
+                        status: activeJob.status
                       })}
                       className="px-4 py-2 bg-blue-50 text-blue-600 hover:bg-blue-100 rounded-xl text-xs font-black flex items-center gap-1 w-fit transition-colors"
                     >
@@ -275,7 +283,11 @@ export default function RiderTaskFlow({ activeJob, onCompleteJob }) {
                     openTurnByTurnNavigation({
                       lat: activeJob.pickupLocation?.lat,
                       lng: activeJob.pickupLocation?.lng,
-                      address: activeJob.pickupLocation?.address || ''
+                      address: activeJob.pickupLocation?.address || '',
+                      orderId: activeJob._id,
+                      orderNumber: activeJob.trackingId || activeJob._id?.slice(-6)?.toUpperCase(),
+                      customerName: activeJob.sender?.name || activeJob.customerName || 'Customer',
+                      status: 'Rider On the Way'
                     });
                   }}
                   className="w-full bg-black hover:bg-slate-800 text-[#FFB703] font-black py-4 rounded-2xl text-sm flex justify-center items-center gap-2 shadow-md transition-all active:scale-[0.98] mb-3 border border-[#FFB703]/30 cursor-pointer"
@@ -328,7 +340,11 @@ export default function RiderTaskFlow({ activeJob, onCompleteJob }) {
                     openTurnByTurnNavigation({
                       lat: activeJob.dropLocation?.lat,
                       lng: activeJob.dropLocation?.lng,
-                      address: activeJob.dropLocation?.address || ''
+                      address: activeJob.dropLocation?.address || '',
+                      orderId: activeJob._id,
+                      orderNumber: activeJob.trackingId || activeJob._id?.slice(-6)?.toUpperCase(),
+                      customerName: activeJob.receiver?.name || activeJob.customerName || 'Customer',
+                      status: 'Out for Delivery'
                     });
                   }} 
                   disabled={otp.length !== 4 || loading}
@@ -425,7 +441,11 @@ export default function RiderTaskFlow({ activeJob, onCompleteJob }) {
                     openTurnByTurnNavigation({
                       lat: isHubDrop ? activeJob.metadata?.sourceHub?.lat : activeJob.dropLocation?.lat,
                       lng: isHubDrop ? activeJob.metadata?.sourceHub?.lng : activeJob.dropLocation?.lng,
-                      address: isHubDrop ? (activeJob.metadata?.sourceHub?.addressLine1 || activeJob.metadata?.sourceHub?.name || 'ZyperGo Hub') : (activeJob.dropLocation?.address || '')
+                      address: isHubDrop ? (activeJob.metadata?.sourceHub?.addressLine1 || activeJob.metadata?.sourceHub?.name || 'ZyperGo Hub') : (activeJob.dropLocation?.address || ''),
+                      orderId: activeJob._id,
+                      orderNumber: activeJob.trackingId || activeJob._id?.slice(-6)?.toUpperCase(),
+                      customerName: activeJob.receiver?.name || activeJob.customerName || 'Customer',
+                      status: activeJob.status || 'Out for Delivery'
                     });
                   }}
                   className="w-full bg-blue-600 hover:bg-blue-700 text-white font-black py-4 rounded-2xl text-base flex justify-center items-center gap-2 mb-3 shadow-md transition-all active:scale-[0.98] cursor-pointer"

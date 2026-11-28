@@ -133,8 +133,16 @@ export default function RiderHistory({ user }) {
     setOngoingRides(prev => prev.map(r => r._id === ride._id ? { ...r, status: 'Rider On the Way' } : r));
     setAllRides(prev => prev.map(r => r._id === ride._id ? { ...r, status: 'Rider On the Way' } : r));
 
-    // Instant Navigation launch
-    openTurnByTurnNavigation({ lat, lng, address: pickupAddr });
+    // Instant Navigation launch with Rapido-Style Floating PiP metadata
+    openTurnByTurnNavigation({
+      lat,
+      lng,
+      address: pickupAddr,
+      orderId: ride._id,
+      orderNumber: ride.trackingId || ride._id?.slice(-6)?.toUpperCase(),
+      customerName: ride.sender?.name || ride.customerName || 'Customer',
+      status: 'Rider On the Way'
+    });
     setActionSuccessNotice('Starting Turn-by-Turn Navigation to Pickup!');
     setTimeout(() => setActionSuccessNotice(''), 3000);
 
@@ -195,7 +203,15 @@ export default function RiderHistory({ user }) {
         const dropLat = ride.dropLocation?.lat;
         const dropLng = ride.dropLocation?.lng;
         const dropAddr = ride.dropLocation?.address || '';
-        openTurnByTurnNavigation({ lat: dropLat, lng: dropLng, address: dropAddr });
+        openTurnByTurnNavigation({
+          lat: dropLat,
+          lng: dropLng,
+          address: dropAddr,
+          orderId: ride._id,
+          orderNumber: ride.trackingId || ride._id?.slice(-6)?.toUpperCase(),
+          customerName: ride.receiver?.name || ride.customerName || 'Customer',
+          status: 'In Transit'
+        });
       }
     } catch (err) {
       const errMsg = err.response?.data?.error || 'Invalid OTP. Please check with customer and try again.';
@@ -212,8 +228,16 @@ export default function RiderHistory({ user }) {
     const lat = ride.dropLocation?.lat;
     const lng = ride.dropLocation?.lng;
 
-    // Instant Navigation on first touch
-    openTurnByTurnNavigation({ lat, lng, address: dropAddr });
+    // Instant Navigation on first touch with Rapido-Style Floating PiP metadata
+    openTurnByTurnNavigation({
+      lat,
+      lng,
+      address: dropAddr,
+      orderId: ride._id,
+      orderNumber: ride.trackingId || ride._id?.slice(-6)?.toUpperCase(),
+      customerName: ride.receiver?.name || ride.customerName || 'Customer',
+      status: 'In Transit'
+    });
     setActionSuccessNotice('Starting Turn-by-Turn Navigation to Drop Location!');
     setTimeout(() => setActionSuccessNotice(''), 3500);
 

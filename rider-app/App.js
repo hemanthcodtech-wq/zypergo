@@ -57,6 +57,9 @@ export default function App() {
   const [showGpsModal, setShowGpsModal] = useState(false);
   const [gpsDenied, setGpsDenied] = useState(false);
 
+  // Rapido-Style Floating PiP Navigation Overlay Order State
+  const [floatingPipOrder, setFloatingPipOrder] = useState(null);
+
   // Check & Prompt GPS Location on Captain App Launch
   useEffect(() => {
     async function checkGps() {
@@ -367,8 +370,34 @@ export default function App() {
         return;
       }
       if (data?.type === 'OPEN_NAVIGATION') {
-        const { lat, lng, address } = data;
+        const { lat, lng, address, orderId, orderNumber, customerName, status } = data;
         const hasCoords = lat !== null && lng !== null && lat !== undefined && lng !== undefined && !isNaN(Number(lat)) && !isNaN(Number(lng)) && Number(lat) !== 0 && Number(lng) !== 0;
+
+        // Activate Rapido-Style Floating PiP Overlay Order
+        setFloatingPipOrder({
+          id: orderId || 'ORDER',
+          orderNumber: orderNumber || '402',
+          name: customerName || 'Customer',
+          address: address || '',
+          lat: hasCoords ? Number(lat) : null,
+          lng: hasCoords ? Number(lng) : null,
+          status: status || 'enroute'
+        });
+
+        // Trigger High-Priority Sticky Notification for Foreground Background GPS Streaming
+        Notifications.scheduleNotificationAsync({
+          identifier: 'CAPTAIN_NAVIGATION_OVERLAY',
+          content: {
+            title: '🚚 Live Navigation Active',
+            body: `Navigating to ${customerName || 'Customer'} - Order #${orderNumber || '402'}. Tap to return to Captain Dashboard.`,
+            sticky: true,
+            autoDismiss: false,
+            priority: Notifications.AndroidNotificationPriority.MAX,
+            sound: false,
+            data: { screen: 'delivery' }
+          },
+          trigger: null
+        }).catch(() => {});
         
         if (hasCoords) {
           const navUrl = `google.navigation:q=${Number(lat)},${Number(lng)}&mode=d`;
@@ -596,6 +625,119 @@ export default function App() {
           </View>
         )}
       </View>
+
+      {/* RAPIDO-STYLE FLOATING PiP OVERLAY CARD */}
+      {floatingPipOrder && (
+        <View style={styles.floatingPipCard}>
+          {/* Header Bar */}
+          <View style={styles.floatingPipHeader}>
+            <View style={styles.floatingPipLiveRow}>
+              <View style={styles.floatingPipPulseDot} />
+              <Text style={styles.floatingPipLiveText}>Captain App</Text>
+              <Text style={styles.floatingPipGpsTag}>• LIVE GPS</Text>
+            </View>
+
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+              <TouchableOpacity
+                onPress={() => {
+                  const navUrl = `https://www.google.com/maps/dir/?api=1&destination=${floatingPipOrder.lat},${floatingPipOrder.lng}&travelmode=driving`;
+                  Linking.openURL(navUrl).catch(() => {});
+                }}
+                hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+                style={styles.floatingPipMapsIconBtn}
+              >
+                <Text style={styles.floatingPipMapsIconText}>↗ Maps</Text>
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                onPress={() => setFloatingPipOrder(null)}
+                hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+                style={styles.floatingPipCloseBtn}
+              >
+                <Text style={{ color: '#94A3B8', fontSize: 13, fontWeight: '700' }}>✕</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+
+          {/* Clickable Card Body -> Returns to Captain Dashboard */}
+          <TouchableOpacity
+            style={styles.floatingPipBody}
+            onPress={() => {
+              if (webViewRef.current) {
+                webViewRef.current.injectJavaScript(`
+                  (function() {
+                    window.scrollTo({ top: 0, behavior: 'smooth' });
+                  })();
+                  true;
+                `);
+              }
+            }}
+            activeOpacity={0.88}
+          >
+            <View style={{ flex: 1, marginRight: 12 }}>
+              <Text style={styles.floatingPipOrderTitle} numberOfLines={1}>
+                {floatingPipOrder.name} - Order #{floatingPipOrder.orderNumber || floatingPipOrder.id}
+              </Text>
+              {floatingPipOrder.status === 'arrived' ? (
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 2 }}>
+                  <Text style={styles.floatingPipStatusArrived}>Arrived at Location</Text>
+                  <Text style={styles.floatingPipSubArrived}>• Awaiting Customer</Text>
+                </View>
+              ) : (
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 2 }}>
+                  <Text style={styles.floatingPipStatusEnroute}>Arriving Soon</Text>
+                  <Text style={styles.floatingPipSubEnroute}>• Live GPS Active</Text>
+                </View>
+              )}
+            </View>
+
+            {/* Interactive Pill Button: ARRIVED ➔ ✓ REACHED */}
+            <View style={{ justifyContent: 'center' }}>
+              {floatingPipOrder.status !== 'arrived' ? (
+                <TouchableOpacity
+                  style={styles.floatingPipArrivedBtn}
+                  onPress={() => {
+                    setFloatingPipOrder(prev => prev ? { ...prev, status: 'arrived' } : null);
+                    if (webViewRef.current) {
+                      webViewRef.current.injectJavaScript(`
+                        (function() {
+                          try {
+                            if (window.__onPipActionArrived) window.__onPipActionArrived();
+                          } catch(e) {}
+                        })();
+                        true;
+                      `);
+                    }
+                  }}
+                  activeOpacity={0.85}
+                >
+                  <Text style={styles.floatingPipArrivedBtnText}>ARRIVED</Text>
+                </TouchableOpacity>
+              ) : (
+                <TouchableOpacity
+                  style={styles.floatingPipReachedBtn}
+                  onPress={() => {
+                    setFloatingPipOrder(null);
+                    if (webViewRef.current) {
+                      webViewRef.current.injectJavaScript(`
+                        (function() {
+                          try {
+                            if (window.__onPipActionReached) window.__onPipActionReached();
+                          } catch(e) {}
+                        })();
+                        true;
+                      `);
+                    }
+                  }}
+                  activeOpacity={0.85}
+                >
+                  <Text style={styles.floatingPipReachedBtnText}>✓ REACHED</Text>
+                </TouchableOpacity>
+              )}
+            </View>
+          </TouchableOpacity>
+        </View>
+      )}
 
       {/* Turn on GPS Location Native Permission Modal */}
       <Modal
@@ -976,5 +1118,132 @@ const styles = StyleSheet.create({
     fontSize: 14,
     fontWeight: '800',
     color: '#FFFFFF',
+  },
+  floatingPipCard: {
+    position: 'absolute',
+    bottom: Platform.OS === 'ios' ? 24 : 16,
+    left: 14,
+    right: 14,
+    backgroundColor: '#0F172A',
+    borderRadius: 18,
+    paddingHorizontal: 16,
+    paddingTop: 12,
+    paddingBottom: 14,
+    borderWidth: 1.5,
+    borderColor: '#FFB703',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 8 },
+    shadowOpacity: 0.6,
+    shadowRadius: 16,
+    elevation: 25,
+    zIndex: 99999,
+  },
+  floatingPipHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 8,
+    borderBottomWidth: 1,
+    borderBottomColor: 'rgba(255, 255, 255, 0.1)',
+    paddingBottom: 6,
+  },
+  floatingPipLiveRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  floatingPipPulseDot: {
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+    backgroundColor: '#22C55E',
+  },
+  floatingPipLiveText: {
+    color: '#FFFFFF',
+    fontSize: 12,
+    fontWeight: '800',
+    letterSpacing: 0.3,
+  },
+  floatingPipGpsTag: {
+    color: '#FFB703',
+    fontSize: 10,
+    fontWeight: '800',
+    letterSpacing: 0.5,
+  },
+  floatingPipMapsIconBtn: {
+    backgroundColor: 'rgba(255, 183, 3, 0.15)',
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 6,
+    borderWidth: 1,
+    borderColor: 'rgba(255, 183, 3, 0.4)',
+  },
+  floatingPipMapsIconText: {
+    color: '#FFB703',
+    fontSize: 11,
+    fontWeight: '700',
+  },
+  floatingPipCloseBtn: {
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: 10,
+    backgroundColor: 'rgba(255, 255, 255, 0.1)',
+  },
+  floatingPipBody: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  floatingPipOrderTitle: {
+    color: '#FFFFFF',
+    fontSize: 14,
+    fontWeight: '800',
+    marginBottom: 2,
+  },
+  floatingPipStatusEnroute: {
+    color: '#FBBF24',
+    fontSize: 12,
+    fontWeight: '700',
+  },
+  floatingPipSubEnroute: {
+    color: '#94A3B8',
+    fontSize: 11,
+    fontWeight: '500',
+  },
+  floatingPipStatusArrived: {
+    color: '#22C55E',
+    fontSize: 12,
+    fontWeight: '700',
+  },
+  floatingPipSubArrived: {
+    color: '#CBD5E1',
+    fontSize: 11,
+    fontWeight: '500',
+  },
+  floatingPipArrivedBtn: {
+    backgroundColor: '#059669',
+    paddingHorizontal: 18,
+    paddingVertical: 10,
+    borderRadius: 24,
+    elevation: 4,
+  },
+  floatingPipArrivedBtnText: {
+    color: '#FFFFFF',
+    fontWeight: '900',
+    fontSize: 13,
+    letterSpacing: 0.5,
+  },
+  floatingPipReachedBtn: {
+    backgroundColor: '#2563EB',
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+    borderRadius: 24,
+    elevation: 4,
+  },
+  floatingPipReachedBtnText: {
+    color: '#FFFFFF',
+    fontWeight: '900',
+    fontSize: 12.5,
+    letterSpacing: 0.5,
   },
 });

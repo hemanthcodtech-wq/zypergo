@@ -65,6 +65,7 @@
       "favicon": "./assets/favicon.png"
     },
     "plugins": [
+      "./plugins/withPiP.js",
       [
         "@react-native-google-signin/google-signin",
         {

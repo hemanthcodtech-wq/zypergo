@@ -15,6 +15,8 @@ import { LayoutDashboard, Wallet, User as UserIcon, Clock, Settings, LogOut, Nav
 import MobileDeviceFrame from '../components/common/MobileDeviceFrame';
 import { getImageUrl } from '../utils/imageUrl';
 import { calculateBearing } from '../utils/mapVehicleIcons';
+import { openTurnByTurnNavigation } from '../utils/navigationHelper';
+import FloatingPipNavigationCard from '../components/common/FloatingPipNavigationCard';
 
 function RiderLayout({ children, onLogout, user }) {
   const navigate = useNavigate();
@@ -161,6 +163,44 @@ export default function RiderApp() {
     };
   }, []);
 
+  // Rapido-Style Floating PiP Navigation Overlay Order State
+  const [floatingNavOrder, setFloatingNavOrder] = useState(null);
+  const [currentGpsCoords, setCurrentGpsCoords] = useState(null);
+
+  // Sync navigation events and native PiP callbacks
+  useEffect(() => {
+    const handleNavStart = (e) => {
+      if (e.detail) {
+        setFloatingNavOrder({
+          id: e.detail.orderId,
+          orderNumber: e.detail.orderNumber,
+          name: e.detail.customerName,
+          address: e.detail.address,
+          latitude: e.detail.lat,
+          longitude: e.detail.lng,
+          status: e.detail.status || 'enroute'
+        });
+      }
+    };
+    window.addEventListener('zypergo_navigation_started', handleNavStart);
+
+    // Native App bridge when action buttons are clicked in native Floating PiP card
+    window.__onPipActionArrived = () => {
+      setFloatingNavOrder(prev => prev ? { ...prev, status: 'arrived' } : null);
+      window.dispatchEvent(new CustomEvent('rider_pip_arrived'));
+    };
+    window.__onPipActionReached = () => {
+      setFloatingNavOrder(null);
+      window.dispatchEvent(new CustomEvent('rider_pip_reached'));
+    };
+
+    return () => {
+      window.removeEventListener('zypergo_navigation_started', handleNavStart);
+      delete window.__onPipActionArrived;
+      delete window.__onPipActionReached;
+    };
+  }, []);
+
   // Persistent Global High-Accuracy GPS Tracker & 5-Second Real-Time Polling Engine
   useEffect(() => {
     const userId = user?._id || user?.id;
@@ -242,6 +282,7 @@ export default function RiderApp() {
       api.post('/rider/location', { userId, lat, lng, heading }).catch(() => {});
 
       // 3. Dispatch local event for instant dashboard UI update
+      setCurrentGpsCoords({ lat, lng });
       window.dispatchEvent(new CustomEvent('zypergo_gps_update', {
         detail: { lat, lng, heading }
       }));
@@ -523,6 +564,43 @@ export default function RiderApp() {
           </div>
           <span className="text-[10px] bg-slate-950 text-white px-2 py-0.5 rounded-md font-black">Enable</span>
         </div>
+      )}
+
+      {/* 3. Rapido-Style Floating PiP Navigation Overlay Card */}
+      {floatingNavOrder && (
+        <FloatingPipNavigationCard
+          order={floatingNavOrder}
+          currentCoords={currentGpsCoords}
+          onArrived={(order) => {
+            if (order.id) {
+              api.post(`/rider/jobs/${order.id}/update-status`, {
+                status: 'Arrived at Pickup',
+                reason: 'Captain arrived at pickup location.',
+                userId: user?._id || user?.id
+              }).catch(() => {});
+              window.dispatchEvent(new CustomEvent('rider_pip_arrived', { detail: { orderId: order.id } }));
+            }
+          }}
+          onReached={(order) => {
+            setFloatingNavOrder(null);
+            navigate(isPrefix ? '/rider/history' : '/history', { state: { activeTab: 'ongoing' } });
+          }}
+          onClose={() => setFloatingNavOrder(null)}
+          onOpenMaps={(order) => {
+            openTurnByTurnNavigation({
+              lat: order.latitude,
+              lng: order.longitude,
+              address: order.address,
+              orderId: order.id,
+              orderNumber: order.orderNumber,
+              customerName: order.name,
+              status: order.status
+            });
+          }}
+          onCardPress={() => {
+            navigate(isPrefix ? '/rider/history' : '/history', { state: { activeTab: 'ongoing' } });
+          }}
+        />
       )}
 
       {routesContent}
