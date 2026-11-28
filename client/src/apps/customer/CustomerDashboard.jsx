@@ -278,7 +278,7 @@ export default function CustomerDashboard() {
           <img 
             src="/images/logo.png" 
             alt="ZyperGo" 
-            className="h-10 md:h-11 w-auto max-w-[150px] object-contain cursor-pointer drop-shadow-xs transition-transform active:scale-95" 
+            className="h-7.5 sm:h-8 w-auto max-w-[110px] object-contain cursor-pointer drop-shadow-xs transition-transform active:scale-95" 
             onClick={() => navigate('/dashboard')}
           />
         </div>
