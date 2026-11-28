@@ -48,6 +48,16 @@ export default function CustomerDashboard() {
   const [user, setUser] = useState({ name: 'Customer' });
   const [recentOrders, setRecentOrders] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [unreadNotifCount, setUnreadNotifCount] = useState(() => {
+    try {
+      const stored = localStorage.getItem('zypergo_customer_notifications');
+      if (stored) {
+        const parsed = JSON.parse(stored);
+        return parsed.filter(n => n.unread).length;
+      }
+    } catch (e) {}
+    return 3;
+  });
   
   // User GPS coordinates (Defaults to Hyderabad, updates via GPS)
   const [userCoords, setUserCoords] = useState([17.3850, 78.4867]);
@@ -300,12 +310,15 @@ export default function CustomerDashboard() {
           {/* Notification Bell */}
           <button 
             onClick={() => navigate('/notifications')}
-            className="relative p-2 rounded-full text-slate-700 hover:bg-slate-50 transition-colors"
+            className="relative p-2 rounded-full text-slate-700 hover:bg-slate-50 transition-colors cursor-pointer"
+            title="Notifications"
           >
             <Bell size={20} />
-            <span className="absolute top-1.5 right-1.5 w-4 h-4 bg-[#FF6B00] text-white text-[9px] font-black rounded-full flex items-center justify-center border-2 border-white">
-              3
-            </span>
+            {unreadNotifCount > 0 && (
+              <span className="absolute top-1.5 right-1.5 min-w-[16px] h-4 px-1 bg-[#FF6B00] text-white text-[9px] font-black rounded-full flex items-center justify-center border-2 border-white shadow-xs">
+                {unreadNotifCount}
+              </span>
+            )}
           </button>
         </div>
       </div>

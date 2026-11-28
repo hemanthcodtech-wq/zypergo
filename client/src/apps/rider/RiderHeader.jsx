@@ -1,8 +1,9 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { User as UserIcon, Settings as SettingsIcon, LogOut, Power, PowerOff, Coffee } from 'lucide-react';
+import { User as UserIcon, Settings as SettingsIcon, LogOut, Power, PowerOff, Coffee, Bell } from 'lucide-react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import api from '../../api';
 import { getImageUrl } from '../../utils/imageUrl';
+import { getRiderNotifications } from '../../utils/riderNotificationService';
 
 export default function RiderHeader({ user, onLogout, onShowEarnings, onStatusChange }) {
   const [isOnline, setIsOnline] = useState(user?.riderDetails?.isOnline || false);
@@ -37,6 +38,25 @@ export default function RiderHeader({ user, onLogout, onShowEarnings, onStatusCh
 
   const [profilePhoto, setProfilePhoto] = useState(getResolvedPhoto());
   const [photoError, setPhotoError] = useState(false);
+  const [unreadNotifCount, setUnreadNotifCount] = useState(() => {
+    try {
+      const list = getRiderNotifications();
+      return list.filter(n => n.unread).length;
+    } catch (e) {
+      return 0;
+    }
+  });
+
+  useEffect(() => {
+    const handleNotifSync = () => {
+      try {
+        const list = getRiderNotifications();
+        setUnreadNotifCount(list.filter(n => n.unread).length);
+      } catch (e) {}
+    };
+    window.addEventListener('zypergo_rider_notifications_changed', handleNotifSync);
+    return () => window.removeEventListener('zypergo_rider_notifications_changed', handleNotifSync);
+  }, []);
 
   useEffect(() => {
     setProfilePhoto(getResolvedPhoto());
@@ -189,12 +209,30 @@ export default function RiderHeader({ user, onLogout, onShowEarnings, onStatusCh
           )}
         </div>
 
-        {/* Live Status Pill */}
-        <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-black tracking-wide uppercase bg-slate-100 border border-slate-200">
-          <span className={`w-2 h-2 rounded-full ${isOnline && !isOnBreak ? 'bg-emerald-500 animate-pulse' : isOnBreak ? 'bg-amber-500' : 'bg-slate-400'}`} />
-          <span className={isOnline && !isOnBreak ? 'text-emerald-700' : isOnBreak ? 'text-amber-700' : 'text-slate-600'}>
-            {isOnBreak ? 'On Break' : isOnline ? 'Online' : 'Offline'}
-          </span>
+        {/* Live Status Pill & Right Actions */}
+        <div className="flex items-center gap-2">
+          {/* Live Status Pill */}
+          <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-black tracking-wide uppercase bg-slate-100 border border-slate-200">
+            <span className={`w-2 h-2 rounded-full ${isOnline && !isOnBreak ? 'bg-emerald-500 animate-pulse' : isOnBreak ? 'bg-amber-500' : 'bg-slate-400'}`} />
+            <span className={isOnline && !isOnBreak ? 'text-emerald-700' : isOnBreak ? 'text-amber-700' : 'text-slate-600'}>
+              {isOnBreak ? 'On Break' : isOnline ? 'Online' : 'Offline'}
+            </span>
+          </div>
+
+          {/* Captain Notification Bell Button */}
+          <button
+            type="button"
+            onClick={() => navigate(isPrefix ? '/rider/notifications' : '/notifications')}
+            className="relative p-1.5 rounded-full text-slate-600 hover:text-[#D97706] hover:bg-amber-50 transition-colors cursor-pointer"
+            title="Captain Notifications"
+          >
+            <Bell size={18} />
+            {unreadNotifCount > 0 && (
+              <span className="absolute -top-0.5 -right-0.5 min-w-[17px] h-[17px] px-1 bg-[#D97706] text-white text-[9px] font-black rounded-full flex items-center justify-center border-2 border-white shadow-xs">
+                {unreadNotifCount}
+              </span>
+            )}
+          </button>
         </div>
 
         {/* Profile Avatar / Dropdown */}
@@ -241,6 +279,20 @@ export default function RiderHeader({ user, onLogout, onShowEarnings, onStatusCh
                 </div>
               </div>
               
+              <button 
+                type="button"
+                onClick={() => { setProfileDropdownOpen(false); navigate(isPrefix ? '/rider/notifications' : '/notifications'); }} 
+                className="w-full text-left px-3.5 py-2 text-xs text-slate-700 hover:bg-slate-50 hover:text-[#D97706] flex items-center justify-between font-bold transition-colors"
+              >
+                <span className="flex items-center gap-2.5">
+                  <Bell size={14} /> Alerts & Notifications
+                </span>
+                {unreadNotifCount > 0 && (
+                  <span className="bg-[#D97706] text-white text-[9px] font-black px-1.5 py-0.2 rounded-full">
+                    {unreadNotifCount}
+                  </span>
+                )}
+              </button>
               <button 
                 type="button"
                 onClick={() => { setProfileDropdownOpen(false); navigate(isPrefix ? '/rider/profile' : '/profile'); }} 

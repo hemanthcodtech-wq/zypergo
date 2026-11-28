@@ -6,6 +6,7 @@ import RiderProfile from './rider/RiderProfile';
 import RiderSettings from './rider/RiderSettings';
 import RiderEarnings from './rider/RiderEarnings';
 import RiderHistory from './rider/RiderHistory';
+import RiderNotifications from './rider/RiderNotifications';
 import LoginScreen from '../components/Auth/LoginScreen';
 import SignupScreen from '../components/Auth/SignupScreen';
 import RiderSplash from './rider/RiderSplash';
@@ -439,6 +440,14 @@ export default function RiderApp() {
     </ProtectedRoute>
   );
 
+  const renderNotifications = () => (
+    <ProtectedRoute requiredRole="Rider">
+      <RiderLayout onLogout={handleClearAuth} user={user}>
+        <RiderNotifications />
+      </RiderLayout>
+    </ProtectedRoute>
+  );
+
   const isStandaloneApp = window.location.port === '8082' || window.location.port === '8002' || navigator.userAgent.includes('ZyperGoRider') || window.location.pathname.startsWith('/rider');
 
   const routesContent = (
@@ -524,6 +533,14 @@ export default function RiderApp() {
       {/* History routes */}
       <Route path="/history" element={renderHistory()} />
       <Route path="/rider/history" element={renderHistory()} />
+
+      {/* Notifications routes */}
+      <Route path="/notifications" element={renderNotifications()} />
+      <Route path="/rider/notifications" element={renderNotifications()} />
+
+      {/* Notification routes */}
+      <Route path="/notifications" element={renderNotifications()} />
+      <Route path="/rider/notifications" element={renderNotifications()} />
 
       {/* Settings routes - redirected to Profile tab where settings and preferences are now embedded */}
       <Route path="/settings" element={<Navigate to="/profile" replace />} />

@@ -17,8 +17,12 @@ export default function Navbar() {
     <header className={`fixed top-0 w-full z-50 transition-all duration-300 ${isScrolled ? 'bg-white/80 backdrop-blur-md shadow-sm py-3' : 'bg-transparent py-5'}`}>
       <div className="container mx-auto px-4 md:px-8 flex items-center justify-between">
         <div className="flex items-center gap-12">
-          <Link to="/" className="flex items-center gap-2">
-            <img src="/images/logo.png" alt="ZyperGo Logo" className="h-10" />
+          <Link to="/" className="flex items-center gap-2 py-1">
+            <img 
+              src="/images/logo.png" 
+              alt="ZyperGo Logo" 
+              className="h-12 sm:h-14 md:h-16 w-auto max-w-[200px] object-contain transition-transform duration-200 hover:scale-105" 
+            />
           </Link>
           <nav className="hidden md:flex gap-8 text-sm font-semibold text-slate-600">
             {['Home', 'Track', 'About', 'Features', 'Contact'].map(item => {

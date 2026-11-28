@@ -379,6 +379,24 @@ export default function App() {
         dismissSplash();
         return;
       }
+      if (data?.type === 'WALLET_NOTIFICATION' || data?.type === 'EXTERNAL_NOTIFICATION') {
+        Notifications.scheduleNotificationAsync({
+          content: {
+            title: data.title || 'ZyperGo Captain Notification',
+            body: data.body || '',
+            sound: true,
+            priority: Notifications.AndroidNotificationPriority.HIGH,
+            vibrate: [0, 250, 250, 250],
+            data: data.data || {}
+          },
+          trigger: null
+        }).catch(() => {});
+
+        if (ToastAndroid && ToastAndroid.show) {
+          ToastAndroid.show(`${data.title}\n${data.body}`, ToastAndroid.LONG);
+        }
+        return;
+      }
       if (data?.type === 'CAPTAIN_ONLINE_STATUS') {
         isCaptainOnlineRef.current = !!data.isOnline;
         if (!data.isOnline) {

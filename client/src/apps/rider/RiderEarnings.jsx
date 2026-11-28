@@ -10,11 +10,13 @@ import {
   ChevronLeft, 
   ArrowUpRight, 
   CreditCard,
-  Building2
+  Building2,
+  Bell
 } from 'lucide-react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import api from '../../api';
 import { getImageUrl } from '../../utils/imageUrl';
+import { addRiderNotification } from '../../utils/riderNotificationService';
 
 export default function RiderEarnings({ user, onLogout }) {
   const [loading, setLoading] = useState(false);
@@ -82,9 +84,18 @@ export default function RiderEarnings({ user, onLogout }) {
         const nextBal = res.data.data?.newBalance ?? Math.max(0, walletBalance - withdrawAmt);
         setLocalBalance(nextBal);
         setAmount('');
+        const successMsg = res.data.message || `Withdrawal of ₹${withdrawAmt} initiated via Razorpay X.`;
         setPayoutNotice({
           type: 'success',
-          text: res.data.message || `Withdrawal of ₹${withdrawAmt} initiated via Razorpay X.`
+          text: successMsg
+        });
+
+        // Trigger in-app notification & native status bar alert
+        addRiderNotification({
+          title: `🏦 ₹${withdrawAmt} Withdrawal Initiated`,
+          message: successMsg,
+          type: 'wallet_debit',
+          amount: withdrawAmt
         });
       }
     } catch (err) {
@@ -95,6 +106,22 @@ export default function RiderEarnings({ user, onLogout }) {
     } finally {
       setLoading(false);
     }
+  };
+
+  const handleSimulateTripCredit = () => {
+    const tripCredit = 350;
+    const nextBal = walletBalance + tripCredit;
+    setLocalBalance(nextBal);
+    setPayoutNotice({
+      type: 'success',
+      text: `Order trip payout of ₹${tripCredit} credited to wallet.`
+    });
+    addRiderNotification({
+      title: `💰 ₹${tripCredit} Credited to Wallet`,
+      message: `Completed order payout successfully added to your wallet balance.`,
+      type: 'wallet_credit',
+      amount: tripCredit
+    });
   };
 
   useEffect(() => {
@@ -131,7 +158,15 @@ export default function RiderEarnings({ user, onLogout }) {
             <p className="text-[10px] font-bold text-slate-400">Rider Partner Wallet</p>
           </div>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-1.5">
+          <button
+            type="button"
+            onClick={() => navigate(`${base}/notifications`)}
+            className="p-1.5 text-slate-600 hover:text-[#D97706] hover:bg-amber-50 rounded-full transition-colors cursor-pointer"
+            title="Notifications"
+          >
+            <Bell size={18} />
+          </button>
           <button
             type="button"
             onClick={() => navigate(`${base}/profile`)}
@@ -158,8 +193,18 @@ export default function RiderEarnings({ user, onLogout }) {
               <p className="text-[10px] font-black text-amber-400 uppercase tracking-widest">Available Balance</p>
               <h2 className="text-3xl font-black text-white tracking-tight mt-0.5">₹{walletBalance.toLocaleString()}</h2>
             </div>
-            <div className="w-10 h-10 bg-white/10 backdrop-blur-md rounded-2xl flex items-center justify-center border border-white/10">
-              <Wallet size={20} className="text-amber-400" />
+            <div className="flex items-center gap-2">
+              <button 
+                type="button"
+                onClick={handleSimulateTripCredit}
+                className="px-2.5 py-1.5 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/40 text-emerald-300 font-black text-[10px] flex items-center gap-1 active:scale-95 transition-all cursor-pointer shadow-xs"
+                title="Simulate receiving order earnings in wallet"
+              >
+                +₹350 Earning
+              </button>
+              <div className="w-10 h-10 bg-white/10 backdrop-blur-md rounded-2xl flex items-center justify-center border border-white/10">
+                <Wallet size={20} className="text-amber-400" />
+              </div>
             </div>
           </div>
 
