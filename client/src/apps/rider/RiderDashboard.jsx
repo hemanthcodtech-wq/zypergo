@@ -238,6 +238,12 @@ export default function RiderDashboard({ user, onLogout, onStatusChange }) {
 
   // Trigger Rapido-Style Buzzer Sound & Vibration on New Order (Continuous Loop until Accept/Reject)
   useEffect(() => {
+    const alertsAllowed = localStorage.getItem('zypergo_rider_alerts') !== 'false';
+    if (!alertsAllowed) {
+      stopBuzzer();
+      return;
+    }
+
     if (availableJobs.length > 0 && riderDetails.isOnline && !activeJob) {
       if (buzzerAudioRef.current) {
         buzzerAudioRef.current.loop = true;
@@ -259,6 +265,19 @@ export default function RiderDashboard({ user, onLogout, onStatusChange }) {
       stopBuzzer();
     }
   }, [availableJobs.length, riderDetails.isOnline, !!activeJob]);
+
+  // Listen to Settings toggle updates in real-time
+  useEffect(() => {
+    const handleSettingsChange = (e) => {
+      if (e.detail?.key === 'alerts') {
+        if (!e.detail.value) {
+          stopBuzzer();
+        }
+      }
+    };
+    window.addEventListener('zypergo_settings_changed', handleSettingsChange);
+    return () => window.removeEventListener('zypergo_settings_changed', handleSettingsChange);
+  }, []);
 
   // Sync Native Device FCM Token with Server
   useEffect(() => {

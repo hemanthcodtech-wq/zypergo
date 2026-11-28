@@ -15,11 +15,40 @@ import {
 import { useNavigate, useLocation } from 'react-router-dom';
 
 export default function RiderSettings({ user, onLogout }) {
-  const [notifications, setNotifications] = useState(true);
-  const [darkMode, setDarkMode] = useState(false);
-  const [locationAccess, setLocationAccess] = useState(true);
+  const [notifications, setNotifications] = useState(() => localStorage.getItem('zypergo_rider_alerts') !== 'false');
+  const [darkMode, setDarkMode] = useState(() => localStorage.getItem('zypergo_rider_night') === 'true');
+  const [locationAccess, setLocationAccess] = useState(() => localStorage.getItem('zypergo_rider_gps') !== 'false');
+  const [notice, setNotice] = useState('');
   const navigate = useNavigate();
   const location = useLocation();
+
+  const handleToggleNotifications = () => {
+    const nextVal = !notifications;
+    setNotifications(nextVal);
+    localStorage.setItem('zypergo_rider_alerts', nextVal.toString());
+    window.dispatchEvent(new CustomEvent('zypergo_settings_changed', { detail: { key: 'alerts', value: nextVal } }));
+    try {
+      if (window.ReactNativeWebView && window.ReactNativeWebView.postMessage) {
+        window.ReactNativeWebView.postMessage(JSON.stringify({ type: 'SETTINGS_UPDATE', key: 'jobAlerts', value: nextVal }));
+      }
+    } catch (e) {}
+    setNotice(nextVal ? 'Job alerts & sounds active' : 'Job alerts silenced');
+    setTimeout(() => setNotice(''), 2500);
+  };
+
+  const handleToggleGps = () => {
+    const nextVal = !locationAccess;
+    setLocationAccess(nextVal);
+    localStorage.setItem('zypergo_rider_gps', nextVal.toString());
+    window.dispatchEvent(new CustomEvent('zypergo_settings_changed', { detail: { key: 'gps', value: nextVal } }));
+    try {
+      if (window.ReactNativeWebView && window.ReactNativeWebView.postMessage) {
+        window.ReactNativeWebView.postMessage(JSON.stringify({ type: 'SETTINGS_UPDATE', key: 'gpsBackground', value: nextVal }));
+      }
+    } catch (e) {}
+    setNotice(nextVal ? 'High-precision background GPS active' : 'Background GPS routing paused');
+    setTimeout(() => setNotice(''), 2500);
+  };
 
   const isPrefix = location.pathname.startsWith('/rider');
   const base = isPrefix ? '/rider' : '';
@@ -75,7 +104,7 @@ export default function RiderSettings({ user, onLogout }) {
               </div>
               <button 
                 type="button"
-                onClick={() => setNotifications(!notifications)}
+                onClick={handleToggleNotifications}
                 className={`w-10 h-5.5 rounded-full transition-colors relative cursor-pointer ${notifications ? 'bg-emerald-500' : 'bg-slate-300'}`}
               >
                 <div className={`w-4 h-4 bg-white rounded-full absolute top-0.75 transition-transform ${notifications ? 'translate-x-5' : 'translate-x-1'}`}></div>
@@ -95,7 +124,7 @@ export default function RiderSettings({ user, onLogout }) {
               </div>
               <button 
                 type="button"
-                onClick={() => setLocationAccess(!locationAccess)}
+                onClick={handleToggleGps}
                 className={`w-10 h-5.5 rounded-full transition-colors relative cursor-pointer ${locationAccess ? 'bg-emerald-500' : 'bg-slate-300'}`}
               >
                 <div className={`w-4 h-4 bg-white rounded-full absolute top-0.75 transition-transform ${locationAccess ? 'translate-x-5' : 'translate-x-1'}`}></div>

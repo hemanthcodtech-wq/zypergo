@@ -507,6 +507,15 @@ export default function LoginScreen({ role = 'Customer', partnerMode = null, onL
                 className="w-full h-full object-cover object-center"
               />
             </div>
+          ) : role === 'Customer' ? (
+            /* Clean Customer Delivery Hero Banner for Customer App */
+            <div className="w-full rounded-2xl overflow-hidden border border-slate-200/90 shadow-sm bg-slate-900 mt-2 aspect-[16/9] flex items-center justify-center">
+              <img 
+                src="/images/customer_logistics_hero.png" 
+                alt="ZyperGo Customer Express Delivery" 
+                className="w-full h-full object-cover object-center"
+              />
+            </div>
           ) : (
             <>
               <h1 className="text-2xl font-black text-slate-900 leading-tight">

@@ -60,6 +60,8 @@ export default function App() {
   // Rapido-Style Floating PiP Navigation Overlay Order State
   const [floatingPipOrder, setFloatingPipOrder] = useState(null);
   const [isPipMode, setIsPipMode] = useState(false);
+  const jobAlertsRef = useRef(true);
+  const gpsBackgroundRef = useRef(true);
 
   // Check & Prompt GPS Location on Captain App Launch
   useEffect(() => {
@@ -123,7 +125,7 @@ export default function App() {
   // Monitor AppState (When captain minimizes app, maintain sticky re-entry overlay & floating presence)
   useEffect(() => {
     const subscription = AppState.addEventListener('change', async (nextAppState) => {
-      if (nextAppState === 'background' || nextAppState === 'inactive') {
+      if ((nextAppState === 'background' || nextAppState === 'inactive') && gpsBackgroundRef.current) {
         try {
           await Notifications.scheduleNotificationAsync({
             identifier: 'CAPTAIN_ONLINE_OVERLAY',
@@ -353,6 +355,26 @@ export default function App() {
   const handleMessage = (event) => {
     try {
       const data = JSON.parse(event.nativeEvent.data);
+      if (data?.type === 'SETTINGS_UPDATE') {
+        const { key, value } = data;
+        if (key === 'jobAlerts') {
+          jobAlertsRef.current = !!value;
+          if (ToastAndroid && ToastAndroid.show) {
+            ToastAndroid.show(value ? 'Job alerts & sounds active' : 'Job alerts silenced', ToastAndroid.SHORT);
+          }
+        }
+        if (key === 'gpsBackground') {
+          gpsBackgroundRef.current = !!value;
+          if (!value) {
+            Notifications.dismissNotificationAsync('CAPTAIN_NAVIGATION_OVERLAY').catch(() => {});
+            Notifications.dismissNotificationAsync('CAPTAIN_ONLINE_OVERLAY').catch(() => {});
+          }
+          if (ToastAndroid && ToastAndroid.show) {
+            ToastAndroid.show(value ? 'High-accuracy GPS active' : 'Background GPS routing paused', ToastAndroid.SHORT);
+          }
+        }
+        return;
+      }
       if (data?.type === 'APP_READY') {
         dismissSplash();
         return;

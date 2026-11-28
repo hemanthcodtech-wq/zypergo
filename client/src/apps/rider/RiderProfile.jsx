@@ -99,6 +99,12 @@ export default function RiderProfile({ user: initialUser, onLogout }) {
     setJobAlerts(nextVal);
     localStorage.setItem('zypergo_rider_alerts', nextVal.toString());
     setActiveSettingsNotice(nextVal ? 'Job alerts enabled' : 'Job alerts silenced');
+    window.dispatchEvent(new CustomEvent('zypergo_settings_changed', { detail: { key: 'alerts', value: nextVal } }));
+    try {
+      if (window.ReactNativeWebView && window.ReactNativeWebView.postMessage) {
+        window.ReactNativeWebView.postMessage(JSON.stringify({ type: 'SETTINGS_UPDATE', key: 'jobAlerts', value: nextVal }));
+      }
+    } catch (e) {}
     setTimeout(() => setActiveSettingsNotice(''), 2500);
   };
 
@@ -107,6 +113,12 @@ export default function RiderProfile({ user: initialUser, onLogout }) {
     setGpsBackground(nextVal);
     localStorage.setItem('zypergo_rider_gps', nextVal.toString());
     setActiveSettingsNotice(nextVal ? 'High accuracy GPS on' : 'Standard GPS on');
+    window.dispatchEvent(new CustomEvent('zypergo_settings_changed', { detail: { key: 'gps', value: nextVal } }));
+    try {
+      if (window.ReactNativeWebView && window.ReactNativeWebView.postMessage) {
+        window.ReactNativeWebView.postMessage(JSON.stringify({ type: 'SETTINGS_UPDATE', key: 'gpsBackground', value: nextVal }));
+      }
+    } catch (e) {}
     setTimeout(() => setActiveSettingsNotice(''), 2500);
   };
 

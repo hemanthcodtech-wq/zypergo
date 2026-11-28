@@ -288,8 +288,12 @@ export default function RiderApp() {
       }));
     };
 
-    // Requirement: Background 5-Second Real-Time GPS Polling
+    // Requirement: Background 5-Second Real-Time GPS Polling (Controlled by GPS Background Routing toggle)
     const pollGps = () => {
+      const isGpsActive = localStorage.getItem('zypergo_rider_gps') !== 'false';
+      if (!isGpsActive) {
+        return; // Background GPS routing paused by captain in settings
+      }
       if ('geolocation' in navigator) {
         navigator.geolocation.getCurrentPosition(
           (pos) => processAndBroadcastGps(pos),
@@ -306,13 +310,26 @@ export default function RiderApp() {
     // Continuous watchPosition for immediate physical movement updates in between
     if ('geolocation' in navigator) {
       watchId = navigator.geolocation.watchPosition(
-        (pos) => processAndBroadcastGps(pos),
+        (pos) => {
+          if (localStorage.getItem('zypergo_rider_gps') !== 'false') {
+            processAndBroadcastGps(pos);
+          }
+        },
         (err) => console.warn('[GPS Watch Notice]:', err.message),
         { enableHighAccuracy: true, maximumAge: 1000, timeout: 6000 }
       );
     }
 
+    // Listen for Settings changes in real-time
+    const handleSettingsGpsToggle = (e) => {
+      if (e.detail?.key === 'gps' && e.detail.value === true) {
+        pollGps();
+      }
+    };
+    window.addEventListener('zypergo_settings_changed', handleSettingsGpsToggle);
+
     return () => {
+      window.removeEventListener('zypergo_settings_changed', handleSettingsGpsToggle);
       if (gpsIntervalId) clearInterval(gpsIntervalId);
       if (watchId !== null && 'geolocation' in navigator) {
         navigator.geolocation.clearWatch(watchId);
