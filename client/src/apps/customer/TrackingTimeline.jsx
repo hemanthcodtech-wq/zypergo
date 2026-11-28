@@ -7,6 +7,7 @@ import L from 'leaflet';
 import { io } from 'socket.io-client';
 import api from '../../api';
 import { createLiveVehicleMarkerIcon, getVehicleConfig } from '../../utils/mapVehicleIcons';
+import SmoothVehicleMarker from '../../components/common/SmoothVehicleMarker';
 
 // Custom Leaflet Icons for Rapido-like Live Tracking
 const createCustomPinIcon = (label, bgHex) => L.divIcon({
@@ -252,12 +253,13 @@ export default function TrackingTimeline() {
         fetchBooking();
       });
 
-      // Real-Time Live Moving Vehicle GPS Stream
+      // Real-Time Live Moving Vehicle GPS Stream with Dynamic Heading
       socket.on('rider_location', (data) => {
         if (data && data.lat && data.lng) {
           setRiderLocation({
             lat: Number(data.lat),
-            lng: Number(data.lng)
+            lng: Number(data.lng),
+            heading: (data.heading !== undefined && data.heading !== null && !isNaN(Number(data.heading))) ? Number(data.heading) : null
           });
         }
       });
@@ -633,29 +635,23 @@ export default function TrackingTimeline() {
             </Marker>
           )}
 
-          {/* LIVE MOVING VEHICLE (Dynamic Vehicle Marker: Bike, 3W, Tata Ace, Truck) */}
+          {/* REAL-TIME 60 FPS SMOOTH VEHICLE MARKER WITH DYNAMIC ROTATION (Production Blueprint) */}
           {riderLocation && riderLocation.lat && riderLocation.lng && (() => {
             const rawVehicleType = booking?.metadata?.vehicleType || 
               (booking?.currentRider || booking?.assignedRider)?.riderDetails?.vehicleType || 
               booking?.packageDetails?.vehicleType || 
               'Bike';
-            const vConf = getVehicleConfig(rawVehicleType);
-            const dynamicIcon = createLiveVehicleMarkerIcon(rawVehicleType, 0, 48);
+            const captainName = booking?.currentRider?.name || booking?.assignedRider?.name || 'ZyperGo Captain';
+            const activeTargetCoords = isPickupStage ? [pickupLat, pickupLng] : [dropLat, dropLng];
 
             return (
-              <Marker position={[riderLocation.lat, riderLocation.lng]} icon={dynamicIcon}>
-                <Popup>
-                  <div className="text-xs font-sans p-1">
-                    <p className="font-black text-slate-900 flex items-center gap-1.5 text-sm">
-                      <span>{vConf.emoji}</span>
-                      <span>{booking.currentRider?.name || booking.assignedRider?.name || 'ZyperGo Captain'}</span>
-                    </p>
-                    <p className="text-slate-500 text-[11px] mt-0.5 font-bold">
-                      {vConf.displayName} &bull; <span className="text-emerald-600 font-bold">Live Moving</span>
-                    </p>
-                  </div>
-                </Popup>
-              </Marker>
+              <SmoothVehicleMarker
+                riderLocation={riderLocation}
+                vehicleType={rawVehicleType}
+                targetLocation={activeTargetCoords}
+                captainName={captainName}
+                statusText={isPickupStage ? 'Heading to Pickup' : 'Heading to Destination'}
+              />
             );
           })()}
         </MapContainer>

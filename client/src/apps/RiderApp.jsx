@@ -14,6 +14,7 @@ import api from '../api';
 import { LayoutDashboard, Wallet, User as UserIcon, Clock, Settings, LogOut, Navigation } from 'lucide-react';
 import MobileDeviceFrame from '../components/common/MobileDeviceFrame';
 import { getImageUrl } from '../utils/imageUrl';
+import { calculateBearing } from '../utils/mapVehicleIcons';
 
 function RiderLayout({ children, onLogout, user }) {
   const navigate = useNavigate();
@@ -123,22 +124,62 @@ export default function RiderApp() {
 
     let watchId = null;
     let lastSent = 0;
+    let prevGps = null;
+    let lastHeading = 0;
 
     if ('geolocation' in navigator) {
       watchId = navigator.geolocation.watchPosition(
         (pos) => {
           const lat = pos.coords.latitude;
           const lng = pos.coords.longitude;
-          const heading = pos.coords.heading || 0;
           const now = Date.now();
 
-          // Throttle network pings to once every 2.5 seconds for fluid real-time tracking
-          if (now - lastSent >= 2500) {
+          // Calculate Bearing / Dynamic Heading
+          let heading = pos.coords.heading;
+          if (heading === null || heading === undefined || isNaN(heading) || heading < 0) {
+            if (prevGps) {
+              const dLat = lat - prevGps.lat;
+              const dLng = lng - prevGps.lng;
+              const displacementSq = dLat * dLat + dLng * dLng;
+              // Micro-jitter threshold: only update forward bearing if moved > ~0.5m
+              if (displacementSq >= 0.00000005) {
+                heading = calculateBearing(prevGps.lat, prevGps.lng, lat, lng);
+                lastHeading = heading;
+              } else {
+                heading = lastHeading;
+              }
+            } else {
+              heading = lastHeading;
+            }
+          } else {
+            lastHeading = heading;
+          }
+
+          prevGps = { lat, lng };
+
+          // Real-Time Stream (Throttled to once every 2 seconds for ultra-fluid 60fps tracking)
+          if (now - lastSent >= 2000) {
             lastSent = now;
+
+            // Check if active ride trackingId is present in storage
+            let activeTrackingId = null;
+            try {
+              const activeRideStr = localStorage.getItem('zypergo_active_ride') || localStorage.getItem('active_ride_id');
+              if (activeRideStr) {
+                if (activeRideStr.startsWith('{')) {
+                  const parsed = JSON.parse(activeRideStr);
+                  activeTrackingId = parsed.trackingId || parsed._id;
+                } else {
+                  activeTrackingId = activeRideStr;
+                }
+              }
+            } catch (e) {}
+
             // 1. Instant zero-latency socket broadcast to tracking room
             if (socket && socket.connected) {
               socket.emit('location_update', {
                 riderId: userId,
+                trackingId: activeTrackingId,
                 lat,
                 lng,
                 heading

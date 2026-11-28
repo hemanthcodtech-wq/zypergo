@@ -84,6 +84,60 @@ button, [role="button"], a, input, select, textarea {
   cursor: pointer;
 }
 
+/* ========================================================
+   Real-Time Smooth Vehicle GPS Tracking & Dynamic Orientation
+   Production Blueprint CSS Pivot & Anti-Conflict Rules
+   ======================================================== */
+.vehicle-marker-wrap {
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  justify-content: center !important;
+  width: 68px !important;
+  height: 68px !important;
+  position: relative !important;
+  background: transparent !important;
+}
+
+.vehicle-rotator {
+  width: 54px !important;
+  height: 54px !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  transform-origin: center center !important;
+  will-change: transform !important;
+  /* CRITICAL CSS CONFLICT RULE: NO transition on rotator to prevent fighting 60 FPS JS loop */
+  transition: none !important;
+}
+
+.vehicle-topdown-svg {
+  width: 52px !important;
+  height: 52px !important;
+  object-fit: contain !important;
+  filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.55)) !important;
+}
+
+.vehicle-radar-pulse {
+  position: absolute !important;
+  width: 58px !important;
+  height: 58px !important;
+  border-radius: 50% !important;
+  pointer-events: none !important;
+  animation: vehicleRadarPulse 2s cubic-bezier(0, 0, 0.2, 1) infinite !important;
+}
+
+@keyframes vehicleRadarPulse {
+  0% {
+    transform: scale(0.8);
+    opacity: 0.85;
+  }
+  75%, 100% {
+    transform: scale(1.65);
+    opacity: 0;
+  }
+}
+
 /* Custom Global Scrollbar */
 ::-webkit-scrollbar {
   width: 6px;

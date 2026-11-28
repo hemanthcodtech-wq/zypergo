@@ -60,8 +60,8 @@ export default function App() {
           await Notifications.scheduleNotificationAsync({
             identifier: 'CAPTAIN_ONLINE_OVERLAY',
             content: {
-              title: '🟢 ZyperGo Captain • ACTIVE',
-              body: 'Running in background • Tap to return to app',
+              title: '🟢 ZyperGo Captain • LIVE GPS STREAMING',
+              body: 'Broadcasting real-time vehicle location • Tap to return to app',
               sticky: true,
               autoDismiss: false,
               priority: Notifications.AndroidNotificationPriority.MAX,
