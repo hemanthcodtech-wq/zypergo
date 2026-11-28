@@ -498,39 +498,56 @@ export default function LoginScreen({ role = 'Customer', partnerMode = null, onL
             </span>
           </div>
 
-          <h1 className="text-2xl font-black text-slate-900 leading-tight">
-            {currentConfig.titleHighlight}<br />
-            <span style={{ color: currentConfig.themeColor }}>{currentConfig.titleSuffix}</span>
-          </h1>
-          <p className="text-slate-500 text-[11px] font-semibold mt-1 mb-3">
-            {currentConfig.subtitle}
-          </p>
-
-          {/* Badges + Fleet Illustration Side-by-Side */}
-          <div className="flex items-center gap-2.5">
-            {/* Left 3 Badges Column tailored to Role */}
-            <div className="flex flex-col gap-2 w-[44%] shrink-0">
-              {currentConfig.badges.map((b, idx) => {
-                const IconComponent = b.icon;
-                return (
-                  <div key={idx} className={`p-2 border rounded-xl flex flex-col items-center text-center ${b.bg}`}>
-                    <IconComponent size={15} className={`${b.text} mb-0.5`} />
-                    <span className="text-[10px] font-black text-slate-800 leading-tight">{b.title}</span>
-                    <span className="text-[8px] font-medium text-slate-500 mt-0.5">{b.subtitle}</span>
-                  </div>
-                );
-              })}
-            </div>
-
-            {/* Right Clear 3D Fleet Illustration */}
-            <div className="flex-1 h-[190px] rounded-2xl overflow-hidden bg-gradient-to-b from-slate-50/50 to-white flex items-center justify-center p-0.5 border border-slate-100">
+          {role === 'Rider' ? (
+            /* Clean Premium Logistics Hero Banner for Captain App */
+            <div className="w-full h-[185px] sm:h-[210px] rounded-2xl overflow-hidden border border-slate-200/90 shadow-sm relative bg-slate-900 mt-2">
               <img 
-                src="/images/fleet_hero.jpg" 
-                alt="ZyperGo Fleet" 
-                className="w-full h-full object-contain object-center drop-shadow-xs"
+                src="/images/captain_logistics_hero.jpg" 
+                alt="ZyperGo Captain Logistics" 
+                className="w-full h-full object-cover object-center"
               />
+              <div className="absolute inset-0 bg-gradient-to-t from-slate-950/80 via-transparent to-transparent flex flex-col justify-end p-3">
+                <span className="text-[10px] font-black tracking-widest uppercase text-[#FFB703]">ZyperGo Captain</span>
+                <p className="text-white text-xs font-black tracking-tight drop-shadow-sm">Logistics & Smart Delivery Network</p>
+              </div>
             </div>
-          </div>
+          ) : (
+            <>
+              <h1 className="text-2xl font-black text-slate-900 leading-tight">
+                {currentConfig.titleHighlight}<br />
+                <span style={{ color: currentConfig.themeColor }}>{currentConfig.titleSuffix}</span>
+              </h1>
+              <p className="text-slate-500 text-[11px] font-semibold mt-1 mb-3">
+                {currentConfig.subtitle}
+              </p>
+
+              {/* Badges + Fleet Illustration Side-by-Side */}
+              <div className="flex items-center gap-2.5">
+                {/* Left 3 Badges Column tailored to Role */}
+                <div className="flex flex-col gap-2 w-[44%] shrink-0">
+                  {currentConfig.badges.map((b, idx) => {
+                    const IconComponent = b.icon;
+                    return (
+                      <div key={idx} className={`p-2 border rounded-xl flex flex-col items-center text-center ${b.bg}`}>
+                        <IconComponent size={15} className={`${b.text} mb-0.5`} />
+                        <span className="text-[10px] font-black text-slate-800 leading-tight">{b.title}</span>
+                        <span className="text-[8px] font-medium text-slate-500 mt-0.5">{b.subtitle}</span>
+                      </div>
+                    );
+                  })}
+                </div>
+
+                {/* Right Clear 3D Fleet Illustration */}
+                <div className="flex-1 h-[190px] rounded-2xl overflow-hidden bg-gradient-to-b from-slate-50/50 to-white flex items-center justify-center p-0.5 border border-slate-100">
+                  <img 
+                    src="/images/fleet_hero.jpg" 
+                    alt="ZyperGo Fleet" 
+                    className="w-full h-full object-contain object-center drop-shadow-xs"
+                  />
+                </div>
+              </div>
+            </>
+          )}
         </div>
 
         {/* Main Auth Card */}
