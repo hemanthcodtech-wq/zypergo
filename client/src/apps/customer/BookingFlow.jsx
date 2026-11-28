@@ -5,7 +5,7 @@ import {
   ArrowLeft, ArrowRight, MapPin, Package, CheckCircle2, ChevronDown, ChevronRight, Check, Truck, Zap, 
   Calendar as CalendarIcon, FileText, AlertCircle, X, XCircle, Bike, Car, CarFront, 
   Map, Bookmark, Home, Building2, Search, Navigation, Sparkles, Info, Clock,
-  Users, Minus, Plus, Phone, Camera, UploadCloud
+  Users, Minus, Plus, Phone, Camera, UploadCloud, RefreshCw
 } from 'lucide-react';
 import { MapContainer, TileLayer, Marker, Polyline, Popup, useMapEvents, useMap } from 'react-leaflet';
 import 'leaflet/dist/leaflet.css';
@@ -631,6 +631,92 @@ export default function BookingFlow() {
     };
     reader.readAsDataURL(file);
   };
+
+  // Direct Camera Capture States & Methods
+  const [cameraOpen, setCameraOpen] = useState(false);
+  const [cameraStream, setCameraStream] = useState(null);
+  const [cameraFacing, setCameraFacing] = useState('environment'); // 'environment' | 'user'
+  const videoRef = useRef(null);
+  const cameraInputRef = useRef(null);
+  const fileInputRef = useRef(null);
+
+  const startCameraStream = async (facing = 'environment') => {
+    try {
+      if (cameraStream) {
+        cameraStream.getTracks().forEach(t => t.stop());
+      }
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        throw new Error('getUserMedia not supported');
+      }
+      const stream = await navigator.mediaDevices.getUserMedia({
+        video: {
+          facingMode: { ideal: facing },
+          width: { ideal: 1280 },
+          height: { ideal: 720 }
+        },
+        audio: false
+      });
+      setCameraStream(stream);
+      if (videoRef.current) {
+        videoRef.current.srcObject = stream;
+        videoRef.current.play().catch(() => {});
+      }
+    } catch (err) {
+      console.warn('Camera stream error, using native camera picker fallback:', err);
+      // Fallback: trigger native device camera input
+      if (cameraInputRef.current) {
+        cameraInputRef.current.click();
+      }
+      setCameraOpen(false);
+    }
+  };
+
+  const openCamera = () => {
+    setCameraOpen(true);
+    startCameraStream(cameraFacing);
+  };
+
+  const closeCamera = () => {
+    if (cameraStream) {
+      cameraStream.getTracks().forEach(t => t.stop());
+      setCameraStream(null);
+    }
+    setCameraOpen(false);
+  };
+
+  const capturePhoto = () => {
+    if (!videoRef.current) return;
+    const video = videoRef.current;
+    const canvas = document.createElement('canvas');
+    canvas.width = video.videoWidth || 640;
+    canvas.height = video.videoHeight || 480;
+    const ctx = canvas.getContext('2d');
+    ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+    const dataUrl = canvas.toDataURL('image/jpeg', 0.8);
+    setFormData(prev => ({ ...prev, parcelImage: dataUrl }));
+    closeCamera();
+  };
+
+  const switchCameraFacing = () => {
+    const next = cameraFacing === 'environment' ? 'user' : 'environment';
+    setCameraFacing(next);
+    startCameraStream(next);
+  };
+
+  useEffect(() => {
+    if (cameraOpen && cameraStream && videoRef.current) {
+      videoRef.current.srcObject = cameraStream;
+      videoRef.current.play().catch(() => {});
+    }
+  }, [cameraOpen, cameraStream]);
+
+  useEffect(() => {
+    return () => {
+      if (cameraStream) {
+        cameraStream.getTracks().forEach(t => t.stop());
+      }
+    };
+  }, [cameraStream]);
 
   useEffect(() => {
     const selectedVeh = availableVehicles.find((v) => v.id === formData.vehicle) || availableVehicles[0];
@@ -1819,12 +1905,12 @@ export default function BookingFlow() {
                   </div>
                 )}
                 
-                {/* Parcel Image Upload (Optional) */}
+                {/* Parcel Image Upload (Camera or Gallery) */}
                 <div className="mb-4">
                   <div className="flex items-center justify-between mb-2">
                     <h3 className="text-sm font-black text-slate-900 flex items-center gap-1.5">
                       <Camera size={16} className="text-[#0052CC]" />
-                      Upload Parcel Photo <span className="text-[10px] text-slate-400 font-bold">(Optional)</span>
+                      Parcel Photo <span className="text-[10px] text-slate-400 font-bold">(Optional)</span>
                     </h3>
                     {formData.parcelImage && (
                       <button
@@ -1837,6 +1923,23 @@ export default function BookingFlow() {
                     )}
                   </div>
 
+                  {/* Hidden inputs for native camera & file gallery */}
+                  <input
+                    ref={cameraInputRef}
+                    type="file"
+                    accept="image/*"
+                    capture="environment"
+                    onChange={handleImageUpload}
+                    className="hidden"
+                  />
+                  <input
+                    ref={fileInputRef}
+                    type="file"
+                    accept="image/*"
+                    onChange={handleImageUpload}
+                    className="hidden"
+                  />
+
                   {formData.parcelImage ? (
                     <div className="relative rounded-2xl overflow-hidden border-2 border-emerald-400 bg-slate-50 shadow-xs">
                       <img 
@@ -1845,15 +1948,20 @@ export default function BookingFlow() {
                         className="w-full h-44 object-cover rounded-xl"
                       />
                       <div className="absolute top-2.5 right-2.5 flex items-center gap-1.5">
-                        <label className="bg-white/95 hover:bg-white text-slate-800 text-[11px] font-black px-2.5 py-1 rounded-lg shadow border border-slate-200 cursor-pointer flex items-center gap-1">
-                          <Camera size={12} /> Change
-                          <input 
-                            type="file" 
-                            accept="image/*" 
-                            onChange={handleImageUpload} 
-                            className="hidden" 
-                          />
-                        </label>
+                        <button
+                          type="button"
+                          onClick={openCamera}
+                          className="bg-white/95 hover:bg-white text-slate-800 text-[11px] font-black px-2.5 py-1 rounded-lg shadow border border-slate-200 cursor-pointer flex items-center gap-1"
+                        >
+                          <Camera size={12} className="text-[#0052CC]" /> Retake
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => fileInputRef.current?.click()}
+                          className="bg-white/95 hover:bg-white text-slate-800 text-[11px] font-black px-2.5 py-1 rounded-lg shadow border border-slate-200 cursor-pointer flex items-center gap-1"
+                        >
+                          <UploadCloud size={12} className="text-slate-600" /> Files
+                        </button>
                         <button
                           type="button"
                           onClick={() => setFormData(prev => ({ ...prev, parcelImage: '' }))}
@@ -1867,21 +1975,112 @@ export default function BookingFlow() {
                       </div>
                     </div>
                   ) : (
-                    <label className="flex flex-col items-center justify-center border-2 border-dashed border-slate-300 hover:border-[#0052CC] rounded-2xl p-4 cursor-pointer bg-slate-50 hover:bg-blue-50/50 transition-colors">
-                      <div className="w-10 h-10 rounded-xl bg-blue-50 text-[#0052CC] flex items-center justify-center mb-1.5">
-                        <Camera size={20} />
-                      </div>
-                      <p className="text-xs font-bold text-slate-700">Click or tap to take / upload parcel photo</p>
-                      <p className="text-[10px] text-slate-400 mt-0.5">JPG, PNG up to 8MB • Helps captain identify your goods</p>
-                      <input 
-                        type="file" 
-                        accept="image/*" 
-                        onChange={handleImageUpload} 
-                        className="hidden" 
-                      />
-                    </label>
+                    <div className="grid grid-cols-2 gap-2.5">
+                      {/* Direct Camera Button */}
+                      <button
+                        type="button"
+                        onClick={openCamera}
+                        className="flex flex-col items-center justify-center p-3.5 rounded-2xl border-2 border-dashed border-[#0052CC]/50 bg-blue-50/60 hover:bg-blue-100/60 hover:border-[#0052CC] transition cursor-pointer group text-center"
+                      >
+                        <div className="w-10 h-10 rounded-xl bg-[#0052CC] text-white flex items-center justify-center mb-1.5 shadow-sm group-hover:scale-105 transition-transform">
+                          <Camera size={20} />
+                        </div>
+                        <span className="text-xs font-black text-slate-900">Take Photo</span>
+                        <span className="text-[10px] font-semibold text-[#0052CC] mt-0.5">Direct Camera</span>
+                      </button>
+
+                      {/* File Upload / Gallery Button */}
+                      <button
+                        type="button"
+                        onClick={() => fileInputRef.current?.click()}
+                        className="flex flex-col items-center justify-center p-3.5 rounded-2xl border-2 border-dashed border-slate-300 bg-slate-50 hover:bg-slate-100 hover:border-slate-400 transition cursor-pointer group text-center"
+                      >
+                        <div className="w-10 h-10 rounded-xl bg-white border border-slate-200 text-slate-700 flex items-center justify-center mb-1.5 shadow-2xs group-hover:scale-105 transition-transform">
+                          <UploadCloud size={20} className="text-[#0052CC]" />
+                        </div>
+                        <span className="text-xs font-black text-slate-900">Upload File</span>
+                        <span className="text-[10px] font-semibold text-slate-500 mt-0.5">Gallery / Files</span>
+                      </button>
+                    </div>
                   )}
                 </div>
+
+                {/* Live Camera Viewfinder Modal */}
+                {cameraOpen && (
+                  <div className="fixed inset-0 z-50 bg-black/90 backdrop-blur-sm flex flex-col items-center justify-center p-4 animate-in fade-in duration-200">
+                    <div className="relative w-full max-w-sm bg-slate-900 rounded-3xl overflow-hidden shadow-2xl border border-slate-800 flex flex-col">
+                      {/* Modal Header */}
+                      <div className="flex items-center justify-between p-3.5 bg-slate-950/80 border-b border-slate-800 text-white">
+                        <div className="flex items-center gap-2">
+                          <div className="w-2 h-2 rounded-full bg-red-500 animate-pulse"></div>
+                          <span className="font-black text-xs uppercase tracking-wide">Live Camera</span>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={closeCamera}
+                          className="p-1 rounded-full bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white transition cursor-pointer"
+                        >
+                          <X size={16} />
+                        </button>
+                      </div>
+
+                      {/* Video Viewfinder */}
+                      <div className="relative bg-black flex items-center justify-center aspect-[3/4] overflow-hidden">
+                        <video
+                          ref={videoRef}
+                          autoPlay
+                          playsInline
+                          muted
+                          className="w-full h-full object-cover"
+                        />
+                        {/* Overlay frame guide */}
+                        <div className="absolute inset-5 border-2 border-dashed border-white/50 rounded-2xl pointer-events-none flex items-center justify-center">
+                          <span className="text-[10px] font-black text-white/80 bg-black/50 px-2.5 py-1 rounded-full backdrop-blur-xs">
+                            Align parcel inside frame
+                          </span>
+                        </div>
+                      </div>
+
+                      {/* Modal Controls */}
+                      <div className="p-4 bg-slate-950 flex items-center justify-around border-t border-slate-800">
+                        {/* Switch Front/Back Camera */}
+                        <button
+                          type="button"
+                          onClick={switchCameraFacing}
+                          className="p-3 rounded-full bg-slate-800 hover:bg-slate-700 text-white transition cursor-pointer"
+                          title="Flip Camera"
+                        >
+                          <RefreshCw size={18} />
+                        </button>
+
+                        {/* Capture Shutter Button */}
+                        <button
+                          type="button"
+                          onClick={capturePhoto}
+                          className="w-16 h-16 rounded-full bg-white hover:bg-slate-200 flex items-center justify-center shadow-xl active:scale-90 transition-transform cursor-pointer p-1 border-4 border-slate-400"
+                          title="Click to take photo"
+                        >
+                          <div className="w-12 h-12 rounded-full bg-[#0052CC] flex items-center justify-center text-white">
+                            <Camera size={22} />
+                          </div>
+                        </button>
+
+                        {/* Direct File Picker Fallback */}
+                        <button
+                          type="button"
+                          onClick={() => {
+                            closeCamera();
+                            cameraInputRef.current?.click();
+                          }}
+                          className="p-3 rounded-full bg-slate-800 hover:bg-slate-700 text-white transition cursor-pointer"
+                          title="Open Native Mobile Camera"
+                        >
+                          <UploadCloud size={18} />
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                )}
 
                 <h3 className="text-sm font-black text-slate-900 mb-2">Pickup Instructions (Optional)</h3>
                <textarea 

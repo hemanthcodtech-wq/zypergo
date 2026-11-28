@@ -17,6 +17,7 @@ import { ProtectedRoute, PublicRoute } from '../components/Auth/RouteGuards';
 import { Search, Bell, ChevronDown, User as UserIcon, Settings, Home, Package, MapPin, Plus, Calendar, HelpCircle } from 'lucide-react';
 import CustomerNotifications from './customer/CustomerNotifications';
 import OrderDetails from './customer/OrderDetails';
+import ReferAndEarn from './customer/ReferAndEarn';
 import MobileDeviceFrame from '../components/common/MobileDeviceFrame';
 
 function CustomerLayout() {
@@ -125,6 +126,9 @@ export default function CustomerApp() {
       <Route path="profile" element={<CustomerProfile />} />
       <Route path="wallet" element={<CustomerProfile defaultView="wallet" />} />
       <Route path="rate-card" element={<CustomerProfile defaultView="rateCard" />} />
+      <Route path="refer" element={<ReferAndEarn />} />
+      <Route path="refer-and-earn" element={<ReferAndEarn />} />
+      <Route path="rewards" element={<ReferAndEarn defaultTab="wallet" />} />
       <Route path="settings" element={<CustomerSettings />} />
     </>
   );

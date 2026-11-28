@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { 
   MapPin, Bell, Package, Calendar, Map, FileText, ChevronRight, 
-  CheckCircle2, Clock, Truck, ChevronDown, ArrowRight, X, Search, Sparkles, Navigation 
+  CheckCircle2, Clock, Truck, ChevronDown, ArrowRight, X, Search, Sparkles, Navigation, Gift
 } from 'lucide-react';
 import { MapContainer, TileLayer, Marker, Popup, useMap } from 'react-leaflet';
 import 'leaflet/dist/leaflet.css';
@@ -458,53 +458,92 @@ export default function CustomerDashboard() {
             </button>
           </div>
 
-          {/* 4 Action Grid Cards */}
-          <div className="grid grid-cols-4 gap-2.5">
+          {/* 5 Action Grid Cards */}
+          <div className="grid grid-cols-5 gap-1.5 sm:gap-2.5">
             
             {/* Send Parcel */}
             <button 
               onClick={() => navigate('/booking')}
-              className="bg-white rounded-2xl p-3 border border-slate-100 shadow-xs flex flex-col items-center text-center group hover:border-blue-200 active:scale-95 transition-all cursor-pointer"
+              className="bg-white rounded-2xl p-2.5 sm:p-3 border border-slate-100 shadow-xs flex flex-col items-center text-center group hover:border-blue-200 active:scale-95 transition-all cursor-pointer"
             >
-              <div className="w-12 h-12 rounded-xl bg-blue-50 border border-blue-100 flex items-center justify-center text-[#0052CC] mb-2 group-hover:scale-105 transition-transform">
-                <Package size={22} strokeWidth={2.2} />
+              <div className="w-10 h-10 sm:w-12 sm:h-12 rounded-xl bg-blue-50 border border-blue-100 flex items-center justify-center text-[#0052CC] mb-1.5 sm:mb-2 group-hover:scale-105 transition-transform">
+                <Package size={20} strokeWidth={2.2} />
               </div>
-              <span className="text-[11px] font-black text-slate-800 leading-tight">Send Parcel</span>
+              <span className="text-[10px] sm:text-[11px] font-black text-slate-800 leading-tight">Send Parcel</span>
             </button>
 
             {/* Schedule Pickup */}
             <button 
               onClick={() => navigate('/booking')}
-              className="bg-white rounded-2xl p-3 border border-slate-100 shadow-xs flex flex-col items-center text-center group hover:border-orange-200 active:scale-95 transition-all cursor-pointer"
+              className="bg-white rounded-2xl p-2.5 sm:p-3 border border-slate-100 shadow-xs flex flex-col items-center text-center group hover:border-orange-200 active:scale-95 transition-all cursor-pointer"
             >
-              <div className="w-12 h-12 rounded-xl bg-orange-50 border border-orange-100 flex items-center justify-center text-[#FF6B00] mb-2 group-hover:scale-105 transition-transform">
-                <Calendar size={22} strokeWidth={2.2} />
+              <div className="w-10 h-10 sm:w-12 sm:h-12 rounded-xl bg-orange-50 border border-orange-100 flex items-center justify-center text-[#FF6B00] mb-1.5 sm:mb-2 group-hover:scale-105 transition-transform">
+                <Calendar size={20} strokeWidth={2.2} />
               </div>
-              <span className="text-[11px] font-black text-slate-800 leading-tight">Schedule Pickup</span>
+              <span className="text-[10px] sm:text-[11px] font-black text-slate-800 leading-tight">Schedule</span>
             </button>
 
             {/* Track Order */}
             <button 
               onClick={() => navigate('/track')}
-              className="bg-white rounded-2xl p-3 border border-slate-100 shadow-xs flex flex-col items-center text-center group hover:border-emerald-200 active:scale-95 transition-all cursor-pointer"
+              className="bg-white rounded-2xl p-2.5 sm:p-3 border border-slate-100 shadow-xs flex flex-col items-center text-center group hover:border-emerald-200 active:scale-95 transition-all cursor-pointer"
             >
-              <div className="w-12 h-12 rounded-xl bg-emerald-50 border border-emerald-100 flex items-center justify-center text-emerald-600 mb-2 group-hover:scale-105 transition-transform">
-                <MapPin size={22} strokeWidth={2.2} />
+              <div className="w-10 h-10 sm:w-12 sm:h-12 rounded-xl bg-emerald-50 border border-emerald-100 flex items-center justify-center text-emerald-600 mb-1.5 sm:mb-2 group-hover:scale-105 transition-transform">
+                <MapPin size={20} strokeWidth={2.2} />
               </div>
-              <span className="text-[11px] font-black text-slate-800 leading-tight">Track Order</span>
+              <span className="text-[10px] sm:text-[11px] font-black text-slate-800 leading-tight">Track</span>
             </button>
 
             {/* Rate Card */}
             <button 
               onClick={() => navigate('/support')}
-              className="bg-white rounded-2xl p-3 border border-slate-100 shadow-xs flex flex-col items-center text-center group hover:border-purple-200 active:scale-95 transition-all cursor-pointer"
+              className="bg-white rounded-2xl p-2.5 sm:p-3 border border-slate-100 shadow-xs flex flex-col items-center text-center group hover:border-purple-200 active:scale-95 transition-all cursor-pointer"
             >
-              <div className="w-12 h-12 rounded-xl bg-purple-50 border border-purple-100 flex items-center justify-center text-purple-600 mb-2 group-hover:scale-105 transition-transform">
-                <FileText size={22} strokeWidth={2.2} />
+              <div className="w-10 h-10 sm:w-12 sm:h-12 rounded-xl bg-purple-50 border border-purple-100 flex items-center justify-center text-purple-600 mb-1.5 sm:mb-2 group-hover:scale-105 transition-transform">
+                <FileText size={20} strokeWidth={2.2} />
               </div>
-              <span className="text-[11px] font-black text-slate-800 leading-tight">Rate Card</span>
+              <span className="text-[10px] sm:text-[11px] font-black text-slate-800 leading-tight">Rate Card</span>
             </button>
 
+            {/* Refer & Earn */}
+            <button 
+              onClick={() => navigate('/refer')}
+              className="relative bg-white rounded-2xl p-2.5 sm:p-3 border border-slate-100 shadow-xs flex flex-col items-center text-center group hover:border-indigo-200 active:scale-95 transition-all cursor-pointer"
+            >
+              <span className="absolute -top-1 -right-0.5 bg-red-500 text-white text-[8px] font-black px-1.5 py-0.2 rounded-full uppercase shadow-xs">
+                New
+              </span>
+              <div className="w-10 h-10 sm:w-12 sm:h-12 rounded-xl bg-indigo-50 border border-indigo-100 flex items-center justify-center text-indigo-600 mb-1.5 sm:mb-2 group-hover:scale-105 transition-transform">
+                <Gift size={20} strokeWidth={2.2} />
+              </div>
+              <span className="text-[10px] sm:text-[11px] font-black text-slate-800 leading-tight">Refer &amp; Earn</span>
+            </button>
+
+          </div>
+
+          {/* Refer Friends. Earn Rewards Banner */}
+          <div 
+            onClick={() => navigate('/refer')}
+            className="mt-3.5 bg-gradient-to-r from-amber-50 via-orange-50 to-amber-50/60 border border-amber-200/90 rounded-3xl p-4 flex items-center justify-between shadow-2xs cursor-pointer hover:border-amber-300 transition-all active:scale-[0.99] group"
+          >
+            <div className="flex-1 pr-3">
+              <div className="flex items-center gap-1.5 mb-1">
+                <span className="text-xs font-black text-amber-950">Refer Friends. Earn Rewards!</span>
+                <span className="bg-red-500 text-white text-[8px] font-black px-1.5 py-0.2 rounded-full uppercase">Hot</span>
+              </div>
+              <p className="text-[11px] text-slate-600 font-medium leading-relaxed mb-2.5">
+                Invite your friends to ZyperGo and earn exciting rewards on their first parcel delivery.
+              </p>
+              <button 
+                type="button"
+                className="inline-flex items-center gap-1 text-[11px] font-black text-white bg-gradient-to-r from-orange-500 to-amber-500 hover:from-orange-600 hover:to-amber-600 px-3.5 py-1.5 rounded-xl shadow-xs group-hover:shadow transition cursor-pointer"
+              >
+                Invite Now <ArrowRight size={13} />
+              </button>
+            </div>
+            <div className="w-18 h-18 shrink-0 flex items-center justify-center text-5xl">
+              🎁
+            </div>
           </div>
         </div>
 
