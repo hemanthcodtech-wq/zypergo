@@ -57,6 +57,7 @@
         "VIBRATE",
         "WAKE_LOCK",
         "SYSTEM_ALERT_WINDOW",
+        "android.permission.SYSTEM_ALERT_WINDOW",
         "FOREGROUND_SERVICE",
         "FOREGROUND_SERVICE_LOCATION"
       ]
@@ -65,7 +66,7 @@
       "favicon": "./assets/favicon.png"
     },
     "plugins": [
-      "./plugins/withPiP.js",
+      "./plugins/withFloatingOverlay.js",
       [
         "@react-native-google-signin/google-signin",
         {

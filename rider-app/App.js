@@ -24,6 +24,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { GoogleSignin, statusCodes } from '@react-native-google-signin/google-signin';
 import * as Notifications from 'expo-notifications';
 import * as Device from 'expo-device';
+import { floatingOverlayService } from './src/services/floatingOverlayService';
 
 Notifications.setNotificationHandler({
   handleNotification: async () => ({
@@ -59,6 +60,7 @@ export default function App() {
 
   // Rapido-Style Floating PiP Navigation Overlay Order State
   const [floatingPipOrder, setFloatingPipOrder] = useState(null);
+  const activeDeliveryOrderRef = useRef(null);
   const [isPipMode, setIsPipMode] = useState(false);
   const jobAlertsRef = useRef(true);
   const gpsBackgroundRef = useRef(true);
@@ -122,28 +124,51 @@ export default function App() {
     }
   };
 
-  // Monitor AppState (When captain minimizes app, maintain sticky re-entry overlay & floating presence)
+  // Monitor AppState: Show native floating overlay over external apps (Maps/Home) & hide when active
   useEffect(() => {
     const subscription = AppState.addEventListener('change', async (nextAppState) => {
-      if ((nextAppState === 'background' || nextAppState === 'inactive') && gpsBackgroundRef.current) {
-        try {
-          await Notifications.scheduleNotificationAsync({
-            identifier: 'CAPTAIN_ONLINE_OVERLAY',
-            content: {
-              title: '🟢 ZyperGo Captain • LIVE GPS STREAMING',
-              body: 'Broadcasting real-time vehicle location • Tap to return to app',
-              sticky: true,
-              autoDismiss: false,
-              priority: Notifications.AndroidNotificationPriority.MAX,
-              sound: false
-            },
-            trigger: null
-          });
-        } catch (e) {}
+      if (nextAppState === 'background' || nextAppState === 'inactive') {
+        // Show native floating overlay card on top of Google Maps / Home screen if active delivery
+        if (activeDeliveryOrderRef.current) {
+          floatingOverlayService.show(activeDeliveryOrderRef.current);
+        }
+
+        if (gpsBackgroundRef.current) {
+          try {
+            await Notifications.scheduleNotificationAsync({
+              identifier: 'CAPTAIN_ONLINE_OVERLAY',
+              content: {
+                title: '🟢 ZyperGo Captain • LIVE GPS STREAMING',
+                body: 'Broadcasting real-time vehicle location • Tap to return to app',
+                sticky: true,
+                autoDismiss: false,
+                priority: Notifications.AndroidNotificationPriority.MAX,
+                sound: false
+              },
+              trigger: null
+            });
+          } catch (e) {}
+        }
       } else if (nextAppState === 'active') {
+        // Inside the app, dashboard stays 100% clean with NO floating card
+        floatingOverlayService.hide();
+
         try {
           await Notifications.dismissNotificationAsync('CAPTAIN_ONLINE_OVERLAY');
         } catch (e) {}
+
+        // Sync order status from backend when returning to foreground
+        if (webViewRef.current) {
+          webViewRef.current.injectJavaScript(`
+            (function() {
+              try {
+                if (window.__onSyncOrders) window.__onSyncOrders();
+                window.dispatchEvent(new CustomEvent('zypergo_refresh_orders'));
+              } catch(e) {}
+            })();
+            true;
+          `);
+        }
       }
     });
 
@@ -411,26 +436,52 @@ export default function App() {
         return;
       }
       if (data?.type === 'OPEN_NAVIGATION') {
-        const { lat, lng, address, orderId, orderNumber, customerName, status } = data;
+        const { lat, lng, address, orderId, orderNumber, customerName, status, etaMins, distanceKm } = data;
         const hasCoords = lat !== null && lng !== null && lat !== undefined && lng !== undefined && !isNaN(Number(lat)) && !isNaN(Number(lng)) && Number(lat) !== 0 && Number(lng) !== 0;
 
-        // Activate Rapido-Style Floating PiP Overlay Order
-        setFloatingPipOrder({
+        const orderPayload = {
+          orderId: orderId || 'ORDER',
           id: orderId || 'ORDER',
-          orderNumber: orderNumber || '402',
+          orderNumber: orderNumber || '66601',
+          customerName: customerName || 'Customer',
           name: customerName || 'Customer',
           address: address || '',
           lat: hasCoords ? Number(lat) : null,
           lng: hasCoords ? Number(lng) : null,
-          status: status || 'enroute'
-        });
+          status: status || 'enroute',
+          etaMins: etaMins || '2',
+          distanceKm: distanceKm || '0.8',
+          apiBaseUrl: 'https://zypergo.com'
+        };
 
-        // Trigger High-Priority Sticky Notification for Foreground Background GPS Streaming
+        // Cache active order for background overlay
+        activeDeliveryOrderRef.current = orderPayload;
+
+        // Check Native Android Overlay Permission (SYSTEM_ALERT_WINDOW)
+        floatingOverlayService.hasPermission().then((hasPerm) => {
+          if (!hasPerm) {
+            Alert.alert(
+              'Allow Floating Overlay',
+              'Allow ZyperGo Captain to display over Google Maps so you can quickly mark Arrived and view order status while driving.\n\n(Note: On Android 13+, if toggling is disabled, go to App Info ➔ ⋮ ➔ Allow restricted settings)',
+              [
+                { text: 'Later', style: 'cancel' },
+                {
+                  text: 'Allow Now',
+                  onPress: () => floatingOverlayService.requestPermission()
+                }
+              ]
+            );
+          } else {
+            floatingOverlayService.show(orderPayload);
+          }
+        }).catch(() => {});
+
+        // Trigger High-Priority Sticky Notification for Background GPS Streaming
         Notifications.scheduleNotificationAsync({
           identifier: 'CAPTAIN_NAVIGATION_OVERLAY',
           content: {
             title: '🚚 Live Navigation Active',
-            body: `Navigating to ${customerName || 'Customer'} - Order #${orderNumber || '402'}. Tap to return to Captain Dashboard.`,
+            body: `Navigating to ${customerName || 'Customer'} - Order #${orderNumber || '66601'}. Tap to return to Captain Dashboard.`,
             sticky: true,
             autoDismiss: false,
             priority: Notifications.AndroidNotificationPriority.MAX,
@@ -667,118 +718,7 @@ export default function App() {
         )}
       </View>
 
-      {/* RAPIDO-STYLE FLOATING PiP OVERLAY CARD */}
-      {floatingPipOrder && (
-        <View style={styles.floatingPipCard}>
-          {/* Header Bar */}
-          <View style={styles.floatingPipHeader}>
-            <View style={styles.floatingPipLiveRow}>
-              <View style={styles.floatingPipPulseDot} />
-              <Text style={styles.floatingPipLiveText}>Captain App</Text>
-              <Text style={styles.floatingPipGpsTag}>• LIVE GPS</Text>
-            </View>
-
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-              <TouchableOpacity
-                onPress={() => {
-                  const navUrl = `https://www.google.com/maps/dir/?api=1&destination=${floatingPipOrder.lat},${floatingPipOrder.lng}&travelmode=driving`;
-                  Linking.openURL(navUrl).catch(() => {});
-                }}
-                hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-                style={styles.floatingPipMapsIconBtn}
-              >
-                <Text style={styles.floatingPipMapsIconText}>↗ Maps</Text>
-              </TouchableOpacity>
-
-              <TouchableOpacity
-                onPress={() => setFloatingPipOrder(null)}
-                hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
-                style={styles.floatingPipCloseBtn}
-              >
-                <Text style={{ color: '#94A3B8', fontSize: 13, fontWeight: '700' }}>✕</Text>
-              </TouchableOpacity>
-            </View>
-          </View>
-
-          {/* Clickable Card Body -> Returns to Captain Dashboard */}
-          <TouchableOpacity
-            style={styles.floatingPipBody}
-            onPress={() => {
-              if (webViewRef.current) {
-                webViewRef.current.injectJavaScript(`
-                  (function() {
-                    window.scrollTo({ top: 0, behavior: 'smooth' });
-                  })();
-                  true;
-                `);
-              }
-            }}
-            activeOpacity={0.88}
-          >
-            <View style={{ flex: 1, marginRight: 12 }}>
-              <Text style={styles.floatingPipOrderTitle} numberOfLines={1}>
-                {floatingPipOrder.name} - Order #{floatingPipOrder.orderNumber || floatingPipOrder.id}
-              </Text>
-              {floatingPipOrder.status === 'arrived' ? (
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 2 }}>
-                  <Text style={styles.floatingPipStatusArrived}>Arrived at Location</Text>
-                  <Text style={styles.floatingPipSubArrived}>• Awaiting Customer</Text>
-                </View>
-              ) : (
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 2 }}>
-                  <Text style={styles.floatingPipStatusEnroute}>Arriving Soon</Text>
-                  <Text style={styles.floatingPipSubEnroute}>• Live GPS Active</Text>
-                </View>
-              )}
-            </View>
-
-            {/* Interactive Pill Button: ARRIVED ➔ ✓ REACHED */}
-            <View style={{ justifyContent: 'center' }}>
-              {floatingPipOrder.status !== 'arrived' ? (
-                <TouchableOpacity
-                  style={styles.floatingPipArrivedBtn}
-                  onPress={() => {
-                    setFloatingPipOrder(prev => prev ? { ...prev, status: 'arrived' } : null);
-                    if (webViewRef.current) {
-                      webViewRef.current.injectJavaScript(`
-                        (function() {
-                          try {
-                            if (window.__onPipActionArrived) window.__onPipActionArrived();
-                          } catch(e) {}
-                        })();
-                        true;
-                      `);
-                    }
-                  }}
-                  activeOpacity={0.85}
-                >
-                  <Text style={styles.floatingPipArrivedBtnText}>ARRIVED</Text>
-                </TouchableOpacity>
-              ) : (
-                <TouchableOpacity
-                  style={styles.floatingPipReachedBtn}
-                  onPress={() => {
-                    setFloatingPipOrder(null);
-                    if (webViewRef.current) {
-                      webViewRef.current.injectJavaScript(`
-                        (function() {
-                          try {
-                            if (window.__onPipActionReached) window.__onPipActionReached();
-                          } catch(e) {}
-                        })();
-                        true;
-                      `);
-                    }
-                  }}
-                  activeOpacity={0.85}
-                >
-                  <Text style={styles.floatingPipReachedBtnText}>✓ REACHED</Text>
-                </TouchableOpacity>
-              )}
-            </View>
-          </TouchableOpacity>
-        </View>
-      )}
+{/* Native Android Floating Screen Overlay handled in background by FloatingOverlayService */}
 
       {/* Turn on GPS Location Native Permission Modal */}
       <Modal
