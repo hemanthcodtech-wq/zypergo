@@ -103,7 +103,65 @@ export default function RiderApp() {
     });
   };
 
-  // Persistent Global High-Accuracy GPS Tracker (Rapido/Swiggy Live Location Engine)
+  // Turn on GPS Location Permission Modal State
+  const [showGpsModal, setShowGpsModal] = useState(false);
+  const [gpsDenied, setGpsDenied] = useState(false);
+
+  // Check GPS permission status on app launch (shows Turn on GPS modal if prompt/not-granted)
+  useEffect(() => {
+    if ('permissions' in navigator && navigator.permissions.query) {
+      navigator.permissions.query({ name: 'geolocation' }).then((status) => {
+        if (status.state === 'prompt') {
+          setShowGpsModal(true);
+        } else if (status.state === 'denied') {
+          setGpsDenied(true);
+        }
+      }).catch(() => {
+        setShowGpsModal(true);
+      });
+    } else {
+      setShowGpsModal(true);
+    }
+  }, []);
+
+  const handleAllowGps = () => {
+    setShowGpsModal(false);
+    if ('geolocation' in navigator) {
+      navigator.geolocation.getCurrentPosition(
+        (pos) => {
+          setGpsDenied(false);
+          // Broadcast first GPS point immediately
+          window.dispatchEvent(new CustomEvent('zypergo_gps_update', {
+            detail: { lat: pos.coords.latitude, lng: pos.coords.longitude, heading: pos.coords.heading || 0 }
+          }));
+        },
+        (err) => {
+          console.warn('[GPS Allow Error]:', err.message);
+          setGpsDenied(true);
+        },
+        { enableHighAccuracy: true, timeout: 6000 }
+      );
+    }
+  };
+
+  const handleDenyGps = () => {
+    setShowGpsModal(false);
+    setGpsDenied(true);
+  };
+
+  // Listen to native app bridge when GPS permission is granted in Native React Native wrapper
+  useEffect(() => {
+    window.__onGpsPermissionGranted = () => {
+      setShowGpsModal(false);
+      setGpsDenied(false);
+      handleAllowGps();
+    };
+    return () => {
+      delete window.__onGpsPermissionGranted;
+    };
+  }, []);
+
+  // Persistent Global High-Accuracy GPS Tracker & 5-Second Real-Time Polling Engine
   useEffect(() => {
     const userId = user?._id || user?.id;
     if (!isAuthenticated || !userId) return;
@@ -123,78 +181,98 @@ export default function RiderApp() {
     } catch (e) {}
 
     let watchId = null;
-    let lastSent = 0;
+    let gpsIntervalId = null;
     let prevGps = null;
     let lastHeading = 0;
 
+    const processAndBroadcastGps = (pos) => {
+      if (!pos || !pos.coords) return;
+      const lat = pos.coords.latitude;
+      const lng = pos.coords.longitude;
+
+      // Calculate Bearing / Dynamic Heading
+      let heading = pos.coords.heading;
+      if (heading === null || heading === undefined || isNaN(heading) || heading < 0) {
+        if (prevGps) {
+          const dLat = lat - prevGps.lat;
+          const dLng = lng - prevGps.lng;
+          const displacementSq = dLat * dLat + dLng * dLng;
+          // Micro-jitter threshold: only update forward bearing if moved > ~0.5m
+          if (displacementSq >= 0.00000005) {
+            heading = calculateBearing(prevGps.lat, prevGps.lng, lat, lng);
+            lastHeading = heading;
+          } else {
+            heading = lastHeading;
+          }
+        } else {
+          heading = lastHeading;
+        }
+      } else {
+        lastHeading = heading;
+      }
+
+      prevGps = { lat, lng };
+
+      // Check if active ride trackingId is present in storage
+      let activeTrackingId = null;
+      try {
+        const activeRideStr = localStorage.getItem('zypergo_active_ride') || localStorage.getItem('active_ride_id');
+        if (activeRideStr) {
+          if (activeRideStr.startsWith('{')) {
+            const parsed = JSON.parse(activeRideStr);
+            activeTrackingId = parsed.trackingId || parsed._id;
+          } else {
+            activeTrackingId = activeRideStr;
+          }
+        }
+      } catch (e) {}
+
+      // 1. Instant zero-latency socket broadcast to tracking room
+      if (socket && socket.connected) {
+        socket.emit('location_update', {
+          riderId: userId,
+          trackingId: activeTrackingId,
+          lat,
+          lng,
+          heading
+        });
+      }
+
+      // 2. Background DB sync
+      api.post('/rider/location', { userId, lat, lng, heading }).catch(() => {});
+
+      // 3. Dispatch local event for instant dashboard UI update
+      window.dispatchEvent(new CustomEvent('zypergo_gps_update', {
+        detail: { lat, lng, heading }
+      }));
+    };
+
+    // Requirement: Background 5-Second Real-Time GPS Polling
+    const pollGps = () => {
+      if ('geolocation' in navigator) {
+        navigator.geolocation.getCurrentPosition(
+          (pos) => processAndBroadcastGps(pos),
+          (err) => console.warn('[GPS 5s Poll Notice]:', err.message),
+          { enableHighAccuracy: true, timeout: 4500, maximumAge: 3000 }
+        );
+      }
+    };
+
+    // Run first poll immediately, then every 5 seconds without fail
+    pollGps();
+    gpsIntervalId = setInterval(pollGps, 5000);
+
+    // Continuous watchPosition for immediate physical movement updates in between
     if ('geolocation' in navigator) {
       watchId = navigator.geolocation.watchPosition(
-        (pos) => {
-          const lat = pos.coords.latitude;
-          const lng = pos.coords.longitude;
-          const now = Date.now();
-
-          // Calculate Bearing / Dynamic Heading
-          let heading = pos.coords.heading;
-          if (heading === null || heading === undefined || isNaN(heading) || heading < 0) {
-            if (prevGps) {
-              const dLat = lat - prevGps.lat;
-              const dLng = lng - prevGps.lng;
-              const displacementSq = dLat * dLat + dLng * dLng;
-              // Micro-jitter threshold: only update forward bearing if moved > ~0.5m
-              if (displacementSq >= 0.00000005) {
-                heading = calculateBearing(prevGps.lat, prevGps.lng, lat, lng);
-                lastHeading = heading;
-              } else {
-                heading = lastHeading;
-              }
-            } else {
-              heading = lastHeading;
-            }
-          } else {
-            lastHeading = heading;
-          }
-
-          prevGps = { lat, lng };
-
-          // Real-Time Stream (Throttled to once every 2 seconds for ultra-fluid 60fps tracking)
-          if (now - lastSent >= 2000) {
-            lastSent = now;
-
-            // Check if active ride trackingId is present in storage
-            let activeTrackingId = null;
-            try {
-              const activeRideStr = localStorage.getItem('zypergo_active_ride') || localStorage.getItem('active_ride_id');
-              if (activeRideStr) {
-                if (activeRideStr.startsWith('{')) {
-                  const parsed = JSON.parse(activeRideStr);
-                  activeTrackingId = parsed.trackingId || parsed._id;
-                } else {
-                  activeTrackingId = activeRideStr;
-                }
-              }
-            } catch (e) {}
-
-            // 1. Instant zero-latency socket broadcast to tracking room
-            if (socket && socket.connected) {
-              socket.emit('location_update', {
-                riderId: userId,
-                trackingId: activeTrackingId,
-                lat,
-                lng,
-                heading
-              });
-            }
-            // 2. Background DB sync
-            api.post('/rider/location', { userId, lat, lng }).catch(() => {});
-          }
-        },
-        (err) => console.warn('[GPS] Watch position notice:', err.message),
+        (pos) => processAndBroadcastGps(pos),
+        (err) => console.warn('[GPS Watch Notice]:', err.message),
         { enableHighAccuracy: true, maximumAge: 1000, timeout: 6000 }
       );
     }
 
     return () => {
+      if (gpsIntervalId) clearInterval(gpsIntervalId);
       if (watchId !== null && 'geolocation' in navigator) {
         navigator.geolocation.clearWatch(watchId);
       }
@@ -398,13 +476,66 @@ export default function RiderApp() {
     </Routes>
   );
 
+  const fullAppWithGpsModals = (
+    <>
+      {/* 1. Turn on your GPS Location Prompt Modal */}
+      {showGpsModal && (
+        <div className="fixed inset-0 z-[999999] bg-slate-950/70 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in">
+          <div className="bg-white rounded-3xl w-full max-w-xs p-6 shadow-2xl text-center space-y-4 border border-slate-100 animate-in zoom-in-95">
+            <div className="w-16 h-16 rounded-full bg-amber-100 border-2 border-amber-300 text-3xl flex items-center justify-center mx-auto shadow-inner">
+              📍
+            </div>
+            <div>
+              <h3 className="text-lg font-black text-slate-900 leading-tight">Turn on your GPS Location</h3>
+              <p className="text-xs text-slate-500 mt-2 leading-relaxed font-medium">
+                ZyperGo Captain needs location access to receive nearby delivery orders, navigate, and show real-time tracking to customers.
+              </p>
+            </div>
+            <div className="flex gap-2.5 pt-2">
+              <button
+                type="button"
+                onClick={handleDenyGps}
+                className="flex-1 py-3 bg-slate-100 hover:bg-slate-200 text-slate-600 font-bold text-xs rounded-xl transition-colors cursor-pointer"
+              >
+                Deny
+              </button>
+              <button
+                type="button"
+                onClick={handleAllowGps}
+                className="flex-[1.4] py-3 bg-emerald-600 hover:bg-emerald-500 text-white font-black text-xs uppercase tracking-wider rounded-xl shadow-md transition-all active:scale-95 cursor-pointer"
+              >
+                Allow
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* 2. GPS Denied Top Alert Banner */}
+      {gpsDenied && !showGpsModal && (
+        <div 
+          onClick={handleAllowGps}
+          className="fixed top-2 left-3 right-3 z-50 max-w-sm mx-auto bg-amber-500 text-slate-950 px-3.5 py-2 rounded-xl shadow-lg flex items-center justify-between text-xs font-bold cursor-pointer animate-in slide-in-from-top border border-amber-600/30"
+        >
+          <div className="flex items-center gap-2">
+            <span>⚠️</span>
+            <span>GPS is Off • Tap to Allow Location</span>
+          </div>
+          <span className="text-[10px] bg-slate-950 text-white px-2 py-0.5 rounded-md font-black">Enable</span>
+        </div>
+      )}
+
+      {routesContent}
+    </>
+  );
+
   if (isStandaloneApp) {
     return (
       <MobileDeviceFrame appName="ZyperGo Captain App" deviceTheme="gold">
-        {routesContent}
+        {fullAppWithGpsModals}
       </MobileDeviceFrame>
     );
   }
 
-  return routesContent;
+  return fullAppWithGpsModals;
 }

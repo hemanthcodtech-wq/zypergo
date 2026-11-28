@@ -16,7 +16,8 @@ import {
   ToastAndroid,
   Platform,
   AppState,
-  Dimensions
+  Dimensions,
+  PermissionsAndroid
 } from 'react-native';
 import { WebView } from 'react-native-webview';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -51,6 +52,69 @@ export default function App() {
   const splashDismissedRef = useRef(false);
   const tokenRef = useRef(null);
   const isCaptainOnlineRef = useRef(true);
+
+  // Real-Time GPS Location Permission Modal State
+  const [showGpsModal, setShowGpsModal] = useState(false);
+  const [gpsDenied, setGpsDenied] = useState(false);
+
+  // Check & Prompt GPS Location on Captain App Launch
+  useEffect(() => {
+    async function checkGps() {
+      if (Platform.OS === 'android') {
+        try {
+          const fineGranted = await PermissionsAndroid.check(PermissionsAndroid.PERMISSIONS.ACCESS_FINE_LOCATION);
+          if (!fineGranted) {
+            setShowGpsModal(true);
+          }
+        } catch (e) {
+          setShowGpsModal(true);
+        }
+      }
+    }
+    const timer = setTimeout(checkGps, 1500);
+    return () => clearTimeout(timer);
+  }, []);
+
+  const handleAllowGps = async () => {
+    setShowGpsModal(false);
+    if (Platform.OS === 'android') {
+      try {
+        const results = await PermissionsAndroid.requestMultiple([
+          PermissionsAndroid.PERMISSIONS.ACCESS_FINE_LOCATION,
+          PermissionsAndroid.PERMISSIONS.ACCESS_COARSE_LOCATION
+        ]);
+        const isGranted = results[PermissionsAndroid.PERMISSIONS.ACCESS_FINE_LOCATION] === PermissionsAndroid.RESULTS.GRANTED;
+        if (isGranted) {
+          setGpsDenied(false);
+          if (ToastAndroid && ToastAndroid.show) {
+            ToastAndroid.show('GPS Location Granted • Live Tracking Active', ToastAndroid.SHORT);
+          }
+          if (webViewRef.current) {
+            webViewRef.current.injectJavaScript(`
+              (function() {
+                try {
+                  if (window.__onGpsPermissionGranted) window.__onGpsPermissionGranted();
+                } catch(e) {}
+              })();
+              true;
+            `);
+          }
+        } else {
+          setGpsDenied(true);
+        }
+      } catch (err) {
+        setGpsDenied(true);
+      }
+    }
+  };
+
+  const handleDenyGps = () => {
+    setShowGpsModal(false);
+    setGpsDenied(true);
+    if (ToastAndroid && ToastAndroid.show) {
+      ToastAndroid.show('GPS is off. Location is required for orders.', ToastAndroid.LONG);
+    }
+  };
 
   // Monitor AppState (When captain minimizes app, maintain sticky re-entry overlay & floating presence)
   useEffect(() => {
@@ -533,6 +597,42 @@ export default function App() {
         )}
       </View>
 
+      {/* Turn on GPS Location Native Permission Modal */}
+      <Modal
+        visible={showGpsModal}
+        transparent={true}
+        animationType="fade"
+        onRequestClose={handleDenyGps}
+      >
+        <View style={styles.gpsModalBackdrop}>
+          <View style={styles.gpsModalCard}>
+            <View style={styles.gpsIconCircle}>
+              <Text style={{ fontSize: 32 }}>📍</Text>
+            </View>
+            <Text style={styles.gpsModalTitle}>Turn on your GPS Location</Text>
+            <Text style={styles.gpsModalDesc}>
+              Allow ZyperGo Captain to access your real-time GPS location to receive nearby delivery orders, navigate, and provide sub-second live tracking to customers.
+            </Text>
+            <View style={styles.gpsModalActions}>
+              <TouchableOpacity
+                style={styles.gpsDenyButton}
+                activeOpacity={0.7}
+                onPress={handleDenyGps}
+              >
+                <Text style={styles.gpsDenyText}>Deny</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={styles.gpsAllowButton}
+                activeOpacity={0.85}
+                onPress={handleAllowGps}
+              >
+                <Text style={styles.gpsAllowText}>Allow</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </View>
+      </Modal>
+
       {/* Dev IP Config Modal */}
       <Modal visible={showConfigModal} transparent={true} animationType="fade">
         <View style={styles.modalBackdrop}>
@@ -798,5 +898,83 @@ const styles = StyleSheet.create({
     color: '#FFFFFF',
     fontWeight: '700',
     fontSize: 13,
+  },
+  gpsModalBackdrop: {
+    flex: 1,
+    backgroundColor: 'rgba(15, 23, 42, 0.75)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: 24,
+  },
+  gpsModalCard: {
+    width: '100%',
+    maxWidth: 340,
+    backgroundColor: '#FFFFFF',
+    borderRadius: 24,
+    padding: 24,
+    alignItems: 'center',
+    elevation: 10,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 8 },
+    shadowOpacity: 0.25,
+    shadowRadius: 16,
+  },
+  gpsIconCircle: {
+    width: 68,
+    height: 68,
+    borderRadius: 34,
+    backgroundColor: '#FEF3C7',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 16,
+    borderWidth: 3,
+    borderColor: '#FDE68A',
+  },
+  gpsModalTitle: {
+    fontSize: 18,
+    fontWeight: '900',
+    color: '#0F172A',
+    textAlign: 'center',
+    marginBottom: 8,
+  },
+  gpsModalDesc: {
+    fontSize: 13,
+    color: '#64748B',
+    textAlign: 'center',
+    lineHeight: 19,
+    marginBottom: 20,
+    fontWeight: '500',
+  },
+  gpsModalActions: {
+    flexDirection: 'row',
+    width: '100%',
+    gap: 12,
+  },
+  gpsDenyButton: {
+    flex: 1,
+    paddingVertical: 13,
+    borderRadius: 14,
+    backgroundColor: '#F1F5F9',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  gpsDenyText: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: '#64748B',
+  },
+  gpsAllowButton: {
+    flex: 1.3,
+    paddingVertical: 13,
+    borderRadius: 14,
+    backgroundColor: '#059669',
+    alignItems: 'center',
+    justifyContent: 'center',
+    elevation: 3,
+  },
+  gpsAllowText: {
+    fontSize: 14,
+    fontWeight: '800',
+    color: '#FFFFFF',
   },
 });

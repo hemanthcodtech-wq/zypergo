@@ -169,6 +169,14 @@ export default function RiderDashboard({ user, onLogout, onStatusChange }) {
     window.addEventListener('online', handleOnline);
     window.addEventListener('offline', handleOffline);
 
+    // Sync with 5-Second Real-Time GPS Polling Engine
+    const handleGpsBroadcast = (e) => {
+      if (e.detail?.lat && e.detail?.lng) {
+        setCurrentLocation({ lat: e.detail.lat, lng: e.detail.lng });
+      }
+    };
+    window.addEventListener('zypergo_gps_update', handleGpsBroadcast);
+
     // Location Tracking
     const startTracking = () => {
       if ('geolocation' in navigator) {
@@ -224,6 +232,7 @@ export default function RiderDashboard({ user, onLogout, onStatusChange }) {
       stopTracking();
       window.removeEventListener('online', handleOnline);
       window.removeEventListener('offline', handleOffline);
+      window.removeEventListener('zypergo_gps_update', handleGpsBroadcast);
     };
   }, [riderDetails.isOnline, riderDetails.isOnBreak]);
 
