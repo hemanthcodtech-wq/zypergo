@@ -266,6 +266,44 @@ export default function BookingFlow() {
   const [liveBookingState, setLiveBookingState] = useState(null);
   const [availableVehicles, setAvailableVehicles] = useState(DELIVERY_VEHICLES);
 
+  // Dynamic Additional Services (Fragile Handling & Secure Packaging) Fees from Admin Panel
+  const [serviceFees, setServiceFees] = useState(() => {
+    try {
+      const stored = localStorage.getItem('zypergo_additional_services');
+      if (stored) {
+        const parsed = JSON.parse(stored);
+        const fragile = parsed.find(s => s.serviceKey === 'fragileHandling');
+        const packaging = parsed.find(s => s.serviceKey === 'securePackaging');
+        return {
+          fragileFee: fragile ? Number(fragile.price) : 50,
+          securePackagingFee: packaging ? Number(packaging.price) : 80,
+          fragileEnabled: fragile ? fragile.isEnabled !== false : true,
+          packagingEnabled: packaging ? packaging.isEnabled !== false : true,
+        };
+      }
+    } catch (e) {}
+    return { fragileFee: 50, securePackagingFee: 80, fragileEnabled: true, packagingEnabled: true };
+  });
+
+  useEffect(() => {
+    api.get('/pricing/additional-services')
+      .then(res => {
+        if (res.data?.success && Array.isArray(res.data.data)) {
+          const fragile = res.data.data.find(s => s.serviceKey === 'fragileHandling');
+          const packaging = res.data.data.find(s => s.serviceKey === 'securePackaging');
+          const updated = {
+            fragileFee: fragile ? Number(fragile.price) : 50,
+            securePackagingFee: packaging ? Number(packaging.price) : 80,
+            fragileEnabled: fragile ? fragile.isEnabled !== false : true,
+            packagingEnabled: packaging ? packaging.isEnabled !== false : true,
+          };
+          setServiceFees(updated);
+          localStorage.setItem('zypergo_additional_services', JSON.stringify(res.data.data));
+        }
+      })
+      .catch(() => {});
+  }, []);
+
   // Fetch Dynamic Vehicle Pricing from Backend Database
   useEffect(() => {
     api.get('/pricing/public-vehicles')
@@ -581,7 +619,9 @@ export default function BookingFlow() {
       const isOutstationLargeTruck = isOutstation && largeTruckList.includes(formData.vehicle);
       const helperRate = (formData.helperWorkType === 'Both Load & Unload' || formData.helperWorkType === 'Load & Unload') ? 350 : 200;
       const calculatedHelperFee = formData.helpersNeeded ? (Number(formData.helperCount) || 1) * helperRate : 0;
-      const totalBookingAmount = estimatedFare + calculatedHelperFee;
+      const calculatedFragileFee = (formData.fragile && serviceFees.fragileEnabled) ? serviceFees.fragileFee : 0;
+      const calculatedPackagingFee = (formData.securePackaging && serviceFees.packagingEnabled) ? serviceFees.securePackagingFee : 0;
+      const totalBookingAmount = estimatedFare + calculatedHelperFee + calculatedFragileFee + calculatedPackagingFee;
 
       const payload = {
         pickupLocation: { 
@@ -637,7 +677,10 @@ export default function BookingFlow() {
         },
         pricing: {
           total: totalBookingAmount,
-          helperFee: calculatedHelperFee
+          vehicleFare: estimatedFare,
+          helperFee: calculatedHelperFee,
+          fragileFee: calculatedFragileFee,
+          securePackagingFee: calculatedPackagingFee
         },
         payment: { 
           mode: formData.cashOnDelivery ? 'Cash' : (paymentDetails?.mode || paymentMethod || 'UPI'), 
@@ -1057,9 +1100,29 @@ export default function BookingFlow() {
             {/* Additional Services */}
             <h3 className="text-sm font-black text-slate-900 mb-3">Additional Services</h3>
             <div className="space-y-3 mb-8">
-              <ToggleRow icon={<AlertCircle size={18} className="text-[#FFB703]" />} label="Fragile Handling" name="fragile" checked={formData.fragile} onChange={handleChange} />
-              <ToggleRow icon={<Package size={18} className="text-[#0052CC]" />} label="Secure Packaging" name="securePackaging" checked={formData.securePackaging} onChange={handleChange} />
-              <ToggleRow icon={<FileText size={18} className="text-emerald-500" />} label="Cash on Delivery" name="cashOnDelivery" checked={formData.cashOnDelivery} onChange={handleChange} />
+              <ToggleRow 
+                icon={<AlertCircle size={18} className="text-[#FFB703]" />} 
+                label="Fragile Handling" 
+                badge={serviceFees.fragileEnabled && serviceFees.fragileFee > 0 ? `+₹${serviceFees.fragileFee}` : undefined}
+                name="fragile" 
+                checked={formData.fragile} 
+                onChange={handleChange} 
+              />
+              <ToggleRow 
+                icon={<Package size={18} className="text-[#0052CC]" />} 
+                label="Secure Packaging" 
+                badge={serviceFees.packagingEnabled && serviceFees.securePackagingFee > 0 ? `+₹${serviceFees.securePackagingFee}` : undefined}
+                name="securePackaging" 
+                checked={formData.securePackaging} 
+                onChange={handleChange} 
+              />
+              <ToggleRow 
+                icon={<FileText size={18} className="text-emerald-500" />} 
+                label="Cash on Delivery" 
+                name="cashOnDelivery" 
+                checked={formData.cashOnDelivery} 
+                onChange={handleChange} 
+              />
             </div>
 
             </div>
@@ -1626,7 +1689,9 @@ export default function BookingFlow() {
                  const isOutstationLargeTruck = isOutstation && largeTruckList.includes(formData.vehicle);
                  const helperRate = (formData.helperWorkType === 'Both Load & Unload' || formData.helperWorkType === 'Load & Unload') ? 350 : 200;
                  const calculatedHelperFee = formData.helpersNeeded ? (Number(formData.helperCount) || 1) * helperRate : 0;
-                 const totalBookingAmount = estimatedFare + calculatedHelperFee;
+                 const calculatedFragileFee = (formData.fragile && serviceFees.fragileEnabled) ? serviceFees.fragileFee : 0;
+                 const calculatedPackagingFee = (formData.securePackaging && serviceFees.packagingEnabled) ? serviceFees.securePackagingFee : 0;
+                 const totalBookingAmount = estimatedFare + calculatedHelperFee + calculatedFragileFee + calculatedPackagingFee;
 
                  return (
                    <div className="mt-5 bg-slate-50 border border-slate-200/90 rounded-2xl p-4 space-y-3">
@@ -1656,6 +1721,24 @@ export default function BookingFlow() {
                          </div>
                        )}
 
+                       {calculatedFragileFee > 0 && (
+                         <div className="flex justify-between items-center text-amber-900 bg-amber-50/70 p-2 rounded-xl border border-amber-200/60">
+                           <span className="font-semibold text-[11px] flex items-center gap-1.5">
+                             ⚠️ Fragile Handling Protection:
+                           </span>
+                           <span className="font-black text-amber-800">+₹{calculatedFragileFee}</span>
+                         </div>
+                       )}
+
+                       {calculatedPackagingFee > 0 && (
+                         <div className="flex justify-between items-center text-blue-900 bg-blue-50/70 p-2 rounded-xl border border-blue-200/60">
+                           <span className="font-semibold text-[11px] flex items-center gap-1.5">
+                             📦 Secure Bubble Packaging:
+                           </span>
+                           <span className="font-black text-blue-800">+₹{calculatedPackagingFee}</span>
+                         </div>
+                       )}
+
                        <div className="flex justify-between items-center pt-2 border-t border-slate-200">
                          <div>
                            <span className="text-xs font-black text-slate-900 block">Total Amount</span>
@@ -1674,7 +1757,9 @@ export default function BookingFlow() {
              {(() => {
                const helperRate = (formData.helperWorkType === 'Both Load & Unload' || formData.helperWorkType === 'Load & Unload') ? 350 : 200;
                const calculatedHelperFee = formData.helpersNeeded ? (Number(formData.helperCount) || 1) * helperRate : 0;
-               const totalBookingAmount = estimatedFare + calculatedHelperFee;
+               const calculatedFragileFee = (formData.fragile && serviceFees.fragileEnabled) ? serviceFees.fragileFee : 0;
+               const calculatedPackagingFee = (formData.securePackaging && serviceFees.packagingEnabled) ? serviceFees.securePackagingFee : 0;
+               const totalBookingAmount = estimatedFare + calculatedHelperFee + calculatedFragileFee + calculatedPackagingFee;
                return (
                  <button 
                     onClick={() => {
@@ -2172,7 +2257,9 @@ export default function BookingFlow() {
       {showPayment && (() => {
         const helperRate = (formData.helperWorkType === 'Both Load & Unload' || formData.helperWorkType === 'Load & Unload') ? 350 : 200;
         const calculatedHelperFee = formData.helpersNeeded ? (Number(formData.helperCount) || 1) * helperRate : 0;
-        const totalBookingAmount = estimatedFare + calculatedHelperFee;
+        const calculatedFragileFee = (formData.fragile && serviceFees.fragileEnabled) ? serviceFees.fragileFee : 0;
+        const calculatedPackagingFee = (formData.securePackaging && serviceFees.packagingEnabled) ? serviceFees.securePackagingFee : 0;
+        const totalBookingAmount = estimatedFare + calculatedHelperFee + calculatedFragileFee + calculatedPackagingFee;
 
         return (
           <div className="fixed inset-0 z-40 flex flex-col bg-slate-900/40 backdrop-blur-sm animate-in fade-in justify-end">
@@ -2185,11 +2272,24 @@ export default function BookingFlow() {
               <div className="bg-slate-50 p-5 rounded-2xl border border-slate-100 text-center">
                  <p className="text-xs font-bold text-slate-500 uppercase tracking-widest mb-1">Total Payable</p>
                  <h3 className="text-3xl font-black text-[#0052CC]">₹{totalBookingAmount}</h3>
-                 {formData.helpersNeeded && (
-                   <p className="text-[11px] font-bold text-amber-800 mt-1 bg-amber-100/70 inline-block px-3 py-0.5 rounded-full">
-                     Vehicle: ₹{estimatedFare} • Labour: +₹{calculatedHelperFee} ({formData.helperCount} {formData.helperWorkType})
-                   </p>
-                 )}
+                 <div className="flex flex-wrap items-center justify-center gap-1.5 mt-2">
+                   <span className="text-[11px] font-bold text-slate-600 bg-slate-200/70 px-2.5 py-0.5 rounded-full">Vehicle: ₹{estimatedFare}</span>
+                   {formData.helpersNeeded && (
+                     <span className="text-[11px] font-bold text-amber-800 bg-amber-100/80 px-2.5 py-0.5 rounded-full">
+                       Labour: +₹{calculatedHelperFee}
+                     </span>
+                   )}
+                   {calculatedFragileFee > 0 && (
+                     <span className="text-[11px] font-bold text-amber-800 bg-amber-100/80 px-2.5 py-0.5 rounded-full">
+                       Fragile: +₹{calculatedFragileFee}
+                     </span>
+                   )}
+                   {calculatedPackagingFee > 0 && (
+                     <span className="text-[11px] font-bold text-blue-800 bg-blue-100/80 px-2.5 py-0.5 rounded-full">
+                       Packaging: +₹{calculatedPackagingFee}
+                     </span>
+                   )}
+                 </div>
               </div>
 
               <div className="space-y-3">
@@ -2278,14 +2378,21 @@ export default function BookingFlow() {
   );
 }
 
-function ToggleRow({ icon, label, name, checked, onChange }) {
+function ToggleRow({ icon, label, name, checked, onChange, badge }) {
   return (
     <label className="flex items-center justify-between p-4 border border-slate-200 rounded-xl bg-white shadow-sm cursor-pointer active:scale-[0.98] transition-transform">
       <div className="flex items-center gap-3">
         <div className="w-8 h-8 rounded-full bg-slate-50 flex items-center justify-center border border-slate-100">
            {icon}
         </div>
-        <span className="text-sm font-bold text-slate-800">{label}</span>
+        <div className="flex items-center gap-2">
+          <span className="text-sm font-bold text-slate-800">{label}</span>
+          {badge && (
+            <span className="text-[10px] font-black text-[#0052CC] bg-blue-50 border border-blue-200 px-2 py-0.5 rounded-full">
+              {badge}
+            </span>
+          )}
+        </div>
       </div>
       <div className={`w-11 h-6 rounded-full transition-colors relative ${checked ? 'bg-[#0052CC]' : 'bg-slate-200'}`}>
         <div className={`absolute top-1 w-4 h-4 bg-white rounded-full transition-all ${checked ? 'left-6' : 'left-1'}`}></div>

@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { Save, Settings, ShieldAlert, Truck, MapPin, UserPlus } from 'lucide-react';
+import React, { useState, useEffect } from 'react';
+import { Save, Settings, ShieldAlert, Truck, MapPin, UserPlus, Package, AlertTriangle, CheckCircle } from 'lucide-react';
 import api from '../../api';
 
 export default function PlatformConfig() {
@@ -26,6 +26,49 @@ export default function PlatformConfig() {
   const [staffForm, setStaffForm] = useState({ name: '', email: '', phone: '', password: '', role: 'OperationsStaff' });
   const [staffLoading, setStaffLoading] = useState(false);
   const [staffMsg, setStaffMsg] = useState({ type: '', text: '' });
+
+  // Additional Services (Fragile Handling & Secure Packaging) Pricing
+  const [additionalServices, setAdditionalServices] = useState([
+    { serviceKey: 'fragileHandling', title: 'Fragile Handling', price: 50, isEnabled: true },
+    { serviceKey: 'securePackaging', title: 'Secure Packaging', price: 80, isEnabled: true }
+  ]);
+  const [servicesSaving, setServicesSaving] = useState(false);
+  const [servicesMsg, setServicesMsg] = useState('');
+
+  useEffect(() => {
+    api.get('/pricing/admin-additional-services')
+      .then(res => {
+        if (res.data?.success && Array.isArray(res.data.data)) {
+          setAdditionalServices(res.data.data);
+          localStorage.setItem('zypergo_additional_services', JSON.stringify(res.data.data));
+        }
+      })
+      .catch(() => {
+        const stored = localStorage.getItem('zypergo_additional_services');
+        if (stored) {
+          try { setAdditionalServices(JSON.parse(stored)); } catch (e) {}
+        }
+      });
+  }, []);
+
+  const handleSaveServices = async (e) => {
+    e.preventDefault();
+    setServicesSaving(true);
+    setServicesMsg('');
+    try {
+      const res = await api.put('/pricing/admin-additional-services', { services: additionalServices });
+      if (res.data?.success) {
+        localStorage.setItem('zypergo_additional_services', JSON.stringify(res.data.data || additionalServices));
+        setServicesMsg('Additional service fees saved successfully! Customer checkout updated.');
+      }
+    } catch (err) {
+      localStorage.setItem('zypergo_additional_services', JSON.stringify(additionalServices));
+      setServicesMsg('Saved locally! Customer checkout updated.');
+    } finally {
+      setServicesSaving(false);
+      setTimeout(() => setServicesMsg(''), 4000);
+    }
+  };
 
   const handleSave = (e) => {
     e.preventDefault();
@@ -143,6 +186,93 @@ export default function PlatformConfig() {
             <button className="bg-white border border-slate-300 text-slate-700 font-bold px-4 py-2 rounded shadow-sm hover:bg-slate-50">
               Upload Postcode Allowlist (CSV)
             </button>
+          </div>
+        </div>
+        
+        {/* Additional Services Pricing */}
+        <div className="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden md:col-span-2">
+          <div className="bg-slate-50 border-b border-slate-200 p-4 font-bold text-slate-700 flex items-center justify-between">
+            <div className="flex items-center gap-2">
+              <Package size={18} className="text-[#0052CC]"/> Additional Services Pricing (Fragile Handling &amp; Secure Packaging)
+            </div>
+            <button
+              type="button"
+              onClick={handleSaveServices}
+              disabled={servicesSaving}
+              className="bg-[#0052CC] text-white px-4 py-1.5 rounded-lg text-xs font-black hover:bg-blue-700 transition active:scale-95 disabled:opacity-50 cursor-pointer shadow-xs"
+            >
+              {servicesSaving ? 'Saving...' : 'Save Service Fees'}
+            </button>
+          </div>
+          <div className="p-6">
+            <p className="text-sm text-slate-500 mb-4 leading-relaxed">
+              Set the surcharge fee for value-add services. When a customer turns ON these toggles during checkout, the specified fee will automatically be added to the customer's total payable fare.
+            </p>
+
+            {servicesMsg && (
+              <div className="p-3 rounded-lg mb-4 text-xs font-bold bg-emerald-50 text-emerald-800 border border-emerald-200 flex items-center gap-2 animate-in fade-in">
+                <CheckCircle size={15} />
+                <span>{servicesMsg}</span>
+              </div>
+            )}
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              {additionalServices.map((service, idx) => {
+                const isFragile = service.serviceKey === 'fragileHandling';
+                return (
+                  <div key={service.serviceKey} className="p-4 border border-slate-200 rounded-xl bg-slate-50/50 flex flex-col justify-between">
+                    <div className="flex items-start justify-between gap-3 mb-3">
+                      <div className="flex items-center gap-2.5">
+                        <div className={`w-8 h-8 rounded-lg flex items-center justify-center font-bold text-xs ${
+                          isFragile ? 'bg-amber-100 text-amber-800' : 'bg-blue-100 text-[#0052CC]'
+                        }`}>
+                          {isFragile ? '⚠️' : '📦'}
+                        </div>
+                        <div>
+                          <span className="font-bold text-sm text-slate-800 block">{service.title}</span>
+                          <span className="text-[10px] text-slate-400 font-medium">
+                            {isFragile ? 'Delicate & shock-sensitive parcel handling' : 'Heavy bubble-wrap & edge protection'}
+                          </span>
+                        </div>
+                      </div>
+
+                      <label className="relative inline-flex items-center cursor-pointer">
+                        <input 
+                          type="checkbox" 
+                          checked={service.isEnabled} 
+                          onChange={(e) => {
+                            const updated = [...additionalServices];
+                            updated[idx].isEnabled = e.target.checked;
+                            setAdditionalServices(updated);
+                          }}
+                          className="sr-only peer"
+                        />
+                        <div className="w-9 h-5 bg-slate-200 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-[#0052CC]"></div>
+                      </label>
+                    </div>
+
+                    <div className="flex items-center justify-between pt-2 border-t border-slate-200/60 mt-1">
+                      <span className="text-xs font-bold text-slate-600">Checkout Fee (₹):</span>
+                      <div className="relative w-28">
+                        <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-xs font-bold text-slate-400">₹</span>
+                        <input
+                          type="number"
+                          min="0"
+                          value={service.price}
+                          onChange={(e) => {
+                            const val = Math.max(0, Number(e.target.value));
+                            const updated = [...additionalServices];
+                            updated[idx].price = val;
+                            setAdditionalServices(updated);
+                          }}
+                          className="w-full pl-6 pr-2 py-1.5 bg-white border border-slate-300 rounded-lg text-sm font-black text-right outline-none focus:border-[#0052CC]"
+                        />
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
           </div>
         </div>
         

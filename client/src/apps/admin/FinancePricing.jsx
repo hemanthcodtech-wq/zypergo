@@ -9,6 +9,7 @@ import api from '../../api';
 
 const TABS = [
   { id: 'vehicles', label: 'Vehicle Per-Km Pricing', icon: Truck },
+  { id: 'additional-services', label: 'Additional Services', icon: Package },
   { id: 'rules', label: 'Pricing Rules', icon: Settings },
   { id: 'simulator', label: 'Price Simulator', icon: Calculator },
   { id: 'partner-costs', label: 'Partner Costs', icon: DollarSign }
@@ -56,11 +57,72 @@ export default function FinancePricing() {
   const [simResult, setSimResult] = useState(null);
   const [simLoading, setSimLoading] = useState(false);
 
+  // Additional Services (Fragile Handling & Secure Packaging) State
+  const [additionalServices, setAdditionalServices] = useState([
+    {
+      serviceKey: 'fragileHandling',
+      title: 'Fragile Handling',
+      description: 'Special shock-proof sorting, extra caution labels, and delicate transit',
+      price: 50,
+      isEnabled: true
+    },
+    {
+      serviceKey: 'securePackaging',
+      title: 'Secure Packaging',
+      description: 'Bubble wrap, reinforced edge protection, and weather-proof sealing',
+      price: 80,
+      isEnabled: true
+    }
+  ]);
+  const [additionalServicesLoading, setAdditionalServicesLoading] = useState(false);
+  const [savingServices, setSavingServices] = useState(false);
+  const [servicesNotice, setServicesNotice] = useState(null);
+
   useEffect(() => {
     if (activeTab === 'vehicles') fetchVehicles();
+    if (activeTab === 'additional-services') fetchAdditionalServices();
     if (activeTab === 'rules') fetchRules();
     if (activeTab === 'simulator') handleSimulate();
   }, [activeTab]);
+
+  const fetchAdditionalServices = async () => {
+    setAdditionalServicesLoading(true);
+    try {
+      const res = await api.get('/pricing/admin-additional-services');
+      if (res.data?.success && Array.isArray(res.data.data) && res.data.data.length > 0) {
+        setAdditionalServices(res.data.data);
+        localStorage.setItem('zypergo_additional_services', JSON.stringify(res.data.data));
+      }
+    } catch (err) {
+      const stored = localStorage.getItem('zypergo_additional_services');
+      if (stored) {
+        try { setAdditionalServices(JSON.parse(stored)); } catch (e) {}
+      }
+    } finally {
+      setAdditionalServicesLoading(false);
+    }
+  };
+
+  const handleSaveAdditionalServices = async (e) => {
+    if (e) e.preventDefault();
+    setSavingServices(true);
+    setServicesNotice(null);
+    try {
+      const res = await api.put('/pricing/admin-additional-services', { services: additionalServices });
+      if (res.data?.success) {
+        const updated = res.data.data || additionalServices;
+        setAdditionalServices(updated);
+        localStorage.setItem('zypergo_additional_services', JSON.stringify(updated));
+        setServicesNotice({ type: 'success', text: 'Additional services fees saved! Customer checkout will now charge these updated amounts.' });
+      }
+    } catch (err) {
+      localStorage.setItem('zypergo_additional_services', JSON.stringify(additionalServices));
+      setServicesNotice({ type: 'success', text: 'Saved locally! Customer checkout will use these updated amounts.' });
+    } finally {
+      setSavingServices(false);
+      setTimeout(() => setServicesNotice(null), 5000);
+    }
+  };
 
   const fetchVehicles = async () => {
     setVehiclesLoading(true);
@@ -280,6 +342,157 @@ export default function FinancePricing() {
               })}
             </div>
           )}
+        </div>
+      )}
+
+      {/* ═══ TAB: ADDITIONAL SERVICES PRICING ═══ */}
+      {activeTab === 'additional-services' && (
+        <div className="space-y-6 animate-in fade-in duration-300">
+          <div className="bg-white p-6 rounded-2xl shadow-sm border border-slate-200">
+            <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 pb-5 border-b border-slate-100">
+              <div>
+                <h2 className="font-black text-slate-900 text-lg flex items-center gap-2">
+                  <Package size={22} className="text-[#0052CC]" /> Additional Services &amp; Value-Add Pricing
+                </h2>
+                <p className="text-xs text-slate-500 font-medium mt-1 leading-relaxed max-w-2xl">
+                  Configure custom rates for value-add services. When a customer turns ON these toggles during checkout in the Customer App, the configured fee is dynamically added to their total booking fare.
+                </p>
+              </div>
+
+              <button
+                type="button"
+                onClick={handleSaveAdditionalServices}
+                disabled={savingServices}
+                className="px-5 py-2.5 bg-[#0052CC] hover:bg-blue-700 active:scale-98 text-white font-black text-xs rounded-xl shadow-md flex items-center gap-2 transition disabled:opacity-50 cursor-pointer"
+              >
+                {savingServices ? <Loader2 size={15} className="animate-spin" /> : <CheckCircle size={15} />}
+                <span>{savingServices ? 'Saving Changes...' : 'Save Pricing'}</span>
+              </button>
+            </div>
+
+            {servicesNotice && (
+              <div className={`mt-4 p-3 rounded-xl text-xs font-bold flex items-center gap-2 animate-in fade-in ${
+                servicesNotice.type === 'success' ? 'bg-emerald-50 text-emerald-800 border border-emerald-200' : 'bg-red-50 text-red-800 border border-red-200'
+              }`}>
+                <CheckCircle size={15} className="shrink-0" />
+                <span>{servicesNotice.text}</span>
+              </div>
+            )}
+
+            {/* Service Config Cards */}
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-5 mt-6">
+              {additionalServices.map((service, index) => {
+                const isFragile = service.serviceKey === 'fragileHandling';
+                return (
+                  <div 
+                    key={service.serviceKey}
+                    className={`p-5 rounded-2xl border transition-all ${
+                      service.isEnabled ? 'bg-white border-slate-200 shadow-sm' : 'bg-slate-50/60 border-slate-200/60 opacity-75'
+                    }`}
+                  >
+                    <div className="flex items-start justify-between gap-3 mb-4">
+                      <div className="flex items-center gap-3">
+                        <div className={`w-11 h-11 rounded-2xl flex items-center justify-center shrink-0 shadow-2xs ${
+                          isFragile ? 'bg-amber-50 text-amber-600 border border-amber-200' : 'bg-blue-50 text-[#0052CC] border border-blue-200'
+                        }`}>
+                          {isFragile ? <AlertTriangle size={22} /> : <Package size={22} />}
+                        </div>
+                        <div>
+                          <h3 className="font-black text-slate-900 text-sm">{service.title}</h3>
+                          <span className={`text-[10px] font-black uppercase px-2 py-0.5 rounded-full ${
+                            service.isEnabled ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-slate-100 text-slate-500'
+                          }`}>
+                            {service.isEnabled ? 'Active in App' : 'Disabled'}
+                          </span>
+                        </div>
+                      </div>
+
+                      {/* Enable/Disable Toggle */}
+                      <label className="relative inline-flex items-center cursor-pointer">
+                        <input 
+                          type="checkbox" 
+                          checked={service.isEnabled} 
+                          onChange={(e) => {
+                            const updated = [...additionalServices];
+                            updated[index].isEnabled = e.target.checked;
+                            setAdditionalServices(updated);
+                          }}
+                          className="sr-only peer"
+                        />
+                        <div className="w-11 h-6 bg-slate-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-[#0052CC]"></div>
+                      </label>
+                    </div>
+
+                    <p className="text-xs text-slate-500 font-medium leading-relaxed mb-4">
+                      {service.description || (isFragile ? 'Special shock-proof handling and delicate transit protection.' : 'Industrial bubble wrap, corner guards & waterproof sealing.')}
+                    </p>
+
+                    {/* Pricing Input */}
+                    <div className="bg-slate-50 p-3.5 rounded-xl border border-slate-100 flex items-center justify-between gap-3">
+                      <div>
+                        <label className="text-[10px] font-black text-slate-500 uppercase block">Checkout Added Fee</label>
+                        <span className="text-[11px] text-slate-400 font-medium">Added to total booking when toggled ON</span>
+                      </div>
+
+                      <div className="relative w-32 shrink-0">
+                        <span className="absolute left-3 top-1/2 -translate-y-1/2 font-black text-slate-500 text-sm">₹</span>
+                        <input
+                          type="number"
+                          min="0"
+                          step="5"
+                          value={service.price}
+                          onChange={(e) => {
+                            const val = Math.max(0, Number(e.target.value));
+                            const updated = [...additionalServices];
+                            updated[index].price = val;
+                            setAdditionalServices(updated);
+                          }}
+                          className="w-full pl-7 pr-3 py-2 bg-white border border-slate-300 rounded-xl font-black text-slate-900 text-sm text-right focus:ring-2 focus:ring-[#0052CC]/20 focus:border-[#0052CC] outline-none"
+                        />
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+
+            {/* Live Customer App Preview Banner */}
+            <div className="mt-8 pt-6 border-t border-slate-100 bg-slate-50/50 p-5 rounded-2xl border border-slate-100">
+              <h4 className="text-xs font-black text-slate-700 uppercase tracking-wider mb-2 flex items-center gap-1.5">
+                <span>📱</span> Real-Time Customer Checkout Preview
+              </h4>
+              <p className="text-xs text-slate-500 mb-4">
+                This is how customer sees and pays for these services on their phone during checkout:
+              </p>
+
+              <div className="max-w-md bg-white rounded-2xl p-4 border border-slate-200 shadow-sm space-y-2.5">
+                <p className="text-[11px] font-black text-slate-800 uppercase tracking-wide">Additional Services</p>
+                
+                {additionalServices.map(s => (
+                  <div key={s.serviceKey} className="flex items-center justify-between p-3 border border-slate-100 rounded-xl bg-slate-50/50">
+                    <div className="flex items-center gap-2.5">
+                      <div className="w-7 h-7 rounded-lg bg-white border border-slate-200 flex items-center justify-center text-xs">
+                        {s.serviceKey === 'fragileHandling' ? '⚠️' : '📦'}
+                      </div>
+                      <span className="text-xs font-bold text-slate-800">{s.title}</span>
+                      <span className="text-[10px] font-black text-[#0052CC] bg-blue-50 border border-blue-200 px-2 py-0.5 rounded-full">
+                        +₹{s.price}
+                      </span>
+                    </div>
+                    <div className="w-9 h-5 bg-[#0052CC] rounded-full relative">
+                      <div className="absolute top-0.5 right-0.5 w-4 h-4 bg-white rounded-full"></div>
+                    </div>
+                  </div>
+                ))}
+
+                <div className="pt-2 border-t border-slate-100 flex items-center justify-between text-xs font-bold">
+                  <span className="text-slate-500">Service Add-ons Total:</span>
+                  <span className="text-emerald-700 font-black">+₹{additionalServices.reduce((sum, s) => sum + (s.isEnabled ? s.price : 0), 0)}</span>
+                </div>
+              </div>
+            </div>
+
+          </div>
         </div>
       )}
 

@@ -1,5 +1,38 @@
 const PricingRule = require('../models/PricingRule');
 const VehicleConfig = require('../models/VehicleConfig');
+const AdditionalServiceConfig = require('../models/AdditionalServiceConfig');
+
+const DEFAULT_ADDITIONAL_SERVICES = [
+  {
+    serviceKey: 'fragileHandling',
+    title: 'Fragile Handling',
+    description: 'Special shock-proof sorting, extra caution labels, and delicate transit',
+    price: 50,
+    isEnabled: true
+  },
+  {
+    serviceKey: 'securePackaging',
+    title: 'Secure Packaging',
+    description: 'Bubble wrap, reinforced edge protection, and weather-proof sealing',
+    price: 80,
+    isEnabled: true
+  }
+];
+
+async function ensureDefaultAdditionalServices() {
+  const existing = await AdditionalServiceConfig.find();
+  if (!existing || existing.length === 0) {
+    await AdditionalServiceConfig.insertMany(DEFAULT_ADDITIONAL_SERVICES);
+    return await AdditionalServiceConfig.find();
+  }
+  for (const def of DEFAULT_ADDITIONAL_SERVICES) {
+    const found = existing.find(e => e.serviceKey === def.serviceKey);
+    if (!found) {
+      await AdditionalServiceConfig.create(def);
+    }
+  }
+  return await AdditionalServiceConfig.find();
+}
 
 const DEFAULT_VEHICLES = [
   { vehicleType: 'Scooter', displayName: 'Scooter (Bike)', maxWeight: 20, baseFare: 50, baseKm: 3, perKm: 7, helperFee: 0, minimumCharge: 50, etaText: '10 mins', dimensions: '45 × 35 × 35 cm', bestFor: 'Documents, food boxes & small urgent parcels' },
@@ -285,5 +318,56 @@ exports.calculatePrice = async (req, res) => {
   } catch (err) {
     console.error('[Pricing Engine]', err.message);
     res.status(500).json({ success: false, error: 'Pricing calculation failed.' });
+  }
+};
+
+// 7. GET ADDITIONAL SERVICES (Public - For Customer App)
+exports.getAdditionalServicesPublic = async (req, res) => {
+  try {
+    const services = await ensureDefaultAdditionalServices();
+    res.status(200).json({ success: true, data: services });
+  } catch (err) {
+    console.error('[Pricing getAdditionalServicesPublic]', err);
+    res.status(200).json({ success: true, data: DEFAULT_ADDITIONAL_SERVICES });
+  }
+};
+
+// 8. GET ADDITIONAL SERVICES (Admin)
+exports.getAdditionalServices = async (req, res) => {
+  try {
+    const services = await ensureDefaultAdditionalServices();
+    res.status(200).json({ success: true, data: services });
+  } catch (err) {
+    console.error('[Pricing getAdditionalServices]', err);
+    res.status(500).json({ success: false, error: 'Failed to fetch additional services configs.' });
+  }
+};
+
+// 9. UPDATE ADDITIONAL SERVICES (Admin)
+exports.updateAdditionalServices = async (req, res) => {
+  try {
+    const { services } = req.body;
+    if (!Array.isArray(services)) {
+      return res.status(400).json({ success: false, error: 'Services array is required.' });
+    }
+    for (const item of services) {
+      if (!item.serviceKey) continue;
+      await AdditionalServiceConfig.findOneAndUpdate(
+        { serviceKey: item.serviceKey },
+        {
+          price: Number(item.price) >= 0 ? Number(item.price) : 0,
+          isEnabled: item.isEnabled !== undefined ? Boolean(item.isEnabled) : true,
+          title: item.title,
+          description: item.description,
+          configuredBy: req.user?.name || 'Super Admin'
+        },
+        { upsert: true, new: true }
+      );
+    }
+    const updated = await AdditionalServiceConfig.find();
+    res.status(200).json({ success: true, message: 'Additional services updated successfully.', data: updated });
+  } catch (err) {
+    console.error('[Pricing updateAdditionalServices]', err);
+    res.status(500).json({ success: false, error: 'Failed to update additional services.' });
   }
 };
