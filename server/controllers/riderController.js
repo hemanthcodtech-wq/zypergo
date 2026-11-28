@@ -889,3 +889,132 @@ exports.updateFcmToken = async (req, res) => {
   }
 };
 
+
+// ==============================================================================
+// SCHEDULED / UPCOMING ADVANCE ORDERS (CAPTAIN RESERVATION FLOW)
+// ==============================================================================
+exports.getScheduledJobs = async (req, res) => {
+  try {
+    const { userId } = req.query;
+    const captainId = req.user ? req.user._id : userId;
+
+    // 1. Available Scheduled Jobs: Unassigned bookings with Later/Scheduled type
+    let availableQuery = {
+      $or: [
+        { 'scheduling.type': 'Later' },
+        { 'scheduling.date': { $nin: ['Today', null, ''] } }
+      ],
+      status: { $in: ['Pending', 'Booking Confirmed'] },
+      assignedRider: null,
+      currentRider: null
+    };
+
+    // Filter by vehicle if user exists
+    if (captainId) {
+      try {
+        const user = await User.findById(captainId);
+        if (user?.riderDetails?.vehicleType) {
+          const vType = user.riderDetails.vehicleType.toLowerCase();
+          if (vType.includes('bike') || vType.includes('scooter') || vType.includes('2-wheeler')) {
+            availableQuery['metadata.vehicleType'] = { $in: ['Scooter', 'Bike', '2 Wheeler', '2-Wheeler', new RegExp('scooter|bike', 'i')] };
+          } else if (vType.includes('3w') || vType.includes('3 wheeler') || vType.includes('auto')) {
+            availableQuery['metadata.vehicleType'] = { $in: ['Mini 3W', '3 Wheeler', '3-Wheeler', 'Auto', new RegExp('3 wheeler|auto', 'i')] };
+          } else if (vType.includes('tata ace') || vType.includes('ace')) {
+            availableQuery['metadata.vehicleType'] = { $in: ['Tata Ace', new RegExp('tata ace', 'i')] };
+          }
+        }
+      } catch (e) {}
+    }
+
+    const availableScheduled = await Booking.find(availableQuery)
+      .sort({ createdAt: -1 })
+      .limit(30)
+      .lean();
+
+    // 2. My Reserved Scheduled Jobs: Bookings reserved by this captain
+    let myReservedScheduled = [];
+    if (captainId) {
+      myReservedScheduled = await Booking.find({
+        $or: [{ assignedRider: captainId }, { currentRider: captainId }],
+        $or: [
+          { 'scheduling.type': 'Later' },
+          { 'scheduling.date': { $nin: ['Today', null, ''] } }
+        ],
+        status: { $in: ['Rider Assigned', 'Booking Confirmed'] }
+      })
+      .sort({ createdAt: -1 })
+      .lean();
+    }
+
+    return res.status(200).json({
+      success: true,
+      data: {
+        available: availableScheduled,
+        reserved: myReservedScheduled
+      }
+    });
+  } catch (error) {
+    console.error('Error fetching scheduled jobs:', error);
+    return res.status(500).json({ success: false, error: 'Failed to fetch scheduled jobs' });
+  }
+};
+
+exports.reserveScheduledJob = async (req, res) => {
+  try {
+    const { id } = req.params;
+    const riderId = req.user ? req.user._id : (req.body.userId || req.body.riderId);
+
+    const booking = await Booking.findOneAndUpdate(
+      { 
+        _id: id, 
+        status: { $in: ['Pending', 'Booking Confirmed'] },
+        assignedRider: null 
+      },
+      {
+        status: 'Rider Assigned',
+        assignedRider: riderId,
+        currentRider: riderId,
+        $push: {
+          assignedRiders: { riderId, status: 'Active' },
+          trackingHistory: {
+            status: 'Rider Assigned',
+            description: 'Advance scheduled booking reserved by Captain.'
+          }
+        }
+      },
+      { new: true }
+    ).populate('sender', 'name phone email');
+
+    if (!booking) {
+      return res.status(400).json({ success: false, error: 'Job already reserved or unavailable.' });
+    }
+
+    // Trigger Notification to Customer
+    try {
+      const customerPhone = booking?.sender?.phone || booking?.pickupLocation?.phone || '9999999999';
+      NotificationService.notifyRiderAssigned(booking, customerPhone);
+    } catch (e) {}
+
+    // Real-Time Socket Broadcast
+    try {
+      const socketService = require('../socket');
+      const io = socketService.getIO();
+      if (io) {
+        io.to(`track_${booking.trackingId}`).emit('rider_assigned', {
+          trackingId: booking.trackingId,
+          status: 'Rider Assigned',
+          booking
+        });
+      }
+    } catch (e) {}
+
+    return res.status(200).json({
+      success: true,
+      message: 'Scheduled mission successfully reserved for tomorrow!',
+      data: booking
+    });
+  } catch (error) {
+    console.error('Error reserving scheduled job:', error);
+    return res.status(500).json({ success: false, error: 'Failed to reserve scheduled job' });
+  }
+};

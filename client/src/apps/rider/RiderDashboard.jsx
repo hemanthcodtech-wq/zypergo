@@ -1,16 +1,18 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { Truck, Navigation, CheckCircle2, MapPin, Package, AlertTriangle, Bell, Settings, Phone, Camera, ArrowRight, ShieldCheck, Clock, LayoutDashboard, Wallet, User as UserIcon, Activity } from 'lucide-react';
+import { Truck, Navigation, CheckCircle2, MapPin, Package, AlertTriangle, Bell, Settings, Phone, Camera, ArrowRight, ShieldCheck, Clock, LayoutDashboard, Wallet, User as UserIcon, Activity, Calendar, Lock } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { io } from 'socket.io-client';
 import api from '../../api';
 import RiderTaskFlow from './RiderTaskFlow';
 import RiderHeader from './RiderHeader';
+import ScheduledMissionsView from './ScheduledMissionsView';
 import { reverseGeocode } from '../../utils/locationService';
 
 export default function RiderDashboard({ user, onLogout, onStatusChange }) {
   const [availableJobs, setAvailableJobs] = useState([]);
   const [myJobs, setMyJobs] = useState([]);
   const [activeJob, setActiveJob] = useState(null);
+  const [dashboardMode, setDashboardMode] = useState('instant'); // 'instant' | 'scheduled'
   
   const [loading, setLoading] = useState(false);
   const [isOffline, setIsOffline] = useState(!navigator.onLine);
@@ -716,6 +718,39 @@ export default function RiderDashboard({ user, onLogout, onStatusChange }) {
         <div className="absolute inset-0 pointer-events-none opacity-40" 
              style={{ backgroundImage: 'radial-gradient(circle at center, #FFB703 1px, transparent 1px)', backgroundSize: '40px 40px' }}>
         </div>
+
+        {/* Mission Mode Tab Switcher (Instant vs Scheduled Advance) */}
+        {!activeJob && (
+          <div className="w-full max-w-sm mx-auto px-4 pt-3 pb-1 z-20">
+            <div className="bg-white/90 backdrop-blur-md p-1 rounded-2xl border border-slate-200/80 shadow-xs flex items-center gap-1">
+              <button
+                type="button"
+                onClick={() => setDashboardMode('instant')}
+                className={`flex-1 py-2 rounded-xl text-xs font-black transition cursor-pointer flex items-center justify-center gap-1.5 ${
+                  dashboardMode === 'instant'
+                    ? 'bg-[#FFB703] text-slate-950 shadow-xs'
+                    : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                <Activity size={14} />
+                <span>Instant Radar</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setDashboardMode('scheduled')}
+                className={`flex-1 py-2 rounded-xl text-xs font-black transition cursor-pointer flex items-center justify-center gap-1.5 ${
+                  dashboardMode === 'scheduled'
+                    ? 'bg-[#0052CC] text-white shadow-xs'
+                    : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                <Calendar size={14} />
+                <span>Scheduled (Tomorrow)</span>
+              </button>
+            </div>
+          </div>
+        )}
 
         {/* Central Content Area */}
         <div className="w-full flex-1 flex flex-col items-center justify-center relative z-10 px-4 py-2 overflow-hidden">
