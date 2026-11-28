@@ -179,7 +179,7 @@ export default function RiderHeader({ user, onLogout, onShowEarnings, onStatusCh
           <img 
             src="/images/logo.png" 
             alt="ZyperGo" 
-            className="h-9 w-auto max-w-[115px] object-contain cursor-pointer active:scale-95 transition-transform" 
+            className="h-8.5 sm:h-9.5 w-auto max-w-[135px] object-contain cursor-pointer active:scale-95 transition-transform" 
             onClick={() => navigate(isPrefix ? '/rider/dashboard' : '/dashboard')} 
           />
           {isHelper && (
