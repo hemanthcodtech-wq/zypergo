@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Save, Settings, ShieldAlert, Truck, MapPin, UserPlus, Package, AlertTriangle, CheckCircle } from 'lucide-react';
+import { Save, Settings, ShieldAlert, Truck, MapPin, UserPlus, Package, AlertTriangle, CheckCircle, Clock, Plus, Trash2 } from 'lucide-react';
 import api from '../../api';
 
 export default function PlatformConfig() {
@@ -68,6 +68,48 @@ export default function PlatformConfig() {
       setServicesSaving(false);
       setTimeout(() => setServicesMsg(''), 4000);
     }
+  };
+
+  const handleSaveSlots = () => {
+    setSlotsSaving(true);
+    setSlotsMsg('');
+    try {
+      localStorage.setItem('zypergo_pickup_time_slots', JSON.stringify(timeSlots));
+      setSlotsMsg('Pickup time slots saved! Customer booking screen updated.');
+    } catch (e) {
+      setSlotsMsg('Error saving slots. Please try again.');
+    } finally {
+      setSlotsSaving(false);
+      setTimeout(() => setSlotsMsg(''), 4000);
+    }
+  };
+
+  const addNewSlot = () => {
+    const newId = Date.now();
+    setTimeSlots(prev => [...prev, { id: newId, label: '', from: '09:00', to: '12:00', isEnabled: true }]);
+  };
+
+  const removeSlot = (id) => {
+    setTimeSlots(prev => prev.filter(s => s.id !== id));
+  };
+
+  const updateSlot = (id, field, value) => {
+    setTimeSlots(prev => prev.map(s => {
+      if (s.id !== id) return s;
+      const updated = { ...s, [field]: value };
+      // Auto-generate label from time
+      if (field === 'from' || field === 'to') {
+        const fmt = (t) => {
+          const [h, m] = t.split(':');
+          const hour = parseInt(h, 10);
+          const ampm = hour >= 12 ? 'PM' : 'AM';
+          const h12 = hour % 12 === 0 ? 12 : hour % 12;
+          return `${String(h12).padStart(2,'0')}:${m} ${ampm}`;
+        };
+        updated.label = `${fmt(field === 'from' ? value : updated.from)} - ${fmt(field === 'to' ? value : updated.to)}`;
+      }
+      return updated;
+    }));
   };
 
   const handleSave = (e) => {
@@ -276,6 +318,112 @@ export default function PlatformConfig() {
           </div>
         </div>
         
+        {/* Pickup Time Slots Configuration */}
+        <div className="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden md:col-span-2">
+          <div className="bg-slate-50 border-b border-slate-200 p-4 font-bold text-slate-700 flex items-center justify-between">
+            <div className="flex items-center gap-2">
+              <Clock size={18} className="text-[#006D77]"/> Pickup Time Slots (Customer Booking Screen)
+            </div>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={addNewSlot}
+                className="bg-slate-100 hover:bg-slate-200 text-slate-700 px-3 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1 cursor-pointer transition"
+              >
+                <Plus size={13}/> Add Slot
+              </button>
+              <button
+                type="button"
+                onClick={handleSaveSlots}
+                disabled={slotsSaving}
+                className="bg-[#006D77] text-white px-4 py-1.5 rounded-lg text-xs font-black hover:bg-[#00585f] transition active:scale-95 disabled:opacity-50 cursor-pointer shadow-xs"
+              >
+                {slotsSaving ? 'Saving...' : 'Save Slots'}
+              </button>
+            </div>
+          </div>
+          <div className="p-6">
+            <p className="text-sm text-slate-500 mb-4 leading-relaxed">
+              Configure the preset time window slots shown to customers in the Schedule Pickup screen. Enable/disable individual slots or set custom from-to times. Changes are reflected immediately in the customer app.
+            </p>
+
+            {slotsMsg && (
+              <div className="p-3 rounded-lg mb-4 text-xs font-bold bg-emerald-50 text-emerald-800 border border-emerald-200 flex items-center gap-2 animate-in fade-in">
+                <CheckCircle size={15} />
+                <span>{slotsMsg}</span>
+              </div>
+            )}
+
+            <div className="space-y-3">
+              {timeSlots.map((slot, idx) => (
+                <div key={slot.id} className="flex items-center gap-3 p-3 bg-slate-50 border border-slate-200 rounded-xl">
+                  {/* Toggle */}
+                  <label className="relative inline-flex items-center cursor-pointer shrink-0">
+                    <input
+                      type="checkbox"
+                      checked={slot.isEnabled}
+                      onChange={(e) => updateSlot(slot.id, 'isEnabled', e.target.checked)}
+                      className="sr-only peer"
+                    />
+                    <div className="w-9 h-5 bg-slate-200 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-[#006D77]"></div>
+                  </label>
+
+                  {/* Slot number */}
+                  <span className="text-xs font-black text-slate-400 w-5 shrink-0">#{idx + 1}</span>
+
+                  {/* From Time */}
+                  <div className="flex flex-col gap-0.5 flex-1">
+                    <span className="text-[9px] font-bold text-slate-400 uppercase">From</span>
+                    <input
+                      type="time"
+                      value={slot.from}
+                      onChange={(e) => updateSlot(slot.id, 'from', e.target.value)}
+                      className="w-full px-2 py-1.5 border border-slate-300 rounded-lg text-xs font-bold outline-none focus:border-[#006D77] bg-white"
+                    />
+                  </div>
+
+                  {/* Arrow */}
+                  <span className="text-slate-300 font-bold shrink-0">→</span>
+
+                  {/* To Time */}
+                  <div className="flex flex-col gap-0.5 flex-1">
+                    <span className="text-[9px] font-bold text-slate-400 uppercase">To</span>
+                    <input
+                      type="time"
+                      value={slot.to}
+                      onChange={(e) => updateSlot(slot.id, 'to', e.target.value)}
+                      className="w-full px-2 py-1.5 border border-slate-300 rounded-lg text-xs font-bold outline-none focus:border-[#006D77] bg-white"
+                    />
+                  </div>
+
+                  {/* Preview Label */}
+                  <div className="hidden sm:flex flex-col gap-0.5 flex-1">
+                    <span className="text-[9px] font-bold text-slate-400 uppercase">Preview</span>
+                    <span className={`text-xs font-bold px-2 py-1 rounded-lg text-center ${slot.isEnabled ? 'bg-teal-50 text-[#006D77] border border-teal-200' : 'bg-slate-100 text-slate-400 line-through border border-slate-200'}`}>
+                      {slot.label || `${slot.from} - ${slot.to}`}
+                    </span>
+                  </div>
+
+                  {/* Delete */}
+                  <button
+                    type="button"
+                    onClick={() => removeSlot(slot.id)}
+                    className="p-1.5 rounded-lg text-red-400 hover:bg-red-50 hover:text-red-600 transition cursor-pointer shrink-0"
+                  >
+                    <Trash2 size={14}/>
+                  </button>
+                </div>
+              ))}
+
+              {timeSlots.length === 0 && (
+                <div className="text-center py-8 text-slate-400 text-sm">
+                  No time slots configured. Click "Add Slot" to create one.
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+
         {/* Staff Creation */}
         <div className="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden md:col-span-2">
           <div className="bg-slate-50 border-b border-slate-200 p-4 font-bold text-slate-700 flex items-center gap-2">

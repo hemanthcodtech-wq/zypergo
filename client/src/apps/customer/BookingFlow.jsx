@@ -1695,39 +1695,6 @@ export default function BookingFlow() {
                           </div>
                         </div>
 
-                        {/* Quick Presets for Instant 1-Click Slot Selection */}
-                        <div>
-                          <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wide mb-1.5">Quick Time Slots</p>
-                          <div className="grid grid-cols-2 gap-2">
-                            {[
-                              { label: '09:00 AM - 12:00 PM', from: '09:00', to: '12:00' },
-                              { label: '12:00 PM - 03:00 PM', from: '12:00', to: '15:00' },
-                              { label: '03:00 PM - 06:00 PM', from: '15:00', to: '18:00' },
-                              { label: '06:00 PM - 09:00 PM', from: '18:00', to: '21:00' }
-                            ].map(slot => (
-                              <button
-                                key={slot.label}
-                                type="button"
-                                onClick={() => {
-                                  setFormData(prev => ({
-                                    ...prev,
-                                    pickupFromTime: slot.from,
-                                    pickupEndTime: slot.to,
-                                    pickupTimeSlot: slot.label
-                                  }));
-                                }}
-                                className={`py-2 px-2.5 rounded-xl text-[10px] font-bold border transition-colors cursor-pointer text-center ${
-                                  formData.pickupTimeSlot === slot.label
-                                    ? 'bg-blue-50 border-[#0052CC] text-[#0052CC] font-black'
-                                    : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-100'
-                                }`}
-                              >
-                                {slot.label}
-                              </button>
-                            ))}
-                          </div>
-                        </div>
-
                       </div>
                     </div>
                   </div>
