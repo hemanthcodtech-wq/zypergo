@@ -253,6 +253,18 @@ function BookingHeader({ title, onBack }) {
   );
 }
 
+function formatTime12h(timeStr) {
+  if (!timeStr) return '';
+  const parts = timeStr.split(':');
+  let hour = parseInt(parts[0], 10);
+  if (isNaN(hour)) return timeStr;
+  const minute = parts[1] || '00';
+  const ampm = hour >= 12 ? 'PM' : 'AM';
+  hour = hour % 12;
+  if (hour === 0) hour = 12;
+  return hour + ':' + minute + ' ' + ampm;
+}
+
 export default function BookingFlow() {
   const navigate = useNavigate();
   const [step, setStep] = useState(0);
@@ -505,9 +517,12 @@ export default function BookingFlow() {
     helperWorkType: 'Both Load & Unload', // 'Load Only', 'Unload Only', 'Both Load & Unload'
     helperCount: 1,
     
-    // Step 3: Schedule
+    // Step 3: Schedule (Instant vs Scheduled)
+    pickupMode: 'instant', // 'instant' | 'scheduled'
     pickupDate: 'Today',
-    pickupTimeSlot: '9 AM - 12 PM',
+    pickupTimeSlot: 'Instant (Now)',
+    pickupFromTime: '09:00',
+    pickupEndTime: '12:00',
     instructions: ''
   });
 
@@ -655,9 +670,11 @@ export default function BookingFlow() {
           prohibitedDeclared: true
         },
         scheduling: { 
-          type: 'Later', 
-          date: formData.pickupDate, 
-          timeSlot: formData.pickupTimeSlot 
+          type: formData.pickupMode === 'instant' ? 'Instant' : 'Later', 
+          date: formData.pickupMode === 'instant' ? 'Today' : formData.pickupDate, 
+          timeSlot: formData.pickupMode === 'instant' ? 'Instant (Now)' : formData.pickupTimeSlot,
+          fromTime: formData.pickupFromTime,
+          endTime: formData.pickupEndTime
         },
         preferences: { 
           speed: 'Standard', 
@@ -1490,7 +1507,7 @@ export default function BookingFlow() {
 
       {step === 3 && (
         <div className="flex flex-col h-full animate-in slide-in-from-right-4 duration-300">
-          <BookingHeader title="Schedule Pickup" onBack={handleHeaderBack} />
+          <BookingHeader title={formData.pickupMode === 'instant' ? 'Confirm Pickup' : 'Schedule Pickup'} onBack={handleHeaderBack} />
           
           <div className="p-4 flex-1 overflow-y-auto pb-24 space-y-5">
             <div>
@@ -1509,83 +1526,215 @@ export default function BookingFlow() {
                  <button onClick={() => setStep(1)} className="text-[#0052CC] font-bold text-xs uppercase tracking-wider hover:underline">Edit</button>
                </div>
 
-               {/* Pickup Date - Clean Single Calendar Selection */}
-                <div className="mb-4">
-                  <div className="flex items-center justify-between mb-2">
-                    <h3 className="text-sm font-black text-slate-900">Pickup Date</h3>
-                    <span className="text-[11px] font-bold text-slate-500">
-                      Selected: <span className="text-[#0052CC] font-black">{formData.pickupDate || 'Select Date'}</span>
-                    </span>
-                  </div>
-                  <label className="bg-slate-50 border-2 border-dashed border-[#0052CC]/30 hover:border-[#0052CC] rounded-2xl p-3.5 flex items-center justify-between gap-3 shadow-2xs cursor-pointer transition-all">
-                    <div className="flex items-center gap-2.5">
-                      <div className="w-9 h-9 rounded-xl bg-blue-100 text-[#0052CC] flex items-center justify-center shrink-0">
-                        <CalendarIcon size={18} />
-                      </div>
-                      <div>
-                        <p className="text-xs font-black text-slate-900">
-                          {formData.pickupDate || 'Choose Pickup Date'}
-                        </p>
-                        <p className="text-[10px] text-slate-400 font-medium">Tap to open calendar</p>
-                      </div>
-                    </div>
-                    <div className="px-3 py-1.5 bg-[#0052CC] text-white rounded-xl text-xs font-black shadow-xs">
-                      Calendar
-                    </div>
-                    <input 
-                      type="date"
-                      min={new Date().toISOString().split('T')[0]}
-                      defaultValue={new Date().toISOString().split('T')[0]}
-                      onChange={(e) => {
-                        if (e.target.value) {
-                          const d = new Date(e.target.value + 'T00:00:00');
-                          const formatted = d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
-                          setFormData(prev => ({ ...prev, pickupDate: formatted }));
-                        }
-                      }}
-                      className="sr-only"
-                    />
+               {/* 2 Options: Instant Pickup vs Schedule for Later */}
+                <div className="mb-5">
+                  <label className="text-xs font-black text-slate-700 uppercase tracking-wider block mb-2.5">
+                    Pickup Timing Option
                   </label>
+                  <div className="grid grid-cols-2 gap-2.5 p-1.5 bg-slate-100/90 rounded-2xl border border-slate-200">
+                    <button
+                      type="button"
+                      onClick={() => setFormData(prev => ({ 
+                        ...prev, 
+                        pickupMode: 'instant',
+                        pickupDate: 'Today',
+                        pickupTimeSlot: 'Instant (Now)'
+                      }))}
+                      className={`py-3 px-3 rounded-xl font-black text-xs flex items-center justify-center gap-2 transition-all cursor-pointer ${
+                        (formData.pickupMode || 'instant') === 'instant'
+                          ? 'bg-[#0052CC] text-white shadow-md'
+                          : 'text-slate-600 hover:text-slate-900 hover:bg-white/60'
+                      }`}
+                    >
+                      <Zap size={15} className={(formData.pickupMode || 'instant') === 'instant' ? 'text-amber-300' : 'text-amber-500'} />
+                      <span>Instant Pickup (Now)</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => setFormData(prev => {
+                        const from12 = formatTime12h(prev.pickupFromTime || '09:00');
+                        const end12 = formatTime12h(prev.pickupEndTime || '12:00');
+                        return { 
+                          ...prev, 
+                          pickupMode: 'scheduled',
+                          pickupDate: prev.pickupDate === 'Today' ? 'Today' : prev.pickupDate,
+                          pickupTimeSlot: from12 + ' - ' + end12
+                        };
+                      })}
+                      className={`py-3 px-3 rounded-xl font-black text-xs flex items-center justify-center gap-2 transition-all cursor-pointer ${
+                        formData.pickupMode === 'scheduled'
+                          ? 'bg-[#0052CC] text-white shadow-md'
+                          : 'text-slate-600 hover:text-slate-900 hover:bg-white/60'
+                      }`}
+                    >
+                      <CalendarIcon size={15} />
+                      <span>Schedule for Later</span>
+                    </button>
+                  </div>
                 </div>
+
+                {/* Instant Pickup Banner */}
+                {(formData.pickupMode || 'instant') === 'instant' && (
+                  <div className="bg-gradient-to-r from-emerald-50 via-teal-50 to-emerald-50 border-2 border-emerald-200 rounded-2xl p-4 mb-4 flex items-center gap-3.5 shadow-2xs animate-in fade-in">
+                    <div className="w-11 h-11 rounded-2xl bg-emerald-500 text-white flex items-center justify-center shrink-0 shadow-xs">
+                      <Zap size={22} className="text-amber-300" />
+                    </div>
+                    <div>
+                      <h4 className="text-xs font-black text-emerald-950 flex items-center gap-1.5">
+                        ⚡ Instant Dispatch (Ready Now)
+                      </h4>
+                      <p className="text-[11px] text-emerald-800 font-medium leading-relaxed mt-0.5">
+                        A nearby ZyperGo captain will be assigned immediately after booking. Expected pickup in ~10–15 mins.
+                      </p>
+                    </div>
+                  </div>
+                )}
+
+                {/* Scheduled Mode: Date Selection & Custom From/End Time */}
+                {formData.pickupMode === 'scheduled' && (
+                  <div className="space-y-4 animate-in fade-in">
+                    {/* Pickup Date */}
+                    <div>
+                      <div className="flex items-center justify-between mb-2">
+                        <h3 className="text-sm font-black text-slate-900">Pickup Date</h3>
+                        <span className="text-[11px] font-bold text-slate-500">
+                          Selected: <span className="text-[#0052CC] font-black">{formData.pickupDate || 'Select Date'}</span>
+                        </span>
+                      </div>
+                      <label className="bg-slate-50 border-2 border-dashed border-[#0052CC]/30 hover:border-[#0052CC] rounded-2xl p-3.5 flex items-center justify-between gap-3 shadow-2xs cursor-pointer transition-all">
+                        <div className="flex items-center gap-2.5">
+                          <div className="w-9 h-9 rounded-xl bg-blue-100 text-[#0052CC] flex items-center justify-center shrink-0">
+                            <CalendarIcon size={18} />
+                          </div>
+                          <div>
+                            <p className="text-xs font-black text-slate-900">
+                              {formData.pickupDate || 'Choose Pickup Date'}
+                            </p>
+                            <p className="text-[10px] text-slate-400 font-medium">Tap to open calendar</p>
+                          </div>
+                        </div>
+                        <div className="px-3 py-1.5 bg-[#0052CC] text-white rounded-xl text-xs font-black shadow-xs">
+                          Calendar
+                        </div>
+                        <input 
+                          type="date"
+                          min={new Date().toISOString().split('T')[0]}
+                          defaultValue={new Date().toISOString().split('T')[0]}
+                          onChange={(e) => {
+                            if (e.target.value) {
+                              const d = new Date(e.target.value + 'T00:00:00');
+                              const formatted = d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+                              setFormData(prev => ({ ...prev, pickupDate: formatted }));
+                            }
+                          }}
+                          className="sr-only"
+                        />
+                      </label>
+                    </div>
+
+                    {/* Pickup Time - From Time and End Time Options */}
+                    <div>
+                      <div className="flex items-center justify-between mb-2">
+                        <h3 className="text-sm font-black text-slate-900">Pickup Time Window</h3>
+                        <span className="text-[11px] font-bold text-slate-500">
+                          Window: <span className="text-[#0052CC] font-black">{formData.pickupTimeSlot || '09:00 AM - 12:00 PM'}</span>
+                        </span>
+                      </div>
+
+                      <div className="bg-slate-50 border border-slate-200 rounded-2xl p-4 shadow-2xs space-y-3.5">
+                        <div className="grid grid-cols-2 gap-3">
+                          {/* From Time Input */}
+                          <div className="bg-white p-3 rounded-xl border border-slate-200 shadow-2xs">
+                            <label className="text-[10px] font-black text-slate-500 uppercase block mb-1.5">
+                              From Time
+                            </label>
+                            <div className="flex items-center gap-2">
+                              <Clock size={16} className="text-[#0052CC] shrink-0" />
+                              <input 
+                                type="time"
+                                value={formData.pickupFromTime || '09:00'}
+                                onChange={(e) => {
+                                  const newFrom = e.target.value;
+                                  const from12 = formatTime12h(newFrom);
+                                  const end12 = formatTime12h(formData.pickupEndTime || '12:00');
+                                  setFormData(prev => ({
+                                    ...prev,
+                                    pickupFromTime: newFrom,
+                                    pickupTimeSlot: from12 + ' - ' + end12
+                                  }));
+                                }}
+                                className="w-full text-xs font-black text-slate-900 bg-transparent outline-none cursor-pointer"
+                              />
+                            </div>
+                          </div>
+
+                          {/* End Time Input */}
+                          <div className="bg-white p-3 rounded-xl border border-slate-200 shadow-2xs">
+                            <label className="text-[10px] font-black text-slate-500 uppercase block mb-1.5">
+                              End Time
+                            </label>
+                            <div className="flex items-center gap-2">
+                              <Clock size={16} className="text-[#0052CC] shrink-0" />
+                              <input 
+                                type="time"
+                                value={formData.pickupEndTime || '12:00'}
+                                onChange={(e) => {
+                                  const newEnd = e.target.value;
+                                  const from12 = formatTime12h(formData.pickupFromTime || '09:00');
+                                  const end12 = formatTime12h(newEnd);
+                                  setFormData(prev => ({
+                                    ...prev,
+                                    pickupEndTime: newEnd,
+                                    pickupTimeSlot: from12 + ' - ' + end12
+                                  }));
+                                }}
+                                className="w-full text-xs font-black text-slate-900 bg-transparent outline-none cursor-pointer"
+                              />
+                            </div>
+                          </div>
+                        </div>
+
+                        {/* Quick Presets for Instant 1-Click Slot Selection */}
+                        <div>
+                          <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wide mb-1.5">Quick Time Slots</p>
+                          <div className="grid grid-cols-2 gap-2">
+                            {[
+                              { label: '09:00 AM - 12:00 PM', from: '09:00', to: '12:00' },
+                              { label: '12:00 PM - 03:00 PM', from: '12:00', to: '15:00' },
+                              { label: '03:00 PM - 06:00 PM', from: '15:00', to: '18:00' },
+                              { label: '06:00 PM - 09:00 PM', from: '18:00', to: '21:00' }
+                            ].map(slot => (
+                              <button
+                                key={slot.label}
+                                type="button"
+                                onClick={() => {
+                                  setFormData(prev => ({
+                                    ...prev,
+                                    pickupFromTime: slot.from,
+                                    pickupEndTime: slot.to,
+                                    pickupTimeSlot: slot.label
+                                  }));
+                                }}
+                                className={`py-2 px-2.5 rounded-xl text-[10px] font-bold border transition-colors cursor-pointer text-center ${
+                                  formData.pickupTimeSlot === slot.label
+                                    ? 'bg-blue-50 border-[#0052CC] text-[#0052CC] font-black'
+                                    : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-100'
+                                }`}
+                              >
+                                {slot.label}
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+
+                      </div>
+                    </div>
+                  </div>
+                )}
             </div>
 
             <div className="mb-5">
-                {/* Pickup Time - Clean Single Time Selection (AM / PM) */}
-                <div className="flex items-center justify-between mb-2">
-                  <h3 className="text-sm font-black text-slate-900">Pickup Time</h3>
-                  <span className="text-[11px] font-bold text-slate-500">
-                    Selected: <span className="text-[#0052CC] font-black">{formData.pickupTimeSlot || 'Select Time'}</span>
-                  </span>
-                </div>
-
-                <div className="bg-slate-50 border border-slate-200 rounded-2xl p-3.5 flex items-center justify-between gap-3 shadow-2xs">
-                  <div className="flex items-center gap-2.5">
-                    <div className="w-9 h-9 rounded-xl bg-blue-100 text-[#0052CC] flex items-center justify-center shrink-0">
-                      <Clock size={18} />
-                    </div>
-                    <div>
-                      <p className="text-xs font-black text-slate-800">Set Exact Time</p>
-                      <p className="text-[10px] text-slate-400 font-medium">Hour, Minute with AM/PM</p>
-                    </div>
-                  </div>
-                  <input 
-                    type="time"
-                    defaultValue="10:00"
-                    onChange={(e) => {
-                      if (e.target.value) {
-                        const [hStr, mStr] = e.target.value.split(':');
-                        let hour = parseInt(hStr, 10);
-                        const minute = mStr;
-                        const ampm = hour >= 12 ? 'PM' : 'AM';
-                        hour = hour % 12;
-                        if (hour === 0) hour = 12;
-                        const formattedTime = hour + ':' + minute + ' ' + ampm;
-                        setFormData(prev => ({ ...prev, pickupTimeSlot: formattedTime }));
-                      }
-                    }}
-                    className="px-3.5 py-2.5 bg-white border border-slate-300 rounded-xl text-xs font-black text-slate-900 shadow-xs outline-none focus:border-[#0052CC] cursor-pointer"
-                  />
-                </div>
 
                 {/* Loader & Unloader (Hamali) Option for 9ft, 17ft & Commercial Trucks */}
                 {formData.vehicle !== 'Scooter' && (
