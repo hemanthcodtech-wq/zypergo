@@ -5,7 +5,7 @@ import {
   ArrowLeft, ArrowRight, MapPin, Package, CheckCircle2, ChevronDown, ChevronRight, Check, Truck, Zap, 
   Calendar as CalendarIcon, FileText, AlertCircle, X, XCircle, Bike, Car, CarFront, 
   Map, Bookmark, Home, Building2, Search, Navigation, Sparkles, Info, Clock,
-  Users, Minus, Plus, Phone
+  Users, Minus, Plus, Phone, Camera, UploadCloud
 } from 'lucide-react';
 import { MapContainer, TileLayer, Marker, Polyline, Popup, useMapEvents, useMap } from 'react-leaflet';
 import 'leaflet/dist/leaflet.css';
@@ -510,6 +510,7 @@ export default function BookingFlow() {
     parcelType: '',
     fragile: false,
     cashOnDelivery: false,
+    parcelImage: '',
     
     // Step 2: Vehicle & Helpers
     vehicle: 'Scooter',
@@ -591,6 +592,44 @@ export default function BookingFlow() {
       ...prev,
       [name]: type === 'checkbox' ? checked : nextValue
     }));
+  };
+
+  const handleImageUpload = (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    if (file.size > 8 * 1024 * 1024) {
+      alert('Image size should be less than 8MB');
+      return;
+    }
+
+    const reader = new FileReader();
+    reader.onload = (event) => {
+      const img = new Image();
+      img.onload = () => {
+        const canvas = document.createElement('canvas');
+        let width = img.width;
+        let height = img.height;
+        const maxDim = 1200;
+        if (width > maxDim || height > maxDim) {
+          if (width > height) {
+            height = Math.round((height * maxDim) / width);
+            width = maxDim;
+          } else {
+            width = Math.round((width * maxDim) / height);
+            height = maxDim;
+          }
+        }
+        canvas.width = width;
+        canvas.height = height;
+        const ctx = canvas.getContext('2d');
+        ctx.drawImage(img, 0, 0, width, height);
+        const compressedBase64 = canvas.toDataURL('image/jpeg', 0.75);
+        setFormData(prev => ({ ...prev, parcelImage: compressedBase64 }));
+      };
+      img.src = event.target.result;
+    };
+    reader.readAsDataURL(file);
   };
 
   useEffect(() => {
@@ -675,6 +714,9 @@ export default function BookingFlow() {
           timeSlot: formData.pickupMode === 'instant' ? 'Instant (Now)' : formData.pickupTimeSlot,
           fromTime: formData.pickupFromTime,
           endTime: formData.pickupEndTime
+        },
+        photos: {
+          parcelUrl: formData.parcelImage || undefined
         },
         preferences: { 
           speed: 'Standard', 
@@ -1777,6 +1819,70 @@ export default function BookingFlow() {
                   </div>
                 )}
                 
+                {/* Parcel Image Upload (Optional) */}
+                <div className="mb-4">
+                  <div className="flex items-center justify-between mb-2">
+                    <h3 className="text-sm font-black text-slate-900 flex items-center gap-1.5">
+                      <Camera size={16} className="text-[#0052CC]" />
+                      Upload Parcel Photo <span className="text-[10px] text-slate-400 font-bold">(Optional)</span>
+                    </h3>
+                    {formData.parcelImage && (
+                      <button
+                        type="button"
+                        onClick={() => setFormData(prev => ({ ...prev, parcelImage: '' }))}
+                        className="text-[11px] font-bold text-red-500 hover:text-red-700 flex items-center gap-0.5 cursor-pointer"
+                      >
+                        <X size={13} /> Remove
+                      </button>
+                    )}
+                  </div>
+
+                  {formData.parcelImage ? (
+                    <div className="relative rounded-2xl overflow-hidden border-2 border-emerald-400 bg-slate-50 shadow-xs">
+                      <img 
+                        src={formData.parcelImage} 
+                        alt="Parcel preview" 
+                        className="w-full h-44 object-cover rounded-xl"
+                      />
+                      <div className="absolute top-2.5 right-2.5 flex items-center gap-1.5">
+                        <label className="bg-white/95 hover:bg-white text-slate-800 text-[11px] font-black px-2.5 py-1 rounded-lg shadow border border-slate-200 cursor-pointer flex items-center gap-1">
+                          <Camera size={12} /> Change
+                          <input 
+                            type="file" 
+                            accept="image/*" 
+                            onChange={handleImageUpload} 
+                            className="hidden" 
+                          />
+                        </label>
+                        <button
+                          type="button"
+                          onClick={() => setFormData(prev => ({ ...prev, parcelImage: '' }))}
+                          className="bg-red-500 text-white p-1 rounded-lg shadow hover:bg-red-600 transition cursor-pointer"
+                        >
+                          <X size={14} />
+                        </button>
+                      </div>
+                      <div className="absolute bottom-2.5 left-2.5 bg-emerald-600/95 text-white text-[10px] font-black px-2.5 py-1 rounded-lg flex items-center gap-1 shadow">
+                        <Check size={12} /> Photo Attached
+                      </div>
+                    </div>
+                  ) : (
+                    <label className="flex flex-col items-center justify-center border-2 border-dashed border-slate-300 hover:border-[#0052CC] rounded-2xl p-4 cursor-pointer bg-slate-50 hover:bg-blue-50/50 transition-colors">
+                      <div className="w-10 h-10 rounded-xl bg-blue-50 text-[#0052CC] flex items-center justify-center mb-1.5">
+                        <Camera size={20} />
+                      </div>
+                      <p className="text-xs font-bold text-slate-700">Click or tap to take / upload parcel photo</p>
+                      <p className="text-[10px] text-slate-400 mt-0.5">JPG, PNG up to 8MB • Helps captain identify your goods</p>
+                      <input 
+                        type="file" 
+                        accept="image/*" 
+                        onChange={handleImageUpload} 
+                        className="hidden" 
+                      />
+                    </label>
+                  )}
+                </div>
+
                 <h3 className="text-sm font-black text-slate-900 mb-2">Pickup Instructions (Optional)</h3>
                <textarea 
                  name="instructions"

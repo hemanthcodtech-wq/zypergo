@@ -264,6 +264,19 @@ export default function RiderTaskFlow({ activeJob, onCompleteJob }) {
                 <p className="font-black text-slate-800 text-base">{activeJob.packageDetails?.weight} kg</p>
               </div>
             </div>
+
+            {activeJob.photos?.parcelUrl && (
+              <div className="mt-3 p-3 bg-white/70 backdrop-blur-sm rounded-2xl border border-white/80 shadow-xs">
+                <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-1.5 flex items-center gap-1">
+                  📦 Customer Parcel Photo
+                </p>
+                <img 
+                  src={activeJob.photos.parcelUrl} 
+                  alt="Customer Parcel" 
+                  className="w-full h-40 object-cover rounded-xl border border-slate-200"
+                />
+              </div>
+            )}
           </div>
 
           {/* Dynamic Task Action Card */}
