@@ -40,7 +40,7 @@ function RiderLayout({ children, onLogout, user }) {
       className="w-full h-full flex flex-col bg-[#F8FAFC] font-sans relative overflow-hidden"
     >
       {/* Main Content Area */}
-      <main className="flex-1 w-full overflow-y-auto pb-20 relative">
+      <main className={`flex-1 w-full relative ${currentPath.endsWith('/dashboard') || currentPath === '/rider' || currentPath === '/rider/' || currentPath === '/' ? 'overflow-hidden flex flex-col pb-16' : 'overflow-y-auto pb-20'}`}>
         {children}
       </main>
 

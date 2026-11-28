@@ -670,7 +670,7 @@ export default function RiderDashboard({ user, onLogout, onStatusChange }) {
   }
 
   return (
-    <div className="min-h-screen bg-[#F8FAFC] font-sans flex flex-col text-slate-900">
+    <div className="h-full w-full flex-1 bg-[#F8FAFC] font-sans flex flex-col text-slate-900 overflow-hidden select-none">
       <RiderHeader 
         user={user} 
         onLogout={onLogout} 
@@ -691,7 +691,7 @@ export default function RiderDashboard({ user, onLogout, onStatusChange }) {
         </div>
       )}
 
-      <main className="flex-1 w-full flex flex-col relative overflow-hidden">
+      <main className="flex-1 w-full flex flex-col relative overflow-hidden justify-center items-center">
         
         {/* Background Map / Radar Pattern */}
         <div className="absolute inset-0 pointer-events-none opacity-40" 
@@ -699,14 +699,14 @@ export default function RiderDashboard({ user, onLogout, onStatusChange }) {
         </div>
 
         {/* Central Content Area */}
-        <div className="flex-1 flex flex-col items-center justify-center relative z-10 p-4">
+        <div className="w-full flex-1 flex flex-col items-center justify-center relative z-10 px-4 py-2 overflow-hidden">
            
            {activeJob ? (
-             <div className="w-full max-w-lg h-full pb-20">
+             <div className="w-full max-w-lg h-full pb-20 overflow-y-auto">
                {renderActiveJobState()}
              </div>
            ) : (
-             <div className="flex flex-col items-center text-center">
+             <div className="flex flex-col items-center justify-center text-center my-auto">
                 {(!riderDetails.isOnline || riderDetails.isOnBreak) ? (
                     // Offline / On Break State
                     <div className="bg-white/85 backdrop-blur-xl p-6 rounded-3xl border border-white/60 max-w-sm w-full shadow-[0_8px_30px_rgba(0,0,0,0.04)]">
@@ -742,25 +742,25 @@ export default function RiderDashboard({ user, onLogout, onStatusChange }) {
                      </div>
                  ) : (
                    // Online / Radar State
-                    <div className="flex flex-col items-center relative py-6">
+                    <div className="flex flex-col items-center justify-center relative py-2 select-none">
                       {/* Pulsing Radar Rings in Yellow */}
-                      <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-80 h-80 border-2 border-[#FFB703] rounded-full animate-ping opacity-25"></div>
-                      <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-60 h-60 border-2 border-[#FFB703] rounded-full animate-ping opacity-45" style={{ animationDelay: '400ms' }}></div>
-                      <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-40 h-40 border-2 border-[#FFB703] rounded-full animate-ping opacity-65" style={{ animationDelay: '800ms' }}></div>
+                      <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-72 h-72 border-2 border-[#FFB703] rounded-full animate-ping opacity-20 pointer-events-none"></div>
+                      <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-52 h-52 border-2 border-[#FFB703] rounded-full animate-ping opacity-35 pointer-events-none" style={{ animationDelay: '400ms' }}></div>
+                      <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-36 h-36 border-2 border-[#FFB703] rounded-full animate-ping opacity-50 pointer-events-none" style={{ animationDelay: '800ms' }}></div>
                       
-                      <div className="w-24 h-24 bg-white/90 backdrop-blur-md rounded-full mx-auto mb-6 flex items-center justify-center relative z-10 shadow-[0_0_35px_rgba(255,183,3,0.45)] border-4 border-[#FFB703]">
-                        <div className="w-16 h-16 bg-[#FFB703] rounded-full flex items-center justify-center shadow-inner">
-                          <Activity size={32} className="text-slate-950 animate-pulse" />
+                      <div className="w-20 h-20 bg-white/90 backdrop-blur-md rounded-full mx-auto mb-4 flex items-center justify-center relative z-10 shadow-[0_0_35px_rgba(255,183,3,0.45)] border-4 border-[#FFB703]">
+                        <div className="w-14 h-14 bg-[#FFB703] rounded-full flex items-center justify-center shadow-inner">
+                          <Activity size={28} className="text-slate-950 animate-pulse" />
                         </div>
                       </div>
                       
-                      <h2 className="text-2xl font-black uppercase tracking-widest text-slate-900 mb-2 drop-shadow-sm">Searching for Orders...</h2>
-                      <p className="text-xs text-amber-900 font-black tracking-wider uppercase bg-amber-100/90 backdrop-blur-xl px-4 py-2 rounded-full border border-amber-300 shadow-xs">
+                      <h2 className="text-xl sm:text-2xl font-black uppercase tracking-widest text-slate-900 mb-2 drop-shadow-sm">Searching for Orders...</h2>
+                      <p className="text-[11px] text-amber-900 font-black tracking-wider uppercase bg-amber-100/90 backdrop-blur-xl px-4 py-1.5 rounded-full border border-amber-300 shadow-xs">
                         Radar Active • Searching nearby trips
                       </p>
                       
                       {currentLocation && (
-                        <p className="text-[10px] text-slate-500 mt-4 font-mono bg-white/70 backdrop-blur-md border border-slate-200 px-3 py-1 rounded-full shadow-2xs">
+                        <p className="text-[10px] text-slate-500 mt-3 font-mono bg-white/70 backdrop-blur-md border border-slate-200 px-3 py-1 rounded-full shadow-2xs">
                           GPS: {currentLocation.lat.toFixed(4)}, {currentLocation.lng.toFixed(4)}
                         </p>
                       )}

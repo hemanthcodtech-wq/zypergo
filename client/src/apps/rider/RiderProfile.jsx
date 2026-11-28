@@ -1241,18 +1241,7 @@ export default function RiderProfile({ user: initialUser, onLogout }) {
 
         {/* Grouped Details Cards */}
         <div className="bg-white rounded-2xl border border-slate-100 shadow-xs p-4 space-y-3.5">
-          <h3 className="text-xs font-black text-slate-900 uppercase tracking-wider">Assigned Operations Hub</h3>
-          <div className="flex items-start gap-3 p-3 bg-slate-50/80 rounded-xl border border-slate-100">
-            <div className="w-8 h-8 rounded-lg bg-blue-50 text-[#0052CC] flex items-center justify-center shrink-0">
-              <Building2 size={16} />
-            </div>
-            <div className="flex-1 min-w-0">
-              <h4 className="text-xs font-black text-slate-800">Kukatpally Logistics Hub</h4>
-              <p className="text-[11px] text-slate-500 font-medium mt-0.5">Plot 18, Road No. 2, Industrial Area, Hyderabad, Telangana</p>
-            </div>
-          </div>
-
-          <h3 className="text-xs font-black text-slate-900 uppercase tracking-wider pt-1">Partner Verification</h3>
+          <h3 className="text-xs font-black text-slate-900 uppercase tracking-wider">Partner Verification</h3>
           <div className="grid grid-cols-2 gap-2 text-xs">
             <div className="p-3 bg-slate-50/80 rounded-xl border border-slate-100">
               <p className="text-[10px] font-bold text-slate-400 uppercase">Driving License</p>
@@ -1471,14 +1460,6 @@ export default function RiderProfile({ user: initialUser, onLogout }) {
                 </div>
                 <span className="text-[10px] font-black uppercase bg-red-600 text-white px-2 py-1 rounded-lg">SOS</span>
               </button>
-            </div>
-
-            {/* Hub Details */}
-            <div className="p-3 bg-slate-50 rounded-2xl border border-slate-200 text-xs space-y-1">
-              <p className="text-[10px] font-black uppercase text-slate-400">Assigned Logistics Hub</p>
-              <p className="font-black text-slate-900">Kukatpally Logistics Hub</p>
-              <p className="text-[11px] text-slate-500">Plot 18, Road No. 2, Industrial Area, Hyderabad, Telangana</p>
-              <p className="text-[10px] text-amber-800 font-bold mt-1">Operating Hours: 24/7 Operational Hub</p>
             </div>
 
             <button 

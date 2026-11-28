@@ -59,6 +59,7 @@ export default function App() {
 
   // Rapido-Style Floating PiP Navigation Overlay Order State
   const [floatingPipOrder, setFloatingPipOrder] = useState(null);
+  const [isPipMode, setIsPipMode] = useState(false);
 
   // Check & Prompt GPS Location on Captain App Launch
   useEffect(() => {
