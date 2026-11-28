@@ -500,16 +500,12 @@ export default function LoginScreen({ role = 'Customer', partnerMode = null, onL
 
           {role === 'Rider' ? (
             /* Clean Premium Logistics Hero Banner for Captain App */
-            <div className="w-full h-[185px] sm:h-[210px] rounded-2xl overflow-hidden border border-slate-200/90 shadow-sm relative bg-slate-900 mt-2">
+            <div className="w-full rounded-2xl overflow-hidden border border-slate-200/90 shadow-sm bg-slate-900 mt-2 aspect-[16/9] flex items-center justify-center">
               <img 
-                src="/images/captain_logistics_hero.jpg" 
+                src="/images/captain_logistics_hero.png" 
                 alt="ZyperGo Captain Logistics" 
                 className="w-full h-full object-cover object-center"
               />
-              <div className="absolute inset-0 bg-gradient-to-t from-slate-950/80 via-transparent to-transparent flex flex-col justify-end p-3">
-                <span className="text-[10px] font-black tracking-widest uppercase text-[#FFB703]">ZyperGo Captain</span>
-                <p className="text-white text-xs font-black tracking-tight drop-shadow-sm">Logistics & Smart Delivery Network</p>
-              </div>
             </div>
           ) : (
             <>
