@@ -505,6 +505,18 @@ export default function TrackingTimeline() {
   const dropLng = booking.dropLocation?.lng ? Number(booking.dropLocation.lng) : null;
 
   const isPickupStage = ['Pending', 'Booking Confirmed', 'Rider Assigned', 'Rider On the Way', 'Arrived at Pickup'].includes(booking.status);
+  const isLiveTrackingStarted = [
+    'Rider On the Way',
+    'Arrived at Pickup',
+    'Picked Up',
+    'Source Hub Received',
+    'Sorted',
+    'Partner Handover',
+    'In Transit',
+    'Destination Hub Received',
+    'Out for Delivery',
+    'Delivered'
+  ].includes(booking.status);
   const targetCoords = isPickupStage ? [pickupLat, pickupLng] : [dropLat, dropLng];
   const defaultCenter = (pickupLat && pickupLng) ? [pickupLat, pickupLng] : ((dropLat && dropLng) ? [dropLat, dropLng] : [17.3850, 78.4867]);
 
@@ -609,7 +621,8 @@ export default function TrackingTimeline() {
         </div>
       )}
       
-      {/* Top Map View Area with Moving Rapido Captain Vehicle */}
+      {/* Top Map View Area (Shown only after Captain clicks "Start to Pickup Location") */}
+      {isLiveTrackingStarted ? (
       <div className="relative h-[260px] md:h-[340px] w-full shrink-0">
         <MapContainer center={defaultCenter} zoom={13} scrollWheelZoom={false} className="w-full h-full z-0">
           <TileLayer
@@ -708,6 +721,42 @@ export default function TrackingTimeline() {
           </button>
         </div>
       </div>
+      ) : (
+      <div className="relative w-full shrink-0 bg-gradient-to-br from-[#0F172A] via-[#0B2253] to-[#0052CC] text-white px-5 pt-4 pb-10">
+        <div className="flex justify-between items-center mb-5">
+          <button
+            onClick={() => navigate(-1)}
+            className="w-9 h-9 bg-white/15 backdrop-blur-md rounded-full flex items-center justify-center text-white hover:bg-white/25 transition-all border border-white/20 cursor-pointer"
+          >
+            <ArrowLeft size={18} />
+          </button>
+          <div className="bg-white/15 backdrop-blur-md px-3.5 py-1.5 rounded-full border border-white/20 flex items-center gap-2">
+            <span className="w-2 h-2 rounded-full bg-amber-400 animate-pulse" />
+            <span className="font-mono font-bold text-xs text-white">{booking.trackingId}</span>
+          </div>
+        </div>
+        <div className="flex items-center gap-3.5 bg-white/10 backdrop-blur-md border border-white/15 rounded-2xl p-4">
+          <div className="w-12 h-12 rounded-2xl bg-[#FF6B00] flex items-center justify-center text-white shrink-0 shadow-lg">
+            <Truck size={24} className="animate-pulse" />
+          </div>
+          <div>
+            <p className="text-[10px] font-black uppercase tracking-widest text-amber-300">
+              {booking.status === 'Rider Assigned' ? 'Awaiting Captain Dispatch' : 'Booking Confirmed'}
+            </p>
+            <h3 className="text-sm font-black text-white mt-0.5 leading-snug">
+              {booking.status === 'Rider Assigned'
+                ? 'Captain Assigned! Preparing to start...'
+                : 'Finding nearby ZyperGo Captain...'}
+            </h3>
+            <p className="text-[11px] text-blue-100/90 mt-1 leading-snug">
+              {booking.status === 'Rider Assigned'
+                ? 'Live GPS map tracking will appear as soon as your Captain starts towards pickup.'
+                : 'Live map & ETA will appear once your Captain starts heading to pickup.'}
+            </p>
+          </div>
+        </div>
+      </div>
+      )}
 
       <div className="max-w-md md:max-w-4xl mx-auto px-4 -mt-6 relative z-20 space-y-4">
         
@@ -722,7 +771,7 @@ export default function TrackingTimeline() {
           </div>
 
           {/* Dynamic Real-Time ETA & Live Distance Strip */}
-          {distanceKm !== null && booking.status !== 'Delivered' && (
+          {isLiveTrackingStarted && distanceKm !== null && booking.status !== 'Delivered' && (
             <div className="mb-3 grid grid-cols-2 gap-2.5">
               <div className="bg-[#0F172A] text-white rounded-2xl p-3 border border-[#0052CC]/60 shadow-sm flex items-center justify-between">
                 <div>
