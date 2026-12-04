@@ -24,6 +24,7 @@ import {
   PackageCheck
 } from 'lucide-react';
 import { useNavigate, useLocation } from 'react-router-dom';
+import { io } from 'socket.io-client';
 import api from '../../api';
 import { getImageUrl } from '../../utils/imageUrl';
 import { openTurnByTurnNavigation } from '../../utils/navigationHelper';
@@ -41,6 +42,7 @@ export default function RiderHistory({ user }) {
 
   const [loading, setLoading] = useState(true);
   const [actionLoading, setActionLoading] = useState(false);
+  const [cancelledOrderInfo, setCancelledOrderInfo] = useState(null);
   const [allRides, setAllRides] = useState([]);
   const [ongoingRides, setOngoingRides] = useState([]);
   const [completedRides, setCompletedRides] = useState([]);
@@ -74,6 +76,46 @@ export default function RiderHistory({ user }) {
       setActiveTab(location.state.activeTab);
     }
   }, [location.state]);
+
+  // Real-time cancellation listener on Orders/Ongoing screen
+  useEffect(() => {
+    const socketUrl = import.meta.env.VITE_SOCKET_URL || window.location.origin;
+    const socket = io(socketUrl, { transports: ['websocket', 'polling'] });
+    const stored = localStorage.getItem('zypergo_user');
+    const u = stored ? JSON.parse(stored) : user;
+    const userId = u?.id || u?._id;
+
+    socket.on('connect', () => {
+      socket.emit('join_available_riders');
+      if (userId) socket.emit('join_rider', { riderId: userId });
+    });
+
+    const handleCancel = (data) => {
+      const bId = data?.bookingId;
+      const tId = data?.trackingId;
+      if (!bId && !tId) return;
+
+      setOngoingRides((prev) => {
+        const matched = prev.find((r) => String(r._id) === String(bId) || String(r.trackingId) === String(tId));
+        if (matched) {
+          setCancelledOrderInfo({
+            trackingId: matched.trackingId || tId || String(bId).slice(-6).toUpperCase(),
+          });
+          try {
+            if (window.ReactNativeWebView && typeof window.ReactNativeWebView.postMessage === 'function') {
+              window.ReactNativeWebView.postMessage(JSON.stringify({ type: 'ORDER_COMPLETED', orderId: matched._id }));
+            }
+          } catch (e) {}
+          return prev.filter((r) => String(r._id) !== String(bId) && String(r.trackingId) !== String(tId));
+        }
+        return prev;
+      });
+      fetchRiderHistory();
+    };
+
+    socket.on('booking_cancelled', handleCancel);
+    return () => socket.disconnect();
+  }, [user?._id]);
 
   const fetchRiderHistory = async () => {
     setLoading(true);
@@ -855,6 +897,28 @@ export default function RiderHistory({ user }) {
                 )}
               </button>
             </div>
+          </div>
+        </div>
+      )}
+
+      {/* Rapido-Style Order Cancelled by Customer Modal */}
+      {cancelledOrderInfo && (
+        <div className="fixed inset-0 z-[9999] bg-slate-950/65 backdrop-blur-[2px] flex items-center justify-center p-5 animate-in fade-in">
+          <div className="w-full max-w-xs bg-white rounded-3xl p-6 shadow-2xl border border-slate-100 text-center animate-in zoom-in-95">
+            <div className="w-14 h-14 rounded-full bg-red-50 border-2 border-red-200 text-red-600 flex items-center justify-center mx-auto mb-3">
+              <XCircle size={28} />
+            </div>
+            <h3 className="text-lg font-black text-slate-900">Order Cancelled</h3>
+            <p className="text-xs text-slate-500 font-medium mt-1.5 leading-relaxed">
+              Order <span className="font-mono font-bold text-slate-800">{cancelledOrderInfo.trackingId}</span> was cancelled by the customer.
+            </p>
+            <button
+              type="button"
+              onClick={() => setCancelledOrderInfo(null)}
+              className="w-full mt-5 py-3 px-4 rounded-2xl bg-slate-900 hover:bg-slate-800 text-white font-black text-xs shadow-md transition-all active:scale-[0.98] cursor-pointer"
+            >
+              OK, Got It
+            </button>
           </div>
         </div>
       )}

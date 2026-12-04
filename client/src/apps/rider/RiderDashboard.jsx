@@ -12,6 +12,7 @@ export default function RiderDashboard({ user, onLogout, onStatusChange }) {
   const [availableJobs, setAvailableJobs] = useState([]);
   const [myJobs, setMyJobs] = useState([]);
   const [activeJob, setActiveJob] = useState(null);
+  const [cancelledOrderInfo, setCancelledOrderInfo] = useState(null);
   const [dashboardMode, setDashboardMode] = useState('instant'); // 'instant' | 'scheduled'
   
   const [loading, setLoading] = useState(false);
@@ -334,13 +335,23 @@ export default function RiderDashboard({ user, onLogout, onStatusChange }) {
       }
     });
 
-    const handleCancelledOrRemoved = (data) => {
+    const handleCancelledOrRemoved = (data, isCancelledEvent = false) => {
       const bId = data?.bookingId;
       const tId = data?.trackingId;
       if (bId || tId) {
         setAvailableJobs((prev) => prev.filter((j) => String(j._id) !== String(bId) && String(j.trackingId) !== String(tId)));
         setActiveJob((prev) => {
           if (prev && (String(prev._id) === String(bId) || String(prev.trackingId) === String(tId))) {
+            if (isCancelledEvent) {
+              setCancelledOrderInfo({
+                trackingId: prev.trackingId || tId || String(bId).slice(-6).toUpperCase(),
+              });
+            }
+            try {
+              if (window.ReactNativeWebView && typeof window.ReactNativeWebView.postMessage === 'function') {
+                window.ReactNativeWebView.postMessage(JSON.stringify({ type: 'ORDER_COMPLETED', orderId: prev._id }));
+              }
+            } catch (e) {}
             return null;
           }
           return prev;
@@ -351,9 +362,9 @@ export default function RiderDashboard({ user, onLogout, onStatusChange }) {
       fetchJobs();
     };
 
-    socket.on('booking_cancelled', handleCancelledOrRemoved);
-    socket.on('booking_removed', handleCancelledOrRemoved);
-    socket.on('booking_accepted_by_other', handleCancelledOrRemoved);
+    socket.on('booking_cancelled', (data) => handleCancelledOrRemoved(data, true));
+    socket.on('booking_removed', (data) => handleCancelledOrRemoved(data, false));
+    socket.on('booking_accepted_by_other', (data) => handleCancelledOrRemoved(data, false));
     socket.on('new_job_available', () => fetchJobs());
 
     return () => {
@@ -907,6 +918,28 @@ export default function RiderDashboard({ user, onLogout, onStatusChange }) {
           );
         })()}
       </main>
+
+      {/* Rapido-Style Order Cancelled by Customer Modal */}
+      {cancelledOrderInfo && (
+        <div className="fixed inset-0 z-[9999] bg-slate-950/65 backdrop-blur-[2px] flex items-center justify-center p-5 animate-in fade-in">
+          <div className="w-full max-w-xs bg-white rounded-3xl p-6 shadow-2xl border border-slate-100 text-center animate-in zoom-in-95">
+            <div className="w-14 h-14 rounded-full bg-red-50 border-2 border-red-200 text-red-600 flex items-center justify-center mx-auto mb-3">
+              <AlertTriangle size={28} />
+            </div>
+            <h3 className="text-lg font-black text-slate-900">Order Cancelled</h3>
+            <p className="text-xs text-slate-500 font-medium mt-1.5 leading-relaxed">
+              Order <span className="font-mono font-bold text-slate-800">{cancelledOrderInfo.trackingId}</span> was cancelled by the customer.
+            </p>
+            <button
+              type="button"
+              onClick={() => setCancelledOrderInfo(null)}
+              className="w-full mt-5 py-3 px-4 rounded-2xl bg-slate-900 hover:bg-slate-800 text-white font-black text-xs shadow-md transition-all active:scale-[0.98] cursor-pointer"
+            >
+              OK, Back to Radar
+            </button>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

@@ -495,6 +495,7 @@ export default function BookingFlow() {
   const [paymentError, setPaymentError] = useState('');
   const [showProhibitedModal, setShowProhibitedModal] = useState(false);
   const [prohibitedConfirmed, setProhibitedConfirmed] = useState(true);
+  const [showCancelModal, setShowCancelModal] = useState(false);
   
   const [savedAddresses, setSavedAddresses] = useState([]);
   const [savedAddressModal, setSavedAddressModal] = useState({ show: false, targetField: '' });
@@ -859,19 +860,23 @@ export default function BookingFlow() {
     }
   };
 
-  const cancelBooking = async () => {
+  const cancelBooking = () => {
     if (!bookingResult || !bookingResult._id) return;
-    if (!window.confirm('Are you sure you want to cancel this order?')) return;
-    
+    setShowCancelModal(true);
+  };
+
+  const confirmCancelBooking = async () => {
+    if (!bookingResult || !bookingResult._id) return;
     setLoading(true);
     try {
       const res = await api.post(`/bookings/${bookingResult._id}/cancel`);
       if (res.data.success) {
-        alert('Order cancelled successfully.');
+        setShowCancelModal(false);
         navigate('/');
       }
     } catch (err) {
       console.error(err);
+      setShowCancelModal(false);
       alert(err.response?.data?.error || 'Failed to cancel booking.');
     } finally {
       setLoading(false);
@@ -2826,6 +2831,45 @@ export default function BookingFlow() {
           </div>
         );
       })()}
+
+      {/* In-App Cancel Order Confirmation Modal */}
+      {showCancelModal && (
+        <div
+          onClick={() => !loading && setShowCancelModal(false)}
+          className="fixed inset-0 z-[9999] bg-slate-950/60 backdrop-blur-[2px] flex items-center justify-center p-5 animate-in fade-in"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-xs bg-white rounded-3xl p-5 shadow-2xl border border-slate-100 text-center animate-in zoom-in-95"
+          >
+            <div className="w-12 h-12 rounded-2xl bg-red-50 border border-red-100 text-red-600 flex items-center justify-center mx-auto mb-3">
+              <XCircle size={26} />
+            </div>
+            <h3 className="text-base font-black text-slate-900">Cancel This Order?</h3>
+            <p className="text-xs text-slate-500 font-medium mt-1.5 leading-relaxed">
+              Are you sure you want to cancel this order? Free cancellation applies before parcel pickup.
+            </p>
+            <div className="grid grid-cols-2 gap-2.5 mt-5">
+              <button
+                type="button"
+                disabled={loading}
+                onClick={() => setShowCancelModal(false)}
+                className="py-2.5 px-3 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700 font-bold text-xs transition-colors cursor-pointer disabled:opacity-50"
+              >
+                Keep Order
+              </button>
+              <button
+                type="button"
+                disabled={loading}
+                onClick={confirmCancelBooking}
+                className="py-2.5 px-3 rounded-xl bg-red-600 hover:bg-red-700 text-white font-black text-xs shadow-md shadow-red-600/20 transition-all active:scale-[0.98] cursor-pointer disabled:opacity-50"
+              >
+                {loading ? 'Cancelling...' : 'Yes, Cancel'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Items Not Allowed for Shipping Bottom Sheet */}
       {showProhibitedModal && (
