@@ -72,6 +72,8 @@ export default function RiderDashboard({ user, onLogout, onStatusChange }) {
   const vibrationIntervalRef = useRef(null);
   const availableJobsRef = useRef(availableJobs);
   const activeJobRef = useRef(activeJob);
+  const notifiedJobIdsRef = useRef(new Set());
+  const buzzerDelayTimerRef = useRef(null);
 
   useEffect(() => {
     availableJobsRef.current = availableJobs;
@@ -248,12 +250,36 @@ export default function RiderDashboard({ user, onLogout, onStatusChange }) {
     }
 
     if (availableJobs.length > 0 && riderDetails.isOnline && !activeJob) {
-      if (buzzerAudioRef.current) {
-        buzzerAudioRef.current.loop = true;
-        buzzerAudioRef.current.play().catch(e => {
-          console.log('[Buzzer] Waiting for user gesture:', e);
-        });
+      // PhonePe Business style: 1) Fire Status Bar Notification FIRST, 2) Play Buzzer Sound right after (450ms)
+      const newestJob = availableJobs[0];
+      const jobId = newestJob?._id;
+      if (jobId && !notifiedJobIdsRef.current.has(jobId)) {
+        notifiedJobIdsRef.current.add(jobId);
+        const payout = newestJob?.pricing?.riderPayout || newestJob?.pricing?.total || 0;
+        const pickupShort = newestJob?.pickupLocation?.city || newestJob?.pickupLocation?.address?.split(',')[0] || 'Pickup';
+        const dropShort = newestJob?.dropLocation?.city || newestJob?.dropLocation?.address?.split(',')[0] || 'Drop';
+        try {
+          if (window.ReactNativeWebView && typeof window.ReactNativeWebView.postMessage === 'function') {
+            window.ReactNativeWebView.postMessage(JSON.stringify({
+              type: 'NEW_ORDER_NOTIFICATION',
+              bookingId: jobId,
+              title: `📦 New ZyperGo Order • ₹${payout}`,
+              body: `${pickupShort} ➔ ${dropShort} • Tap to accept`
+            }));
+          }
+        } catch (e) {}
       }
+
+      if (buzzerDelayTimerRef.current) clearTimeout(buzzerDelayTimerRef.current);
+      buzzerDelayTimerRef.current = setTimeout(() => {
+        if (buzzerAudioRef.current && availableJobsRef.current?.length > 0 && !activeJobRef.current) {
+          buzzerAudioRef.current.loop = true;
+          buzzerAudioRef.current.play().catch(e => {
+            console.log('[Buzzer] Waiting for user gesture:', e);
+          });
+        }
+      }, 450);
+
       if ('vibrate' in navigator) {
         try { navigator.vibrate([1000, 500, 1000, 500]); } catch (e) {}
         if (!vibrationIntervalRef.current) {
@@ -265,6 +291,7 @@ export default function RiderDashboard({ user, onLogout, onStatusChange }) {
         }
       }
     } else {
+      if (buzzerDelayTimerRef.current) clearTimeout(buzzerDelayTimerRef.current);
       stopBuzzer();
     }
   }, [availableJobs.length, riderDetails.isOnline, !!activeJob]);
@@ -366,6 +393,7 @@ export default function RiderDashboard({ user, onLogout, onStatusChange }) {
     socket.on('booking_removed', (data) => handleCancelledOrRemoved(data, false));
     socket.on('booking_accepted_by_other', (data) => handleCancelledOrRemoved(data, false));
     socket.on('new_job_available', () => fetchJobs());
+    socket.on('new_booking_available', () => fetchJobs());
 
     return () => {
       socket.disconnect();

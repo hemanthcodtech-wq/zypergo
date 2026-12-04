@@ -426,6 +426,24 @@ export default function App() {
         dismissSplash();
         return;
       }
+      if (data?.type === 'NEW_ORDER_NOTIFICATION') {
+        if (jobAlertsRef.current) {
+          Notifications.scheduleNotificationAsync({
+            identifier: data.bookingId ? `NEW_ORDER_${data.bookingId}` : undefined,
+            content: {
+              title: data.title || '📦 New ZyperGo Order!',
+              body: data.body || 'Tap to view pickup & payout details',
+              sound: 'order_buzzer.wav',
+              priority: Notifications.AndroidNotificationPriority.MAX,
+              vibrate: [0, 800, 400, 800],
+              data: { screen: 'dashboard', bookingId: data.bookingId }
+            },
+            trigger: null,
+            ...(Platform.OS === 'android' ? { channelId: 'order_buzzer' } : {})
+          }).catch(() => {});
+        }
+        return;
+      }
       if (data?.type === 'WALLET_NOTIFICATION' || data?.type === 'EXTERNAL_NOTIFICATION') {
         Notifications.scheduleNotificationAsync({
           content: {

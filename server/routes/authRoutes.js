@@ -6,6 +6,8 @@ const { protect } = require('../middleware/authMiddleware');
 
 router.post('/send-otp', authController.sendOtp);
 router.post('/verify-otp', authController.verifyOtp);
+router.post('/signup-send-otp', authController.signupSendOtp);
+router.post('/signup-verify-otp', authController.signupVerifyOtp);
 router.post('/login-password', authController.loginWithPassword);
 router.post('/register', authController.register);
 router.post('/register-rider', authController.riderApply);

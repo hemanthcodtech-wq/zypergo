@@ -47,7 +47,27 @@ export default function RiderTaskFlow({ activeJob, onCompleteJob }) {
     }
   };
   
+  const pushInstantCaptainLocation = (orderId) => {
+    if (!orderId || !('geolocation' in navigator)) return;
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        api.post(`/orders/${orderId}/location`, {
+          lat: pos.coords.latitude,
+          lon: pos.coords.longitude,
+          lng: pos.coords.longitude,
+          heading: pos.coords.heading || 0,
+          speed: pos.coords.speed ? Math.round(pos.coords.speed * 3.6) : 0
+        }).catch(() => {});
+      },
+      () => {},
+      { enableHighAccuracy: true, timeout: 3000, maximumAge: 5000 }
+    );
+  };
+
   const updateStatus = async (status, isComplete = false) => {
+    if (status === 'Rider On the Way' || status === 'Out for Delivery') {
+      pushInstantCaptainLocation(activeJob?._id);
+    }
     setLoading(true);
     try {
       const userStr = localStorage.getItem('zypergo_user');

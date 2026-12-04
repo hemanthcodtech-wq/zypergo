@@ -24,6 +24,73 @@ function checkRiderLoginMode(user, role, loginMode) {
   return null;
 }
 
+// In-memory store for pre-signup mobile OTP verification (10-minute TTL)
+const signupOtpStore = new Map();
+
+exports.signupSendOtp = async (req, res) => {
+  try {
+    const { phone } = req.body || {};
+    const cleanPhone = phone ? String(phone).replace(/\D/g, '').slice(-10) : '';
+    if (cleanPhone.length !== 10) {
+      return res.status(400).json({ success: false, error: 'Please enter a valid 10-digit mobile number.' });
+    }
+
+    const generatedOtp = String(Math.floor(1000 + Math.random() * 9000));
+    signupOtpStore.set(cleanPhone, {
+      otp: generatedOtp,
+      expiresAt: Date.now() + 10 * 60 * 1000,
+    });
+
+    try {
+      await NotificationService.sendSMS(
+        cleanPhone,
+        'Your OTP for login to Zypergo is ' + generatedOtp + '. Valid for 10 minutes. Please do not share this OTP with anyone. - Zypergo',
+        generatedOtp
+      );
+    } catch (smsErr) {
+      console.warn('[signupSendOtp] SMS dispatch error:', smsErr.message);
+    }
+
+    return res.status(200).json({
+      success: true,
+      message: 'OTP sent to your mobile number via SMS.'
+    });
+  } catch (error) {
+    console.error('[signupSendOtp] Error:', error);
+    return res.status(500).json({ success: false, error: 'Failed to send OTP. Please try again.' });
+  }
+};
+
+exports.signupVerifyOtp = async (req, res) => {
+  try {
+    const { phone, otp } = req.body || {};
+    const cleanPhone = phone ? String(phone).replace(/\D/g, '').slice(-10) : '';
+    const cleanOtp = String(otp || '').trim();
+    if (cleanPhone.length !== 10 || cleanOtp.length !== 4) {
+      return res.status(400).json({ success: false, error: 'Valid 10-digit mobile number and 4-digit OTP are required.' });
+    }
+
+    const record = signupOtpStore.get(cleanPhone);
+    if (!record || record.expiresAt < Date.now()) {
+      signupOtpStore.delete(cleanPhone);
+      return res.status(401).json({ success: false, error: 'OTP expired or not requested. Please resend OTP.' });
+    }
+    if (record.otp !== cleanOtp) {
+      return res.status(401).json({ success: false, error: 'Invalid OTP. Please check and try again.' });
+    }
+
+    signupOtpStore.delete(cleanPhone);
+    return res.status(200).json({
+      success: true,
+      verified: true,
+      message: 'Mobile number verified successfully!'
+    });
+  } catch (error) {
+    console.error('[signupVerifyOtp] Error:', error);
+    return res.status(500).json({ success: false, error: 'Failed to verify OTP.' });
+  }
+};
+
 exports.sendOtp = async (req, res) => {
   try {
     const { email, phone, role, name, password, riderDetails, loginMode } = req.body;

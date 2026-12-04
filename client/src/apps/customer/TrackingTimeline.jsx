@@ -263,9 +263,28 @@ export default function TrackingTimeline() {
         fetchBooking();
       });
 
-      // Real-Time Order Status Transitions
+      // Real-Time Order Status Transitions (Instant zero-delay map activation)
       socket.on('order_status_update', (data) => {
-        if (data?.status) {
+        if (data?.booking) {
+          setBooking(data.booking);
+          const b = data.booking;
+          const r = b.currentRider || b.assignedRider;
+          if (r?.riderDetails?.currentLocation?.lat && r?.riderDetails?.currentLocation?.lng) {
+            setRiderLocation({
+              lat: Number(r.riderDetails.currentLocation.lat),
+              lng: Number(r.riderDetails.currentLocation.lng),
+              heading: Number(b.captainHeading || r.riderDetails.currentLocation.heading || 0),
+              speed: Number(b.captainSpeed || 0)
+            });
+          } else if (b.captainLat && b.captainLon) {
+            setRiderLocation({
+              lat: Number(b.captainLat),
+              lng: Number(b.captainLon),
+              heading: Number(b.captainHeading || 0),
+              speed: Number(b.captainSpeed || 0)
+            });
+          }
+        } else if (data?.status) {
           setBooking(prev => prev ? { ...prev, status: data.status } : prev);
         }
         fetchBooking();

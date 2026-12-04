@@ -21,7 +21,8 @@ import {
   Users,
   Package,
   ChevronDown,
-  Check
+  Check,
+  KeyRound
 } from 'lucide-react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import api from '../../api';
@@ -48,6 +49,13 @@ export default function SignupScreen({ role = 'Customer', initialMode = null, on
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [phone, setPhone] = useState('');
+  const [phoneOtp, setPhoneOtp] = useState('');
+  const [phoneOtpSent, setPhoneOtpSent] = useState(false);
+  const [phoneVerified, setPhoneVerified] = useState(false);
+  const [otpSending, setOtpSending] = useState(false);
+  const [otpVerifying, setOtpVerifying] = useState(false);
+  const [otpCooldown, setOtpCooldown] = useState(0);
+  const [otpFeedback, setOtpFeedback] = useState({ type: '', text: '' });
   const [profilePhoto, setProfilePhoto] = useState('');
   const [hubName, setHubName] = useState('');
 
@@ -146,10 +154,63 @@ export default function SignupScreen({ role = 'Customer', initialMode = null, on
     }
   };
 
+  React.useEffect(() => {
+    if (otpCooldown <= 0) return undefined;
+    const t = setInterval(() => setOtpCooldown((c) => (c > 0 ? c - 1 : 0)), 1000);
+    return () => clearInterval(t);
+  }, [otpCooldown]);
+
+  const handleSendSignupOtp = async () => {
+    const clean = sanitizeDigits(phone, 10);
+    if (clean.length !== 10) {
+      setOtpFeedback({ type: 'error', text: 'Please enter a valid 10-digit mobile number.' });
+      return;
+    }
+    setOtpSending(true);
+    setOtpFeedback({ type: '', text: '' });
+    try {
+      await api.post('/auth/signup-send-otp', { phone: clean });
+      setPhoneOtp('');
+      setPhoneOtpSent(true);
+      setOtpCooldown(30);
+      setOtpFeedback({ type: 'success', text: '4-digit OTP sent to +91 ' + clean });
+    } catch (err) {
+      setOtpFeedback({ type: 'error', text: err.response?.data?.error || 'Failed to send OTP.' });
+    } finally {
+      setOtpSending(false);
+    }
+  };
+
+  const handleVerifySignupOtp = async () => {
+    const clean = sanitizeDigits(phone, 10);
+    if (phoneOtp.length !== 4) {
+      setOtpFeedback({ type: 'error', text: 'Enter the 4-digit OTP.' });
+      return;
+    }
+    setOtpVerifying(true);
+    setOtpFeedback({ type: '', text: '' });
+    try {
+      const res = await api.post('/auth/signup-verify-otp', { phone: clean, otp: phoneOtp });
+      if (res.data?.verified) {
+        setPhoneVerified(true);
+        setPhoneOtpSent(false);
+        setOtpFeedback({ type: 'success', text: 'Mobile number verified!' });
+      }
+    } catch (err) {
+      setOtpFeedback({ type: 'error', text: err.response?.data?.error || 'Invalid OTP. Try again.' });
+    } finally {
+      setOtpVerifying(false);
+    }
+  };
+
   const handleSubmit = async (e) => {
     e.preventDefault();
-    if (!name || (!email && !phone)) {
-      setError('Please provide your Name and Mobile Number or Email');
+    if (!name || !phone || sanitizeDigits(phone, 10).length !== 10) {
+      setError('Please provide your Name and a valid 10-digit Mobile Number');
+      return;
+    }
+    if (!phoneVerified) {
+      setError('Please verify your Mobile Number with OTP before signing up.');
       return;
     }
 
@@ -459,26 +520,109 @@ export default function SignupScreen({ role = 'Customer', initialMode = null, on
               </div>
             </div>
 
-            {/* Mobile Number */}
+            {/* Mobile Number + Inline OTP Verification */}
             <div>
               <label className="block text-[11px] font-black text-slate-600 uppercase tracking-wider mb-1">
-                Mobile Number
+                Mobile Number <span className="text-red-500">*</span>
               </label>
-              <div className="relative">
-                <Phone className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" size={17} />
-                <input 
-                  type="tel" 
-                  inputMode="numeric"
-                  pattern="[0-9]{10}"
-                  maxLength={10}
-                  value={phone} 
-                  onChange={(e) => setPhone(sanitizeDigits(e.target.value, 10))} 
-                  onKeyDown={(e) => handleNumericKeyDown(e, phone, 10)}
-                  placeholder="Enter 10-digit mobile number" 
-                  className="w-full pl-10 pr-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:border-[#0052CC] outline-none font-semibold text-xs text-slate-900 transition-all"
-                  required 
-                />
+              <div className="flex items-center gap-2">
+                <div className="relative flex-1 min-w-0">
+                  <Phone className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" size={16} />
+                  <input 
+                    type="tel" 
+                    inputMode="numeric"
+                    pattern="[0-9]{10}"
+                    maxLength={10}
+                    value={phone} 
+                    disabled={phoneVerified}
+                    onChange={(e) => {
+                      const next = sanitizeDigits(e.target.value, 10);
+                      setPhone(next);
+                      setPhoneVerified(false);
+                      setPhoneOtpSent(false);
+                      setOtpFeedback({ type: '', text: '' });
+                    }} 
+                    onKeyDown={(e) => handleNumericKeyDown(e, phone, 10)}
+                    placeholder="10-digit mobile number" 
+                    className={`w-full pl-9 pr-3 py-2.5 border rounded-xl outline-none font-semibold text-xs transition-all ${
+                      phoneVerified
+                        ? 'bg-emerald-50/60 border-emerald-300 text-emerald-900'
+                        : 'bg-slate-50 border-slate-200 focus:bg-white focus:border-[#0052CC] text-slate-900'
+                    }`}
+                    required 
+                  />
+                </div>
+
+                {phoneVerified ? (
+                  <div className="px-3 py-2.5 rounded-xl bg-emerald-50 border border-emerald-300 text-emerald-700 text-[11px] font-black flex items-center gap-1 whitespace-nowrap shrink-0">
+                    <CheckCircle2 size={14} className="shrink-0" />
+                    <span>Verified</span>
+                  </div>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={handleSendSignupOtp}
+                    disabled={otpSending || sanitizeDigits(phone, 10).length !== 10 || (phoneOtpSent && otpCooldown > 0)}
+                    className="px-3.5 py-2.5 rounded-xl bg-[#0052CC] hover:bg-blue-700 text-white text-[11px] font-black shadow-xs transition-all active:scale-95 disabled:opacity-50 whitespace-nowrap shrink-0 cursor-pointer flex items-center gap-1"
+                  >
+                    {otpSending ? (
+                      <Loader2 size={13} className="animate-spin" />
+                    ) : phoneOtpSent ? (
+                      <span>{otpCooldown > 0 ? `${otpCooldown}s` : 'Resend'}</span>
+                    ) : (
+                      <span>Send OTP</span>
+                    )}
+                  </button>
+                )}
               </div>
+
+              {otpFeedback.text && (
+                <p className={`text-[11px] font-bold mt-1.5 ${otpFeedback.type === 'error' ? 'text-red-600' : 'text-emerald-600'}`}>
+                  {otpFeedback.text}
+                </p>
+              )}
+
+              {phoneOtpSent && !phoneVerified && (
+                <div className="mt-2.5 p-3 rounded-xl bg-blue-50/70 border border-blue-200/80 space-y-2 animate-in fade-in">
+                  <div className="flex items-center justify-between">
+                    <span className="text-[10px] font-black uppercase tracking-wider text-[#0052CC]">
+                      Enter 4-Digit Mobile OTP
+                    </span>
+                    {otpCooldown === 0 && (
+                      <button
+                        type="button"
+                        onClick={handleSendSignupOtp}
+                        className="text-[10px] font-black text-[#0052CC] hover:underline cursor-pointer"
+                      >
+                        Resend OTP
+                      </button>
+                    )}
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <div className="relative flex-1 min-w-0">
+                      <KeyRound className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" size={15} />
+                      <input
+                        type="tel"
+                        inputMode="numeric"
+                        maxLength={4}
+                        value={phoneOtp}
+                        onChange={(e) => setPhoneOtp(e.target.value.replace(/\D/g, '').slice(0, 4))}
+                        placeholder="••••"
+                        className="w-full pl-9 pr-3 py-2 bg-white border border-blue-200 rounded-lg outline-none font-mono font-black text-sm tracking-[0.3em] text-slate-900 focus:border-[#0052CC]"
+                      />
+                    </div>
+                    <button
+                      type="button"
+                      onClick={handleVerifySignupOtp}
+                      disabled={otpVerifying || phoneOtp.length !== 4}
+                      className="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black shadow-xs transition-all active:scale-95 disabled:opacity-50 whitespace-nowrap shrink-0 cursor-pointer flex items-center gap-1"
+                    >
+                      {otpVerifying ? <Loader2 size={13} className="animate-spin" /> : <CheckCircle2 size={14} />}
+                      <span>Verify</span>
+                    </button>
+                  </div>
+                </div>
+              )}
             </div>
 
             {/* Email Address */}
