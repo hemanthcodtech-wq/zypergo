@@ -334,8 +334,30 @@ exports.updateJobStatus = async (req, res) => {
       io.to(`track_${booking.trackingId}`).emit('order_status_update', {
         trackingId: booking.trackingId,
         status: status,
+        reason: reason || undefined,
+        cancelledBy: (status === 'Cancelled' || status === 'Failed') ? 'Captain' : undefined,
         booking: updatedBooking
       });
+      io.to(`order_${booking._id}`).emit('order_status_update', {
+        trackingId: booking.trackingId,
+        status: status,
+        reason: reason || undefined,
+        cancelledBy: (status === 'Cancelled' || status === 'Failed') ? 'Captain' : undefined,
+        booking: updatedBooking
+      });
+      if (status === 'Cancelled' || status === 'Failed') {
+        const cancelPayload = {
+          bookingId: booking._id,
+          trackingId: booking.trackingId,
+          status,
+          reason: reason || 'Cancelled by Captain',
+          cancelledBy: 'Captain',
+          booking: updatedBooking
+        };
+        io.to(`track_${booking.trackingId}`).emit('booking_cancelled', cancelPayload);
+        io.to(`order_${booking._id}`).emit('booking_cancelled', cancelPayload);
+        io.to('available_riders').emit('booking_removed', cancelPayload);
+      }
 
       if (status === 'Arrived at Pickup') {
         io.to(`track_${booking.trackingId}`).emit('captain_arrived_pickup', {

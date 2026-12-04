@@ -95,6 +95,12 @@ export default function RiderTaskFlow({ activeJob, onCompleteJob }) {
       
       if (res.data.success) {
         if (isComplete || status === 'Failed' || status === 'Cancelled') {
+          setShowExceptionModal(false);
+          try {
+            if (window.ReactNativeWebView && typeof window.ReactNativeWebView.postMessage === 'function') {
+              window.ReactNativeWebView.postMessage(JSON.stringify({ type: 'ORDER_COMPLETED', orderId: activeJob?._id }));
+            }
+          } catch (e) {}
           onCompleteJob();
         } else {
           // Progress task step based on standard flow

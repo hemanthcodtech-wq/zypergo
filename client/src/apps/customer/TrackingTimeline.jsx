@@ -263,7 +263,6 @@ export default function TrackingTimeline() {
         fetchBooking();
       });
 
-      // Real-Time Order Status Transitions (Instant zero-delay map activation)
       socket.on('order_status_update', (data) => {
         if (data?.booking) {
           setBooking(data.booking);
@@ -288,6 +287,14 @@ export default function TrackingTimeline() {
           setBooking(prev => prev ? { ...prev, status: data.status } : prev);
         }
         fetchBooking();
+      });
+
+      socket.on('booking_cancelled', (data) => {
+        if (data?.booking) {
+          setBooking(data.booking);
+        } else {
+          setBooking(prev => prev ? { ...prev, status: data?.status || 'Cancelled', cancellationReason: data?.reason, cancelledBy: data?.cancelledBy || 'Captain' } : prev);
+        }
       });
 
       // Real-Time Captain Arrived & Waiting Notification
@@ -556,8 +563,9 @@ export default function TrackingTimeline() {
   const dropLat = booking.dropLocation?.lat ? Number(booking.dropLocation.lat) : null;
   const dropLng = booking.dropLocation?.lng ? Number(booking.dropLocation.lng) : null;
 
+  const isCancelledOrFailed = ['Cancelled', 'Failed'].includes(booking.status);
   const isPickupStage = ['Pending', 'Booking Confirmed', 'Rider Assigned', 'Rider On the Way', 'Arrived at Pickup'].includes(booking.status);
-  const isLiveTrackingStarted = [
+  const isLiveTrackingStarted = !isCancelledOrFailed && [
     'Rider On the Way',
     'Arrived at Pickup',
     'Picked Up',
@@ -585,7 +593,9 @@ export default function TrackingTimeline() {
     return `${km.toFixed(2)} km`;
   };
 
-  if (booking.status === 'Delivered') {
+  if (isCancelledOrFailed) {
+    dynamicEta = '';
+  } else if (booking.status === 'Delivered') {
     dynamicEta = 'Delivered Successfully';
     liveDistanceLabel = '0 m';
     liveEtaShortLabel = 'Delivered';
@@ -774,6 +784,41 @@ export default function TrackingTimeline() {
           </button>
         </div>
       </div>
+      ) : isCancelledOrFailed ? (
+      <div className="relative w-full shrink-0 bg-gradient-to-br from-red-700 via-red-600 to-rose-700 text-white px-5 pt-4 pb-10">
+        <div className="flex justify-between items-center mb-5">
+          <button
+            onClick={() => navigate(-1)}
+            className="w-9 h-9 bg-white/15 backdrop-blur-md rounded-full flex items-center justify-center text-white hover:bg-white/25 transition-all border border-white/20 cursor-pointer"
+          >
+            <ArrowLeft size={18} />
+          </button>
+          <div className="bg-white/15 backdrop-blur-md px-3.5 py-1.5 rounded-full border border-white/20 flex items-center gap-2">
+            <span className="w-2 h-2 rounded-full bg-white" />
+            <span className="font-mono font-bold text-xs text-white">{booking.trackingId}</span>
+          </div>
+        </div>
+        <div className="flex items-center gap-3.5 bg-white/15 backdrop-blur-md border border-white/20 rounded-2xl p-4">
+          <div className="w-12 h-12 rounded-2xl bg-white text-red-600 flex items-center justify-center shrink-0 shadow-lg">
+            <XCircle size={26} />
+          </div>
+          <div>
+            <p className="text-[10px] font-black uppercase tracking-widest text-red-100">
+              Order {booking.status}
+            </p>
+            <h3 className="text-sm font-black text-white mt-0.5 leading-snug">
+              {(() => {
+                const lastHist = booking.trackingHistory?.[booking.trackingHistory.length - 1] || booking.trackingHistory?.[0];
+                const byCustomer = lastHist?.description?.toLowerCase().includes('by customer');
+                return byCustomer ? 'Order Cancelled by You' : 'Order Was Cancelled by Captain';
+              })()}
+            </h3>
+            <p className="text-[11px] text-red-50 mt-1 leading-snug">
+              {booking.cancellationReason || (booking.trackingHistory?.find((h) => ['Cancelled', 'Failed'].includes(h.status))?.description) || 'You can book a new delivery anytime.'}
+            </p>
+          </div>
+        </div>
+      </div>
       ) : (
       <div className="relative w-full shrink-0 bg-gradient-to-br from-[#0F172A] via-[#0B2253] to-[#0052CC] text-white px-5 pt-4 pb-10">
         <div className="flex justify-between items-center mb-5">
@@ -843,7 +888,8 @@ export default function TrackingTimeline() {
             </div>
           )}
 
-          {/* Dynamic Real-Time ETA Box */}
+          {/* Dynamic Real-Time ETA Box (Hidden when order is Cancelled/Failed) */}
+          {!isCancelledOrFailed && (
           <div className="bg-gradient-to-r from-blue-50/80 to-indigo-50/80 rounded-2xl p-3.5 border border-blue-100/90 flex items-center justify-between shadow-2xs">
             <div>
               <div className="flex items-center gap-1.5">
@@ -856,6 +902,7 @@ export default function TrackingTimeline() {
               <Clock size={19} />
             </div>
           </div>
+          )}
 
           {/* Permanent 4-Digit Pickup OTP Card */}
           {['Pending', 'Booking Confirmed', 'Rider Assigned', 'Rider On the Way', 'Arrived at Pickup'].includes(booking.status || 'Booking Confirmed') && (() => {
@@ -904,8 +951,8 @@ export default function TrackingTimeline() {
           </div>
         </div>
 
-        {/* Assigned Captain Card with Call Action */}
-        {booking.currentRider && (
+        {/* Assigned Captain Card with Call Action (Hidden when Cancelled/Failed) */}
+        {booking.currentRider && !isCancelledOrFailed && (
           <div className="bg-white rounded-2xl p-3.5 border border-slate-100 shadow-xs flex items-center justify-between">
             <div className="flex items-center gap-3">
               <div className="w-10 h-10 rounded-full bg-blue-50 border border-blue-100 flex items-center justify-center text-[#0052CC] font-black text-sm">
