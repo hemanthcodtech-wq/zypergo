@@ -253,16 +253,22 @@ export default function TrackingTimeline() {
         fetchBooking();
       });
 
-      // Real-Time Live Moving Vehicle GPS Stream with Dynamic Heading
-      socket.on('rider_location', (data) => {
-        if (data && data.lat && data.lng) {
+      // Real-Time Live Moving Vehicle GPS Stream with Dynamic Heading & Speed
+      const handleLiveCoords = (data) => {
+        const rawLat = data?.lat;
+        const rawLng = data?.lng ?? data?.lon;
+        if (rawLat && rawLng) {
           setRiderLocation({
-            lat: Number(data.lat),
-            lng: Number(data.lng),
-            heading: (data.heading !== undefined && data.heading !== null && !isNaN(Number(data.heading))) ? Number(data.heading) : null
+            lat: Number(rawLat),
+            lng: Number(rawLng),
+            heading: (data.heading !== undefined && data.heading !== null && !isNaN(Number(data.heading))) ? Number(data.heading) : null,
+            speed: (data.speed !== undefined && data.speed !== null && !isNaN(Number(data.speed))) ? Number(data.speed) : null
           });
         }
-      });
+      };
+
+      socket.on('rider_location', handleLiveCoords);
+      socket.on('captain_location_changed', handleLiveCoords);
 
       // 5-second polling fallback to keep status synced
       const pollTimer = setInterval(fetchBooking, 5000);
@@ -281,6 +287,13 @@ export default function TrackingTimeline() {
         .catch(() => setLoading(false));
     }
   }, [trackingId]);
+
+  // Also join per-order Socket.io room (`order_<orderId>`) once booking._id is loaded
+  useEffect(() => {
+    if (booking?._id && socketRef.current) {
+      socketRef.current.emit('join_order', { orderId: String(booking._id) });
+    }
+  }, [booking?._id]);
 
   // Fetch Swiggy/Rapido-Style Turn-by-Turn Road Route via OSRM
   useEffect(() => {
@@ -495,31 +508,48 @@ export default function TrackingTimeline() {
   const targetCoords = isPickupStage ? [pickupLat, pickupLng] : [dropLat, dropLng];
   const defaultCenter = (pickupLat && pickupLng) ? [pickupLat, pickupLng] : ((dropLat && dropLng) ? [dropLat, dropLng] : [17.3850, 78.4867]);
 
-  // Dynamic Rapido-Style Real-Time ETA Computation
+  // Dynamic Rapido-Style Real-Time ETA & Live Distance Computation
   let dynamicEta = '';
   let distanceKm = null;
+  let liveDistanceLabel = '';
+  let liveEtaShortLabel = '';
+
+  const effectiveSpeedKmh = (riderLocation?.speed && riderLocation.speed > 5) ? riderLocation.speed : 25;
+  const formatLiveDistance = (km) => {
+    if (km === null || km === undefined) return '';
+    if (km < 1) return `${Math.max(10, Math.round(km * 1000))} m`;
+    return `${km.toFixed(2)} km`;
+  };
 
   if (booking.status === 'Delivered') {
     dynamicEta = 'Delivered Successfully';
+    liveDistanceLabel = '0 m';
+    liveEtaShortLabel = 'Delivered';
   } else if (riderLocation && riderLocation.lat && riderLocation.lng) {
     if (isPickupStage && pickupLat && pickupLng) {
       distanceKm = calculateHaversineKm(riderLocation.lat, riderLocation.lng, pickupLat, pickupLng);
       if (distanceKm !== null) {
+        liveDistanceLabel = formatLiveDistance(distanceKm);
         if (distanceKm <= 0.12 || booking.status === 'Arrived at Pickup') {
           dynamicEta = '⚡ Captain has arrived at pickup!';
+          liveEtaShortLabel = 'Arrived';
         } else {
-          const mins = Math.max(2, Math.round((distanceKm / 24) * 60));
-          dynamicEta = `Arriving in ~${mins} mins (${distanceKm.toFixed(1)} km away)`;
+          const mins = Math.round((distanceKm / effectiveSpeedKmh) * 60);
+          liveEtaShortLabel = mins < 1 ? '< 1 min' : `~${mins} min${mins > 1 ? 's' : ''}`;
+          dynamicEta = `Arriving in ${liveEtaShortLabel} (${liveDistanceLabel} away)`;
         }
       }
     } else if (!isPickupStage && dropLat && dropLng) {
       distanceKm = calculateHaversineKm(riderLocation.lat, riderLocation.lng, dropLat, dropLng);
       if (distanceKm !== null) {
+        liveDistanceLabel = formatLiveDistance(distanceKm);
         if (distanceKm <= 0.15) {
           dynamicEta = '⚡ Arrived at destination!';
+          liveEtaShortLabel = 'Arrived';
         } else {
-          const mins = Math.max(3, Math.round((distanceKm / 25) * 60));
-          dynamicEta = `Reaching destination in ~${mins} mins (${distanceKm.toFixed(1)} km away)`;
+          const mins = Math.round((distanceKm / effectiveSpeedKmh) * 60);
+          liveEtaShortLabel = mins < 1 ? '< 1 min' : `~${mins} min${mins > 1 ? 's' : ''}`;
+          dynamicEta = `Reaching destination in ${liveEtaShortLabel} (${liveDistanceLabel} away)`;
         }
       }
     }
@@ -690,6 +720,26 @@ export default function TrackingTimeline() {
             </div>
             {getStatusBadge(booking.status)}
           </div>
+
+          {/* Dynamic Real-Time ETA & Live Distance Strip */}
+          {distanceKm !== null && booking.status !== 'Delivered' && (
+            <div className="mb-3 grid grid-cols-2 gap-2.5">
+              <div className="bg-[#0F172A] text-white rounded-2xl p-3 border border-[#0052CC]/60 shadow-sm flex items-center justify-between">
+                <div>
+                  <p className="text-[9px] font-black uppercase tracking-wider text-orange-400">Live Distance</p>
+                  <p className="text-base font-black text-white mt-0.5 tabular-nums">{liveDistanceLabel} away</p>
+                </div>
+                <span className="w-2.5 h-2.5 rounded-full bg-[#FF6B00] animate-ping" />
+              </div>
+              <div className="bg-[#0052CC] text-white rounded-2xl p-3 shadow-sm flex items-center justify-between">
+                <div>
+                  <p className="text-[9px] font-black uppercase tracking-wider text-blue-100">Exact ETA</p>
+                  <p className="text-base font-black text-white mt-0.5 tabular-nums">{liveEtaShortLabel}</p>
+                </div>
+                <Clock size={18} className="text-white/90" />
+              </div>
+            </div>
+          )}
 
           {/* Dynamic Real-Time ETA Box */}
           <div className="bg-gradient-to-r from-blue-50/80 to-indigo-50/80 rounded-2xl p-3.5 border border-blue-100/90 flex items-center justify-between shadow-2xs">

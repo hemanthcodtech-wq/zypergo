@@ -25,9 +25,19 @@ exports.init = (server) => {
 
     // Client/Customer joins a room to track a specific booking
     socket.on('join_tracking', (data) => {
-      const { trackingId } = data;
-      socket.join(`track_${trackingId}`);
-      console.log(`[Socket] User tracking booking: ${trackingId}`);
+      const { trackingId, orderId } = data || {};
+      if (trackingId) socket.join(`track_${trackingId}`);
+      if (orderId) socket.join(`order_${orderId}`);
+      console.log(`[Socket] User tracking booking: ${trackingId || orderId}`);
+    });
+
+    // Customer joins per-order room for native background GPS updates
+    socket.on('join_order', (data) => {
+      const orderId = typeof data === 'string' ? data : data?.orderId;
+      if (orderId) {
+        socket.join(`order_${orderId}`);
+        console.log(`[Socket] User joined order room: order_${orderId}`);
+      }
     });
 
     // Rider emits live location update (Rapido/Swiggy style real-time stream)
@@ -48,6 +58,17 @@ exports.init = (server) => {
         if (trackingId) {
           io.to(`track_${trackingId}`).emit('rider_location', payload);
         }
+        if (data.orderId) {
+          io.to(`order_${data.orderId}`).emit('captain_location_changed', {
+            orderId: data.orderId,
+            lat: Number(lat),
+            lon: Number(lng),
+            lng: Number(lng),
+            heading: Number(heading || 0),
+            speed: Number(data.speed || 0),
+            timestamp: payload.timestamp
+          });
+        }
 
         // 2. Also broadcast to active bookings associated with this rider
         if (riderId) {
@@ -56,13 +77,24 @@ exports.init = (server) => {
             const activeBooking = await Booking.findOne({
               $or: [{ currentRider: riderId }, { assignedRider: riderId }],
               status: { $in: ['Rider Assigned', 'Rider On the Way', 'Arrived at Pickup', 'Picked Up', 'In Transit', 'Out for Delivery'] }
-            }).select('trackingId status');
+            }).select('_id trackingId status');
 
-            if (activeBooking && activeBooking.trackingId !== trackingId) {
-              io.to(`track_${activeBooking.trackingId}`).emit('rider_location', {
-                ...payload,
-                trackingId: activeBooking.trackingId,
-                status: activeBooking.status
+            if (activeBooking) {
+              if (activeBooking.trackingId && activeBooking.trackingId !== trackingId) {
+                io.to(`track_${activeBooking.trackingId}`).emit('rider_location', {
+                  ...payload,
+                  trackingId: activeBooking.trackingId,
+                  status: activeBooking.status
+                });
+              }
+              io.to(`order_${activeBooking._id}`).emit('captain_location_changed', {
+                orderId: String(activeBooking._id),
+                lat: Number(lat),
+                lon: Number(lng),
+                lng: Number(lng),
+                heading: Number(heading || 0),
+                speed: Number(data.speed || 0),
+                timestamp: payload.timestamp
               });
             }
           } catch (bErr) {}

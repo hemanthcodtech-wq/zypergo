@@ -68,6 +68,13 @@
     "plugins": [
       "./plugins/withFloatingOverlay.js",
       [
+        "expo-location",
+        {
+          "isAndroidBackgroundLocationEnabled": true,
+          "isAndroidForegroundServiceEnabled": true
+        }
+      ],
+      [
         "@react-native-google-signin/google-signin",
         {
           "iosUrlScheme": "com.googleusercontent.apps.435325462650-2ormagrttrufcs8o7d87qqhcdub4n81t"

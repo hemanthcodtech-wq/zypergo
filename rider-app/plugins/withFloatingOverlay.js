@@ -403,7 +403,7 @@ class FloatingOverlayService : Service() {
                 shape = GradientDrawable.RECTANGLE
                 cornerRadius = dpToPx(18).toFloat()
                 setColor(Color.parseColor("#EA0F172A")) // Dark Slate Glassmorphic
-                setStroke(dpToPx(1.5f), Color.parseColor("#EF4444")) // Brand Accent Border
+                setStroke(dpToPx(1.5f), Color.parseColor("#0052CC")) // ZyperGo Royal Blue Border
             }
         }
 
@@ -426,7 +426,7 @@ class FloatingOverlayService : Service() {
             }
             background = GradientDrawable().apply {
                 shape = GradientDrawable.OVAL
-                setColor(Color.parseColor("#EF4444")) // Red when en-route, Green when arrived
+                setColor(Color.parseColor("#FF6B00")) // ZyperGo Orange when en-route, Green when arrived
             }
         }
         pulseDot = dot
@@ -445,14 +445,14 @@ class FloatingOverlayService : Service() {
         // Tag: "• LIVE GPS"
         val liveGpsTag = TextView(this).apply {
             text = "• LIVE GPS"
-            setTextColor(Color.parseColor("#EF4444"))
+            setTextColor(Color.parseColor("#FF8A00"))
             textSize = 9.5f
             typeface = Typeface.DEFAULT_BOLD
             setPadding(dpToPx(6), dpToPx(2), dpToPx(6), dpToPx(2))
             background = GradientDrawable().apply {
                 shape = GradientDrawable.RECTANGLE
                 cornerRadius = dpToPx(6).toFloat()
-                setColor(Color.parseColor("#25EF4444"))
+                setColor(Color.parseColor("#25FF6B00"))
             }
         }
         topRow.addView(liveGpsTag)
@@ -633,11 +633,11 @@ class FloatingOverlayService : Service() {
                 // En-Route State
                 pulseDot?.background = GradientDrawable().apply {
                     shape = GradientDrawable.OVAL
-                    setColor(Color.parseColor("#EF4444"))
+                    setColor(Color.parseColor("#FF6B00"))
                 }
                 subStatusText?.apply {
                     text = "Arriving Soon\\nETA $currentEtaMins mins away | $currentDistanceKm km"
-                    setTextColor(Color.parseColor("#F87171"))
+                    setTextColor(Color.parseColor("#FDBA74"))
                 }
                 actionButton?.apply {
                     text = "ARRIVED"
@@ -645,7 +645,7 @@ class FloatingOverlayService : Service() {
                     background = GradientDrawable().apply {
                         shape = GradientDrawable.RECTANGLE
                         cornerRadius = dpToPx(20).toFloat()
-                        setColor(Color.parseColor("#EF4444")) // Brand Red
+                        setColor(Color.parseColor("#FF6B00")) // ZyperGo Brand Orange
                     }
                 }
             }

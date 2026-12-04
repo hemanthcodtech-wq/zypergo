@@ -25,6 +25,11 @@ import { GoogleSignin, statusCodes } from '@react-native-google-signin/google-si
 import * as Notifications from 'expo-notifications';
 import * as Device from 'expo-device';
 import { floatingOverlayService } from './src/services/floatingOverlayService';
+import {
+  startBackgroundLocationTracking,
+  stopBackgroundLocationTracking,
+  setBackgroundTrackingCredentials
+} from './src/services/backgroundLocationService';
 
 Notifications.setNotificationHandler({
   handleNotification: async () => ({
@@ -454,8 +459,11 @@ export default function App() {
           apiBaseUrl: 'https://zypergo.com'
         };
 
-        // Cache active order for background overlay
+        // Cache active order for background overlay & start native Android Background GPS
         activeDeliveryOrderRef.current = orderPayload;
+        if (orderId) {
+          startBackgroundLocationTracking([orderId]);
+        }
 
         // Check Native Android Overlay Permission (SYSTEM_ALERT_WINDOW)
         floatingOverlayService.hasPermission().then((hasPerm) => {
@@ -505,6 +513,26 @@ export default function App() {
           const dirUrl = `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(address)}&travelmode=driving`;
           Linking.openURL(dirUrl).catch(() => {});
         }
+        return;
+      }
+      if (data?.type === 'ACTIVE_DELIVERY_ORDERS') {
+        const ids = Array.isArray(data.orderIds) ? data.orderIds : [];
+        if (data.token) {
+          setBackgroundTrackingCredentials({ token: data.token, apiBase: 'https://zypergo.com' });
+        }
+        if (ids.length > 0) {
+          startBackgroundLocationTracking(ids);
+        } else {
+          stopBackgroundLocationTracking();
+          activeDeliveryOrderRef.current = null;
+          floatingOverlayService.hide();
+        }
+        return;
+      }
+      if (data?.type === 'ORDER_COMPLETED' || data?.type === 'DELIVERY_COMPLETED') {
+        activeDeliveryOrderRef.current = null;
+        floatingOverlayService.hide();
+        stopBackgroundLocationTracking();
         return;
       }
       if (data?.type === 'GOOGLE_SIGN_IN') {

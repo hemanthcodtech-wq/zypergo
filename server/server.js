@@ -100,6 +100,88 @@ app.use('/api/upload', uploadRoutes);
 const paymentRoutes = require('./routes/paymentRoutes');
 app.use('/api/payments', paymentRoutes);
 
+// Native Background GPS Location Endpoint (per-order live broadcast)
+app.post('/api/orders/:id/location', async (req, res) => {
+  try {
+    const { id } = req.params;
+    const { lat, lon, lng, heading, speed } = req.body || {};
+    const numLat = Number(lat);
+    const numLon = Number(lon ?? lng);
+    if (!Number.isFinite(numLat) || !Number.isFinite(numLon)) {
+      return res.status(400).json({ success: false, message: 'Valid lat and lon are required' });
+    }
+
+    const numHeading = Number.isFinite(Number(heading)) ? Number(heading) : 0;
+    const numSpeed = Number.isFinite(Number(speed)) ? Number(speed) : 0;
+    const now = new Date();
+
+    const Booking = require('./models/Booking');
+    const User = require('./models/User');
+    const mongoose = require('mongoose');
+
+    const query = mongoose.Types.ObjectId.isValid(id)
+      ? { $or: [{ _id: id }, { trackingId: id }] }
+      : { trackingId: id };
+
+    const booking = await Booking.findOneAndUpdate(
+      query,
+      {
+        $set: {
+          captainLat: numLat,
+          captainLon: numLon,
+          captainHeading: numHeading,
+          captainSpeed: numSpeed,
+          lastLocationUpdate: now
+        }
+      },
+      { new: true, strict: false }
+    ).select('_id trackingId currentRider assignedRider');
+
+    const riderId = booking?.currentRider || booking?.assignedRider;
+    if (riderId) {
+      await User.findByIdAndUpdate(riderId, {
+        'riderDetails.currentLocation.lat': numLat,
+        'riderDetails.currentLocation.lng': numLon,
+        'riderDetails.currentLocation.heading': numHeading,
+        'riderDetails.currentLocation.updatedAt': now,
+        'riderDetails.lastLocationUpdate': now
+      }).catch(() => {});
+    }
+
+    try {
+      const io = socketService.getIO();
+      const orderRoomPayload = {
+        orderId: String(booking?._id || id),
+        lat: numLat,
+        lon: numLon,
+        lng: numLon,
+        heading: numHeading,
+        speed: numSpeed,
+        timestamp: now
+      };
+      io.to(`order_${id}`).emit('captain_location_changed', orderRoomPayload);
+      if (booking?._id && String(booking._id) !== id) {
+        io.to(`order_${booking._id}`).emit('captain_location_changed', orderRoomPayload);
+      }
+      if (booking?.trackingId) {
+        io.to(`track_${booking.trackingId}`).emit('rider_location', {
+          riderId: riderId ? String(riderId) : undefined,
+          lat: numLat,
+          lng: numLon,
+          heading: numHeading,
+          speed: numSpeed,
+          timestamp: now
+        });
+      }
+    } catch (sErr) {}
+
+    return res.json({ success: true });
+  } catch (err) {
+    console.error('[Orders Location Error]:', err.message);
+    return res.status(500).json({ success: false, message: 'Failed to update order location' });
+  }
+});
+
 // Serve static files in production if SERVE_STATIC is true or client dist exists
 const path = require('path');
 const fs = require('fs');
