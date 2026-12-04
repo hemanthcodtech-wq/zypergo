@@ -798,7 +798,7 @@ export default function BookingFlow() {
           prohibitedDeclared: true
         },
         scheduling: { 
-          type: formData.pickupMode === 'instant' ? 'Instant' : 'Later', 
+          type: formData.pickupMode === 'instant' ? 'Now' : 'Later', 
           date: formData.pickupMode === 'instant' ? 'Today' : formData.pickupDate, 
           timeSlot: formData.pickupMode === 'instant' ? 'Instant (Now)' : formData.pickupTimeSlot,
           fromTime: formData.pickupFromTime,
@@ -1910,27 +1910,28 @@ export default function BookingFlow() {
                 
                 {/* Parcel Image Upload (Camera or Gallery) */}
                 <div className="mb-4">
-                  <div className="flex items-center justify-between mb-2">
-                    <h3 className="text-sm font-black text-slate-900 flex items-center gap-1.5">
-                      <Camera size={16} className="text-[#0052CC]" />
-                      Parcel Photo <span className="text-[10px] text-slate-400 font-bold">(Optional)</span>
+                  <div className="flex items-center justify-between gap-2 mb-2">
+                    <h3 className="text-sm font-black text-slate-900 flex items-center gap-1.5 whitespace-nowrap shrink-0">
+                      <Camera size={15} className="text-[#0052CC] shrink-0" />
+                      <span>Parcel Photo</span>
+                      <span className="text-red-500 font-black">*</span>
                     </h3>
-                    <div className="flex items-center gap-2">
+                    <div className="flex items-center gap-1.5 shrink-0">
                       <button
                         type="button"
                         onClick={() => setShowProhibitedModal(true)}
-                        className="text-[11px] font-bold text-red-600 hover:text-red-700 bg-red-50 border border-red-200/80 px-2.5 py-1 rounded-full flex items-center gap-1 cursor-pointer transition-colors"
+                        className="text-[10px] font-bold text-red-600 hover:text-red-700 bg-red-50 border border-red-200/80 px-2 py-0.5 rounded-full flex items-center gap-1 cursor-pointer transition-colors whitespace-nowrap shrink-0"
                       >
-                        <Ban size={12} />
-                        <span>Prohibited Items</span>
+                        <Ban size={11} className="shrink-0" />
+                        <span>Prohibited</span>
                       </button>
                       {formData.parcelImage && (
                         <button
                           type="button"
                           onClick={() => setFormData(prev => ({ ...prev, parcelImage: '' }))}
-                          className="text-[11px] font-bold text-red-500 hover:text-red-700 flex items-center gap-0.5 cursor-pointer"
+                          className="text-[10px] font-bold text-red-500 hover:text-red-700 flex items-center gap-0.5 cursor-pointer whitespace-nowrap shrink-0"
                         >
-                          <X size={13} /> Remove
+                          <X size={12} /> Remove
                         </button>
                       )}
                     </div>
@@ -2207,6 +2208,11 @@ export default function BookingFlow() {
                return (
                  <button 
                     onClick={() => {
+                      if (!formData.parcelImage) {
+                        setError('Please capture or upload a parcel photo before booking.');
+                        window.alert('Please capture or upload a parcel photo (Camera or Gallery) before booking.');
+                        return;
+                      }
                       if (!prohibitedConfirmed) {
                         window.alert('Please confirm that your parcel does not contain any prohibited or illegal items.');
                         return;

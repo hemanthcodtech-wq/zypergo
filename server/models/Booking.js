@@ -49,7 +49,7 @@ const bookingSchema = new mongoose.Schema({
     billUrl: { type: String }
   },
   scheduling: {
-    type: { type: String, enum: ['Now', 'Later'], default: 'Now' },
+    type: { type: String, enum: ['Now', 'Instant', 'Later'], default: 'Now' },
     date: { type: String },
     timeSlot: { type: String }
   },
