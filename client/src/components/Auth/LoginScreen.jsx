@@ -647,7 +647,7 @@ export default function LoginScreen({ role = 'Customer', partnerMode = null, onL
           </div>
 
           {/* Overlapping White Auth Sheet */}
-          <div className="relative z-20 -mt-5 bg-white rounded-t-[26px] px-4 pt-3.5 pb-4 flex-1 flex flex-col shadow-[0_-8px_24px_rgba(15,23,42,0.08)]">
+          <div className="relative z-20 -mt-5 bg-white rounded-t-[26px] px-4 pt-3.5 pb-[max(1rem,env(safe-area-inset-bottom))] flex-1 flex flex-col shadow-[0_-8px_24px_rgba(15,23,42,0.08)]">
             {/* Captain Login / Helper Login Pill Toggle */}
             <div className="bg-[#F1F5F9] p-1 rounded-full grid grid-cols-2 gap-1 border border-slate-200/70 mb-4">
               <button
@@ -693,8 +693,8 @@ export default function LoginScreen({ role = 'Customer', partnerMode = null, onL
 
             {/* Title */}
             <div className="text-center mb-4">
-              <h2 className="text-[21px] font-black text-slate-900 tracking-tight leading-tight">
-                Login to <span className="text-[#003B95] italic">ZyperGo</span> {isHelperLogin ? 'Helper' : 'Rider'}
+              <h2 className="text-[20px] font-bold text-slate-900 tracking-tight leading-tight">
+                {isHelperLogin ? 'Login into Helper' : 'Login into Captain'}
               </h2>
               <p className="text-[11.5px] text-slate-500 font-medium mt-0.5">
                 Get your trips, pickups and deliveries on the go.
@@ -718,7 +718,7 @@ export default function LoginScreen({ role = 'Customer', partnerMode = null, onL
             )}
 
             {step === 'input' ? (
-              <div>
+              <div className="flex-1 flex flex-col justify-between">
                 <form onSubmit={handleSendOtp} className="space-y-3.5">
                   <div className="relative flex items-center bg-[#F8FAFC] border border-slate-200 rounded-xl px-3.5 py-3 focus-within:bg-white focus-within:border-[#FF7A00] focus-within:ring-2 focus-within:ring-[#FF7A00]/20 transition-all">
                     <Phone size={17} className="text-slate-500 mr-2.5 shrink-0" />
@@ -751,35 +751,36 @@ export default function LoginScreen({ role = 'Customer', partnerMode = null, onL
                   </button>
                 </form>
 
-                {/* Divider */}
-                <div className="mt-4">
-                  <div className="relative flex items-center justify-center">
-                    <div className="w-full border-t border-slate-200" />
-                    <span className="bg-white px-3 text-[11px] font-semibold text-slate-500 absolute">or continue with</span>
+                {/* Bottom Group: Google Sign-In, Apply Card & Benefit Badges */}
+                <div className="mt-auto pt-4 flex flex-col gap-3.5">
+                  <div>
+                    <div className="relative flex items-center justify-center">
+                      <div className="w-full border-t border-slate-200" />
+                      <span className="bg-white px-3 text-[11px] font-semibold text-slate-500 absolute">or continue with</span>
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={handleGoogleSignIn}
+                      disabled={googleLoading || otpLoading}
+                      className="mt-4 flex items-center justify-center gap-2.5 w-full py-3 px-4 border border-slate-200 rounded-full hover:bg-slate-50 transition-all bg-white shadow-xs font-bold text-xs text-slate-800 active:scale-[0.98] disabled:opacity-60 cursor-pointer"
+                    >
+                      {googleLoading ? (
+                        <>
+                          <Loader2 size={16} className="animate-spin text-slate-600" />
+                          <span>Signing in with Google...</span>
+                        </>
+                      ) : (
+                        <>
+                          {googleButtonIcon}
+                          <span>Sign in with Google</span>
+                        </>
+                      )}
+                    </button>
                   </div>
 
-                  <button
-                    type="button"
-                    onClick={handleGoogleSignIn}
-                    disabled={googleLoading || otpLoading}
-                    className="mt-4 flex items-center justify-center gap-2.5 w-full py-3 px-4 border border-slate-200 rounded-full hover:bg-slate-50 transition-all bg-white shadow-xs font-bold text-xs text-slate-800 active:scale-[0.98] disabled:opacity-60 cursor-pointer"
-                  >
-                    {googleLoading ? (
-                      <>
-                        <Loader2 size={16} className="animate-spin text-slate-600" />
-                        <span>Signing in with Google...</span>
-                      </>
-                    ) : (
-                      <>
-                        {googleButtonIcon}
-                        <span>Sign in with Google</span>
-                      </>
-                    )}
-                  </button>
-                </div>
-
-                {/* New to ZyperGo Fleet? Card */}
-                <div className="mt-4 bg-[#FFF5EC] border border-[#FFE2CC] rounded-2xl p-3">
+                  {/* New to ZyperGo Fleet? Card */}
+                  <div className="bg-[#FFF5EC] border border-[#FFE2CC] rounded-2xl p-3">
                   <div className="flex items-center justify-between gap-2">
                     <div className="flex items-center gap-2.5">
                       <div className="w-10 h-10 rounded-xl bg-white border border-[#FFD8B8] flex items-center justify-center text-[#EA580C] shrink-0 shadow-xs">
@@ -811,7 +812,7 @@ export default function LoginScreen({ role = 'Customer', partnerMode = null, onL
                 </div>
 
                 {/* Bottom 4 Benefit Badges */}
-                <div className="mt-3.5 bg-[#F8FAFC] border border-slate-200/70 rounded-2xl py-2.5 px-2 grid grid-cols-4 gap-1">
+                <div className="bg-[#F8FAFC] border border-slate-200/70 rounded-2xl py-2.5 px-2 grid grid-cols-4 gap-1">
                   <div className="flex items-center gap-1 justify-center">
                     <div className="w-6 h-6 rounded-full border border-[#FDBA74] bg-white flex items-center justify-center text-[#EA580C] shrink-0">
                       <IndianRupee size={12} />
@@ -836,6 +837,7 @@ export default function LoginScreen({ role = 'Customer', partnerMode = null, onL
                     </div>
                     <span className="text-[9px] font-bold text-slate-700 leading-tight">Trusted<br />Platform</span>
                   </div>
+                </div>
                 </div>
               </div>
             ) : (
@@ -958,7 +960,7 @@ export default function LoginScreen({ role = 'Customer', partnerMode = null, onL
             )}
 
             {step === 'input' ? (
-              <div>
+              <div className="flex-1 flex flex-col justify-between">
                 <form onSubmit={handleSendOtp} className="space-y-3">
                   <div className="flex items-center gap-2">
                     <div className="flex items-center gap-1.5 px-2.5 py-2.5 rounded-xl border border-slate-200 bg-white text-xs font-bold text-slate-800 shrink-0">
