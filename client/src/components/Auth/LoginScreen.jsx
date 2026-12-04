@@ -1,8 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
-import { 
-  ShieldCheck, Phone, KeyRound, ArrowRight, Eye, EyeOff, 
-  CheckCircle2, RefreshCw, Loader2, User, UserPlus, Mail, Headphones, Shield, 
+import {
+  ShieldCheck, Phone, KeyRound, ArrowRight, Eye, EyeOff,
+  CheckCircle2, RefreshCw, Loader2, User, UserPlus, Mail, Headphones, Shield,
   Zap, Star, Lock, Award, Compass, Truck, Package, Handshake,
   Bike, Users, Calendar, IndianRupee, Building2, MapPin, ChevronDown
 } from 'lucide-react';
@@ -251,7 +251,7 @@ export default function LoginScreen({ role = 'Customer', partnerMode = null, onL
       setError('Please enter a valid email or phone number');
       return;
     }
-    
+
     setOtpLoading(true);
     setError('');
     setResendSuccess('');
@@ -259,7 +259,7 @@ export default function LoginScreen({ role = 'Customer', partnerMode = null, onL
       const payload = { role, ...(effectiveRiderLoginMode ? { loginMode: effectiveRiderLoginMode } : {}) };
       if (isEmail) payload.email = identifier;
       else payload.phone = identifier;
-      
+
       await api.post('/auth/send-otp', payload);
       setOtp('');
       setCooldown(30);
@@ -301,7 +301,7 @@ export default function LoginScreen({ role = 'Customer', partnerMode = null, onL
       setError('Please enter the 4-digit OTP');
       return;
     }
-    
+
     setVerifyLoading(true);
     setError('');
     try {
@@ -311,7 +311,7 @@ export default function LoginScreen({ role = 'Customer', partnerMode = null, onL
 
       const res = await api.post('/auth/verify-otp', payload);
       const data = res.data;
-      
+
       localStorage.setItem('zypergo_token', data.token);
       localStorage.setItem('zypergo_user', JSON.stringify(data.data));
       if (onLoginSuccess) {
@@ -332,18 +332,18 @@ export default function LoginScreen({ role = 'Customer', partnerMode = null, onL
       setError('Please enter valid credentials');
       return;
     }
-    
+
     setLoading(true);
     setError('');
     try {
       const endpoint = activeTab === 'register' ? '/auth/register' : '/auth/login-password';
-      const payload = activeTab === 'register' 
+      const payload = activeTab === 'register'
         ? { name: name || identifier.split('@')[0], email: isEmail ? identifier : undefined, phone: !isEmail ? identifier : undefined, password, role }
         : { identifier, password, role, ...(effectiveRiderLoginMode ? { loginMode: effectiveRiderLoginMode } : {}) };
 
       const res = await api.post(endpoint, payload);
       const data = res.data;
-      
+
       localStorage.setItem('zypergo_token', data.token);
       localStorage.setItem('zypergo_user', JSON.stringify(data.data));
       if (onLoginSuccess) {
@@ -364,7 +364,7 @@ export default function LoginScreen({ role = 'Customer', partnerMode = null, onL
       setError('Please enter a valid email address');
       return;
     }
-    
+
     setLoading(true);
     setError('');
     try {
@@ -482,8 +482,8 @@ export default function LoginScreen({ role = 'Customer', partnerMode = null, onL
             </label>
             <div className="relative">
               <KeyRound className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" size={18} />
-              <input 
-                type="text" 
+              <input
+                type="text"
                 maxLength="4"
                 inputMode="numeric"
                 pattern="[0-9]*"
@@ -495,26 +495,25 @@ export default function LoginScreen({ role = 'Customer', partnerMode = null, onL
               />
             </div>
             <div className="flex items-center justify-between mt-3 pt-2 border-t border-slate-100">
-              <button 
-                type="button" 
+              <button
+                type="button"
                 onClick={() => {
                   setStep('input');
                   setError('');
                   setResendSuccess('');
-                }} 
+                }}
                 className="text-xs font-bold text-slate-500 hover:text-slate-800 py-1.5 px-2 rounded-lg hover:bg-slate-100 transition-all cursor-pointer"
               >
                 ← Change details
               </button>
-              <button 
-                type="button" 
+              <button
+                type="button"
                 onClick={handleResendOtp}
                 disabled={resending || cooldown > 0}
-                className={`text-xs font-bold py-1.5 px-3 rounded-lg transition-all flex items-center gap-1.5 cursor-pointer ${
-                  cooldown > 0 || resending
+                className={`text-xs font-bold py-1.5 px-3 rounded-lg transition-all flex items-center gap-1.5 cursor-pointer ${cooldown > 0 || resending
                     ? 'text-slate-400 bg-slate-100 cursor-not-allowed opacity-70'
                     : 'text-amber-700 bg-amber-50 border border-amber-200/80 hover:bg-amber-100 active:scale-95'
-                }`}
+                  }`}
               >
                 {resending ? (
                   <>
@@ -533,8 +532,8 @@ export default function LoginScreen({ role = 'Customer', partnerMode = null, onL
             </div>
           </div>
 
-          <button 
-            type="submit" 
+          <button
+            type="submit"
             disabled={verifyLoading || otp.length !== 4}
             className={`w-full font-black py-3 rounded-xl shadow-md active:scale-[0.98] disabled:opacity-50 flex items-center justify-center gap-2 text-sm transition-all ${currentConfig.btnClass}`}
           >
@@ -567,8 +566,8 @@ export default function LoginScreen({ role = 'Customer', partnerMode = null, onL
           </label>
           <div className="relative">
             <Mail className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" size={17} />
-            <input 
-              type="email" 
+            <input
+              type="email"
               value={identifier}
               onChange={(e) => setIdentifier(e.target.value)}
               placeholder="name@example.com"
@@ -578,8 +577,8 @@ export default function LoginScreen({ role = 'Customer', partnerMode = null, onL
           </div>
         </div>
 
-        <button 
-          type="submit" 
+        <button
+          type="submit"
           disabled={loading || !identifier.includes('@')}
           className={`w-full font-black py-3 rounded-xl shadow-md active:scale-[0.98] disabled:opacity-50 flex items-center justify-center gap-2 text-sm transition-all ${currentConfig.btnClass}`}
         >
@@ -588,9 +587,9 @@ export default function LoginScreen({ role = 'Customer', partnerMode = null, onL
         </button>
 
         <div className="text-center mt-2">
-          <button 
-            type="button" 
-            onClick={() => setStep('input')} 
+          <button
+            type="button"
+            onClick={() => setStep('input')}
             className="text-xs font-bold text-slate-500 hover:text-slate-800"
           >
             Back to Login
@@ -618,21 +617,14 @@ export default function LoginScreen({ role = 'Customer', partnerMode = null, onL
           <div className="relative w-full overflow-hidden shrink-0 bg-[#062E70]">
             <img
               src="/images/captain_login_hero.jpg"
-              alt="ZyperGo Rider"
+              alt="ZyperGo Captain"
               className="w-full h-auto block select-none"
-            />
-            {/* Clickable Help Button Overlay */}
-            <button
-              type="button"
-              onClick={() => navigate('/support')}
-              aria-label="Help"
-              className="absolute top-[6%] right-[3%] w-[21%] h-[21%] rounded-full cursor-pointer bg-transparent hover:bg-black/5 transition-colors"
             />
             {!shouldHideSwitchRole && window.location.port !== '8081' && window.location.port !== '8082' && (
               <button
                 type="button"
                 onClick={handleSwitchRole}
-                className="absolute top-[7%] right-[25.5%] px-2.5 py-1 rounded-full border border-slate-200/80 bg-white/95 hover:bg-white text-slate-700 text-[10px] font-bold shadow-xs cursor-pointer"
+                className="absolute top-[7%] right-[4%] px-2.5 py-1 rounded-full border border-slate-200/80 bg-white/95 hover:bg-white text-slate-700 text-[10px] font-bold shadow-xs cursor-pointer"
                 title="Switch Role"
               >
                 Switch
@@ -659,11 +651,10 @@ export default function LoginScreen({ role = 'Customer', partnerMode = null, onL
                 }}
                 className="flex flex-col items-center cursor-pointer"
               >
-                <div className={`w-full py-2 px-3 rounded-full flex items-center justify-center gap-1.5 text-xs font-extrabold transition-all ${
-                  !isHelperLogin
+                <div className={`w-full py-2 px-3 rounded-full flex items-center justify-center gap-1.5 text-xs font-extrabold transition-all ${!isHelperLogin
                     ? 'bg-gradient-to-r from-[#0052CC] to-[#003899] text-white shadow-md'
                     : 'text-slate-700 hover:text-slate-900'
-                }`}>
+                  }`}>
                   <Bike size={15} />
                   <span>Captain Login</span>
                 </div>
@@ -679,11 +670,10 @@ export default function LoginScreen({ role = 'Customer', partnerMode = null, onL
                 }}
                 className="flex flex-col items-center cursor-pointer"
               >
-                <div className={`w-full py-2 px-3 rounded-full flex items-center justify-center gap-1.5 text-xs font-extrabold transition-all ${
-                  isHelperLogin
+                <div className={`w-full py-2 px-3 rounded-full flex items-center justify-center gap-1.5 text-xs font-extrabold transition-all ${isHelperLogin
                     ? 'bg-gradient-to-r from-[#0052CC] to-[#003899] text-white shadow-md'
                     : 'text-slate-700 hover:text-slate-900'
-                }`}>
+                  }`}>
                   <Users size={15} />
                   <span>Helper Login</span>
                 </div>
@@ -781,63 +771,63 @@ export default function LoginScreen({ role = 'Customer', partnerMode = null, onL
 
                   {/* New to ZyperGo Fleet? Card */}
                   <div className="bg-[#FFF5EC] border border-[#FFE2CC] rounded-2xl p-3">
-                  <div className="flex items-center justify-between gap-2">
-                    <div className="flex items-center gap-2.5">
-                      <div className="w-10 h-10 rounded-xl bg-white border border-[#FFD8B8] flex items-center justify-center text-[#EA580C] shrink-0 shadow-xs">
-                        <UserPlus size={20} />
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-2.5">
+                        <div className="w-10 h-10 rounded-xl bg-white border border-[#FFD8B8] flex items-center justify-center text-[#EA580C] shrink-0 shadow-xs">
+                          <UserPlus size={20} />
+                        </div>
+                        <div className="h-9 w-px bg-[#FFD8B8] shrink-0" />
+                        <div>
+                          <p className="text-[13px] font-black italic text-slate-900 leading-tight">New to ZyperGo Fleet?</p>
+                          <p className="text-[10.5px] text-slate-600 font-medium mt-0.5 leading-snug">
+                            {isHelperLogin ? 'Join as a Helper and start earning!' : 'Join as a Captain and start earning!'}
+                          </p>
+                        </div>
                       </div>
-                      <div className="h-9 w-px bg-[#FFD8B8] shrink-0" />
-                      <div>
-                        <p className="text-[13px] font-black italic text-slate-900 leading-tight">New to ZyperGo Fleet?</p>
-                        <p className="text-[10.5px] text-slate-600 font-medium mt-0.5 leading-snug">
-                          {isHelperLogin ? 'Join as a Helper and start earning!' : 'Join as a Captain and start earning!'}
-                        </p>
-                      </div>
+                      <img
+                        src="/images/captain_scooter_badge.jpg"
+                        alt="Captain"
+                        className="w-14 h-11 object-contain rounded-lg mix-blend-multiply shrink-0"
+                      />
                     </div>
-                    <img
-                      src="/images/captain_scooter_badge.jpg"
-                      alt="Captain"
-                      className="w-14 h-11 object-contain rounded-lg mix-blend-multiply shrink-0"
-                    />
+
+                    <button
+                      type="button"
+                      onClick={() => navigate(signupUrl)}
+                      className="w-full mt-2.5 py-2.5 px-4 rounded-full bg-gradient-to-r from-[#0044AA] to-[#002D7A] hover:from-[#003899] hover:to-[#002266] text-white font-bold text-xs shadow-md flex items-center justify-center gap-2 active:scale-[0.98] transition-all cursor-pointer border border-blue-400/30"
+                    >
+                      <span>{isHelperLogin ? 'Register as New Helper' : 'Apply as New Captain'}</span>
+                      <ArrowRight size={15} />
+                    </button>
                   </div>
 
-                  <button
-                    type="button"
-                    onClick={() => navigate(signupUrl)}
-                    className="w-full mt-2.5 py-2.5 px-4 rounded-full bg-gradient-to-r from-[#0044AA] to-[#002D7A] hover:from-[#003899] hover:to-[#002266] text-white font-bold text-xs shadow-md flex items-center justify-center gap-2 active:scale-[0.98] transition-all cursor-pointer border border-blue-400/30"
-                  >
-                    <span>{isHelperLogin ? 'Register as New Helper' : 'Apply as New Captain'}</span>
-                    <ArrowRight size={15} />
-                  </button>
-                </div>
-
-                {/* Bottom 4 Benefit Badges */}
-                <div className="bg-[#F8FAFC] border border-slate-200/70 rounded-2xl py-2.5 px-2 grid grid-cols-4 gap-1">
-                  <div className="flex items-center gap-1 justify-center">
-                    <div className="w-6 h-6 rounded-full border border-[#FDBA74] bg-white flex items-center justify-center text-[#EA580C] shrink-0">
-                      <IndianRupee size={12} />
+                  {/* Bottom 4 Benefit Badges */}
+                  <div className="bg-[#F8FAFC] border border-slate-200/70 rounded-2xl py-2.5 px-2 grid grid-cols-4 gap-1">
+                    <div className="flex items-center gap-1 justify-center">
+                      <div className="w-6 h-6 rounded-full border border-[#FDBA74] bg-white flex items-center justify-center text-[#EA580C] shrink-0">
+                        <IndianRupee size={12} />
+                      </div>
+                      <span className="text-[9px] font-bold text-slate-700 leading-tight">Earn<br />More</span>
                     </div>
-                    <span className="text-[9px] font-bold text-slate-700 leading-tight">Earn<br />More</span>
-                  </div>
-                  <div className="flex items-center gap-1 justify-center border-l border-slate-200/80 pl-1">
-                    <div className="w-6 h-6 rounded-lg border border-[#FDBA74] bg-white flex items-center justify-center text-[#EA580C] shrink-0">
-                      <Calendar size={12} />
+                    <div className="flex items-center gap-1 justify-center border-l border-slate-200/80 pl-1">
+                      <div className="w-6 h-6 rounded-lg border border-[#FDBA74] bg-white flex items-center justify-center text-[#EA580C] shrink-0">
+                        <Calendar size={12} />
+                      </div>
+                      <span className="text-[9px] font-bold text-slate-700 leading-tight">Flexible<br />Hours</span>
                     </div>
-                    <span className="text-[9px] font-bold text-slate-700 leading-tight">Flexible<br />Hours</span>
-                  </div>
-                  <div className="flex items-center gap-1 justify-center border-l border-slate-200/80 pl-1">
-                    <div className="w-6 h-6 rounded-full border border-[#FDBA74] bg-white flex items-center justify-center text-[#EA580C] shrink-0">
-                      <Star size={12} />
+                    <div className="flex items-center gap-1 justify-center border-l border-slate-200/80 pl-1">
+                      <div className="w-6 h-6 rounded-full border border-[#FDBA74] bg-white flex items-center justify-center text-[#EA580C] shrink-0">
+                        <Star size={12} />
+                      </div>
+                      <span className="text-[9px] font-bold text-slate-700 leading-tight">Be Your<br />Own Boss</span>
                     </div>
-                    <span className="text-[9px] font-bold text-slate-700 leading-tight">Be Your<br />Own Boss</span>
-                  </div>
-                  <div className="flex items-center gap-1 justify-center border-l border-slate-200/80 pl-1">
-                    <div className="w-6 h-6 rounded-full border border-[#FDBA74] bg-white flex items-center justify-center text-[#EA580C] shrink-0">
-                      <ShieldCheck size={12} />
+                    <div className="flex items-center gap-1 justify-center border-l border-slate-200/80 pl-1">
+                      <div className="w-6 h-6 rounded-full border border-[#FDBA74] bg-white flex items-center justify-center text-[#EA580C] shrink-0">
+                        <ShieldCheck size={12} />
+                      </div>
+                      <span className="text-[9px] font-bold text-slate-700 leading-tight">Trusted<br />Platform</span>
                     </div>
-                    <span className="text-[9px] font-bold text-slate-700 leading-tight">Trusted<br />Platform</span>
                   </div>
-                </div>
                 </div>
               </div>
             ) : (
@@ -877,14 +867,6 @@ export default function LoginScreen({ role = 'Customer', partnerMode = null, onL
                   <span>Switch</span>
                 </button>
               )}
-              <button
-                type="button"
-                onClick={() => navigate('/support')}
-                className="flex items-center gap-1.5 px-3 py-1.5 rounded-full border border-slate-200 bg-white hover:bg-slate-50 text-slate-800 text-[11.5px] font-bold shadow-xs cursor-pointer"
-              >
-                <Headphones size={14} className="text-[#0044B8]" />
-                <span>Help &amp; Support</span>
-              </button>
             </div>
           </div>
 
@@ -1088,13 +1070,13 @@ export default function LoginScreen({ role = 'Customer', partnerMode = null, onL
     <div className="w-full min-h-full flex justify-center font-sans antialiased text-slate-900">
       {/* Mobile-first Constrained App Container */}
       <div className="w-full max-w-md bg-white relative flex flex-col pt-3 pb-16 px-5">
-        
+
         {/* Top Header */}
         <div className="flex items-center justify-between mb-4">
           <div className="flex items-center gap-2" />
           <div className="flex items-center gap-2">
             {!shouldHideSwitchRole && window.location.port !== '8081' && window.location.port !== '8082' && (
-              <button 
+              <button
                 type="button"
                 onClick={handleSwitchRole}
                 className="flex items-center gap-1.5 px-3 py-1.5 rounded-full border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 transition-colors shadow-xs text-xs font-bold"
@@ -1104,7 +1086,7 @@ export default function LoginScreen({ role = 'Customer', partnerMode = null, onL
                 <span>Switch Role</span>
               </button>
             )}
-            <button 
+            <button
               type="button"
               onClick={() => navigate('/support')}
               className="flex items-center gap-1.5 px-3 py-1.5 rounded-full border border-slate-200 text-slate-700 hover:bg-slate-50 transition-colors shadow-xs"
@@ -1131,18 +1113,18 @@ export default function LoginScreen({ role = 'Customer', partnerMode = null, onL
           {role === 'Rider' ? (
             /* Clean Premium Logistics Hero Banner for Captain App */
             <div className="w-full rounded-2xl overflow-hidden border border-slate-200/90 shadow-sm bg-slate-900 mt-2 aspect-[16/9] flex items-center justify-center">
-              <img 
-                src="/images/captain_logistics_hero.png" 
-                alt="ZyperGo Captain Logistics" 
+              <img
+                src="/images/captain_logistics_hero.png"
+                alt="ZyperGo Captain Logistics"
                 className="w-full h-full object-cover object-center"
               />
             </div>
           ) : role === 'Customer' ? (
             /* Clean Customer Delivery Hero Banner for Customer App */
             <div className="w-full rounded-2xl overflow-hidden border border-slate-200/90 shadow-sm bg-slate-900 mt-2 aspect-[16/9] flex items-center justify-center">
-              <img 
-                src="/images/customer_logistics_hero.png" 
-                alt="ZyperGo Customer Express Delivery" 
+              <img
+                src="/images/customer_logistics_hero.png"
+                alt="ZyperGo Customer Express Delivery"
                 className="w-full h-full object-cover object-center"
               />
             </div>
@@ -1174,9 +1156,9 @@ export default function LoginScreen({ role = 'Customer', partnerMode = null, onL
 
                 {/* Right Clear 3D Fleet Illustration */}
                 <div className="flex-1 h-[190px] rounded-2xl overflow-hidden bg-gradient-to-b from-slate-50/50 to-white flex items-center justify-center p-0.5 border border-slate-100">
-                  <img 
-                    src="/images/fleet_hero.jpg" 
-                    alt="ZyperGo Fleet" 
+                  <img
+                    src="/images/fleet_hero.jpg"
+                    alt="ZyperGo Fleet"
                     className="w-full h-full object-contain object-center drop-shadow-xs"
                   />
                 </div>
@@ -1187,7 +1169,7 @@ export default function LoginScreen({ role = 'Customer', partnerMode = null, onL
 
         {/* Main Auth Card */}
         <div className="bg-white rounded-2xl border border-slate-200/90 shadow-sm p-4 mt-2">
-          
+
           {error && (
             <div className="bg-red-50 text-red-600 p-3 rounded-xl text-xs font-bold text-center mb-3 border border-red-200 animate-in fade-in flex flex-col items-center">
               <p>{error}</p>
@@ -1213,8 +1195,8 @@ export default function LoginScreen({ role = 'Customer', partnerMode = null, onL
                   </label>
                   <div className="relative">
                     <Phone className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" size={17} />
-                    <input 
-                      type="text" 
+                    <input
+                      type="text"
                       value={identifier}
                       onChange={(e) => setIdentifier(e.target.value)}
                       placeholder="Enter email or phone number"
@@ -1225,8 +1207,8 @@ export default function LoginScreen({ role = 'Customer', partnerMode = null, onL
                 </div>
 
                 {/* Send OTP Button */}
-                <button 
-                  type="submit" 
+                <button
+                  type="submit"
                   disabled={otpLoading || googleLoading || identifier.length < 4}
                   className={`w-full font-black py-3.5 px-4 rounded-xl shadow-md active:scale-[0.98] transition-all disabled:opacity-50 flex items-center justify-center gap-2 text-sm ${currentConfig.btnClass}`}
                 >
@@ -1252,9 +1234,9 @@ export default function LoginScreen({ role = 'Customer', partnerMode = null, onL
                 </div>
 
                 <div className="mt-4">
-                  <button 
-                    type="button" 
-                    onClick={handleGoogleSignIn} 
+                  <button
+                    type="button"
+                    onClick={handleGoogleSignIn}
                     disabled={googleLoading || otpLoading}
                     className="flex items-center justify-center gap-2.5 w-full py-3 px-4 border border-slate-200 rounded-xl hover:bg-slate-50 transition-all bg-white shadow-xs font-bold text-xs text-slate-800 active:scale-[0.98] disabled:opacity-60"
                   >
@@ -1284,10 +1266,10 @@ export default function LoginScreen({ role = 'Customer', partnerMode = null, onL
                   {role === 'Customer'
                     ? "Don't have a Customer account?"
                     : role === 'Rider'
-                    ? "New to ZyperGo Fleet?"
-                    : role === 'HubManager' || isPrefixHub
-                    ? "Need Hub Manager Access?"
-                    : "Don't have an account?"}
+                      ? "New to ZyperGo Fleet?"
+                      : role === 'HubManager' || isPrefixHub
+                        ? "Need Hub Manager Access?"
+                        : "Don't have an account?"}
                 </p>
                 <button
                   type="button"
@@ -1301,8 +1283,8 @@ export default function LoginScreen({ role = 'Customer', partnerMode = null, onL
                       : role === 'Rider'
                         ? (isHelperLogin ? 'Register as New Helper (Sign Up)' : 'Apply as New Captain (Sign Up)')
                         : role === 'HubManager' || isPrefixHub
-                        ? 'Register as New Hub Manager'
-                        : 'Create New Account'}
+                          ? 'Register as New Hub Manager'
+                          : 'Create New Account'}
                   </span>
                   <ArrowRight size={14} className="text-slate-400" />
                 </button>
@@ -1343,8 +1325,8 @@ export default function LoginScreen({ role = 'Customer', partnerMode = null, onL
                 </label>
                 <div className="relative">
                   <KeyRound className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" size={18} />
-                  <input 
-                    type="text" 
+                  <input
+                    type="text"
                     maxLength="4"
                     inputMode="numeric"
                     pattern="[0-9]*"
@@ -1356,26 +1338,25 @@ export default function LoginScreen({ role = 'Customer', partnerMode = null, onL
                   />
                 </div>
                 <div className="flex items-center justify-between mt-3 pt-2 border-t border-slate-100">
-                  <button 
-                    type="button" 
+                  <button
+                    type="button"
                     onClick={() => {
                       setStep('input');
                       setError('');
                       setResendSuccess('');
-                    }} 
+                    }}
                     className="text-xs font-bold text-slate-500 hover:text-slate-800 py-1.5 px-2 rounded-lg hover:bg-slate-100 transition-all cursor-pointer"
                   >
                     ← Change details
                   </button>
-                  <button 
-                    type="button" 
+                  <button
+                    type="button"
                     onClick={handleResendOtp}
                     disabled={resending || cooldown > 0}
-                    className={`text-xs font-bold py-1.5 px-3 rounded-lg transition-all flex items-center gap-1.5 cursor-pointer ${
-                      cooldown > 0 || resending
+                    className={`text-xs font-bold py-1.5 px-3 rounded-lg transition-all flex items-center gap-1.5 cursor-pointer ${cooldown > 0 || resending
                         ? 'text-slate-400 bg-slate-100 cursor-not-allowed opacity-70'
                         : 'text-amber-700 bg-amber-50 border border-amber-200/80 hover:bg-amber-100 active:scale-95'
-                    }`}
+                      }`}
                   >
                     {resending ? (
                       <>
@@ -1394,8 +1375,8 @@ export default function LoginScreen({ role = 'Customer', partnerMode = null, onL
                 </div>
               </div>
 
-              <button 
-                type="submit" 
+              <button
+                type="submit"
                 disabled={verifyLoading || otp.length !== 4}
                 className={`w-full font-black py-3 rounded-xl shadow-md active:scale-[0.98] disabled:opacity-50 flex items-center justify-center gap-2 text-sm transition-all ${currentConfig.btnClass}`}
               >
@@ -1425,8 +1406,8 @@ export default function LoginScreen({ role = 'Customer', partnerMode = null, onL
                 </label>
                 <div className="relative">
                   <Mail className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" size={17} />
-                  <input 
-                    type="email" 
+                  <input
+                    type="email"
                     value={identifier}
                     onChange={(e) => setIdentifier(e.target.value)}
                     placeholder="name@example.com"
@@ -1436,8 +1417,8 @@ export default function LoginScreen({ role = 'Customer', partnerMode = null, onL
                 </div>
               </div>
 
-              <button 
-                type="submit" 
+              <button
+                type="submit"
                 disabled={loading || !identifier.includes('@')}
                 className={`w-full font-black py-3 rounded-xl shadow-md active:scale-[0.98] disabled:opacity-50 flex items-center justify-center gap-2 text-sm transition-all ${currentConfig.btnClass}`}
               >
@@ -1446,9 +1427,9 @@ export default function LoginScreen({ role = 'Customer', partnerMode = null, onL
               </button>
 
               <div className="text-center mt-2">
-                <button 
-                  type="button" 
-                  onClick={() => setStep('input')} 
+                <button
+                  type="button"
+                  onClick={() => setStep('input')}
                   className="text-xs font-bold text-slate-500 hover:text-slate-800"
                 >
                   Back to Login
