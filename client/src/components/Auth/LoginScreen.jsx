@@ -3,7 +3,8 @@ import { useNavigate, useLocation } from 'react-router-dom';
 import { 
   ShieldCheck, Phone, KeyRound, ArrowRight, Eye, EyeOff, 
   CheckCircle2, RefreshCw, Loader2, User, UserPlus, Mail, Headphones, Shield, 
-  Zap, Star, Lock, Award, Compass, Truck, Package, Handshake 
+  Zap, Star, Lock, Award, Compass, Truck, Package, Handshake,
+  Bike, Users, Calendar, IndianRupee, Building2, MapPin, ChevronDown
 } from 'lucide-react';
 import { useGoogleLogin } from '@react-oauth/google';
 import api from '../../api';
@@ -453,6 +454,633 @@ export default function LoginScreen({ role = 'Customer', partnerMode = null, onL
       setError('Google Login was cancelled or failed');
     }
   });
+
+  const renderOtpAndForgotSteps = () => {
+    if (step === 'otp') {
+      return (
+        <form onSubmit={handleVerifyOtp} className="space-y-4 animate-in fade-in">
+          <div className="text-center">
+            <p className="text-xs font-bold text-slate-700">Enter OTP sent to</p>
+            <p className="text-xs font-black mt-0.5" style={{ color: currentConfig.themeColor }}>{identifier}</p>
+            <div className="mt-1">
+              <span className={`inline-block px-2 py-0.5 rounded-full text-[10px] font-bold ${currentConfig.badgeColor}`}>
+                {currentConfig.badgeText} Verification
+              </span>
+            </div>
+          </div>
+
+          <div>
+            {resendSuccess && (
+              <div className="bg-emerald-50 border border-emerald-200 text-emerald-800 rounded-xl p-2.5 text-xs font-bold text-center mb-3 animate-in fade-in flex items-center justify-center gap-1.5">
+                <CheckCircle2 size={15} className="text-emerald-600 flex-shrink-0" />
+                <span>{resendSuccess}</span>
+              </div>
+            )}
+
+            <label className="block text-[10px] font-black text-slate-500 uppercase tracking-wider mb-2 text-center">
+              Enter 4-Digit SMS / Email OTP
+            </label>
+            <div className="relative">
+              <KeyRound className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" size={18} />
+              <input 
+                type="text" 
+                maxLength="4"
+                inputMode="numeric"
+                pattern="[0-9]*"
+                value={otp}
+                onChange={(e) => setOtp(e.target.value.replace(/\D/g, '').slice(0, 4))}
+                placeholder="••••"
+                className={`w-full text-center py-2.5 bg-slate-50 border border-slate-200 rounded-xl focus:bg-white ${currentConfig.focusRingClass} outline-none font-mono font-bold text-xl tracking-widest text-slate-900 transition-all`}
+                required
+              />
+            </div>
+            <div className="flex items-center justify-between mt-3 pt-2 border-t border-slate-100">
+              <button 
+                type="button" 
+                onClick={() => {
+                  setStep('input');
+                  setError('');
+                  setResendSuccess('');
+                }} 
+                className="text-xs font-bold text-slate-500 hover:text-slate-800 py-1.5 px-2 rounded-lg hover:bg-slate-100 transition-all cursor-pointer"
+              >
+                ← Change details
+              </button>
+              <button 
+                type="button" 
+                onClick={handleResendOtp}
+                disabled={resending || cooldown > 0}
+                className={`text-xs font-bold py-1.5 px-3 rounded-lg transition-all flex items-center gap-1.5 cursor-pointer ${
+                  cooldown > 0 || resending
+                    ? 'text-slate-400 bg-slate-100 cursor-not-allowed opacity-70'
+                    : 'text-amber-700 bg-amber-50 border border-amber-200/80 hover:bg-amber-100 active:scale-95'
+                }`}
+              >
+                {resending ? (
+                  <>
+                    <Loader2 size={13} className="animate-spin" />
+                    <span>Sending...</span>
+                  </>
+                ) : cooldown > 0 ? (
+                  <span>Resend in {cooldown}s</span>
+                ) : (
+                  <>
+                    <RefreshCw size={13} />
+                    <span>Resend OTP</span>
+                  </>
+                )}
+              </button>
+            </div>
+          </div>
+
+          <button 
+            type="submit" 
+            disabled={verifyLoading || otp.length !== 4}
+            className={`w-full font-black py-3 rounded-xl shadow-md active:scale-[0.98] disabled:opacity-50 flex items-center justify-center gap-2 text-sm transition-all ${currentConfig.btnClass}`}
+          >
+            {verifyLoading ? (
+              <>
+                <Loader2 size={16} className="animate-spin" />
+                <span>Verifying...</span>
+              </>
+            ) : (
+              <>
+                <span>Verify &amp; Access {currentConfig.portalName}</span>
+                <ShieldCheck size={18} />
+              </>
+            )}
+          </button>
+        </form>
+      );
+    }
+
+    return (
+      <form onSubmit={handleForgotPassword} className="space-y-4 animate-in fade-in">
+        <div className="text-center">
+          <h3 className="text-sm font-black text-slate-900">Reset Your Password</h3>
+          <p className="text-[11px] text-slate-500 mt-0.5">Enter your registered email address for {currentConfig.portalName}</p>
+        </div>
+
+        <div>
+          <label className="block text-[10px] font-black text-slate-500 uppercase tracking-wider mb-1">
+            Email Address
+          </label>
+          <div className="relative">
+            <Mail className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" size={17} />
+            <input 
+              type="email" 
+              value={identifier}
+              onChange={(e) => setIdentifier(e.target.value)}
+              placeholder="name@example.com"
+              className={`w-full pl-10 pr-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl focus:bg-white ${currentConfig.focusRingClass} outline-none font-semibold text-xs text-slate-900 transition-all`}
+              required
+            />
+          </div>
+        </div>
+
+        <button 
+          type="submit" 
+          disabled={loading || !identifier.includes('@')}
+          className={`w-full font-black py-3 rounded-xl shadow-md active:scale-[0.98] disabled:opacity-50 flex items-center justify-center gap-2 text-sm transition-all ${currentConfig.btnClass}`}
+        >
+          {loading ? 'Sending...' : 'Send Reset Link'}
+          <ArrowRight size={17} />
+        </button>
+
+        <div className="text-center mt-2">
+          <button 
+            type="button" 
+            onClick={() => setStep('input')} 
+            className="text-xs font-bold text-slate-500 hover:text-slate-800"
+          >
+            Back to Login
+          </button>
+        </div>
+      </form>
+    );
+  };
+
+  const googleButtonIcon = (
+    <svg className="w-4 h-4 shrink-0" viewBox="0 0 24 24">
+      <path d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" fill="#4285F4" />
+      <path d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" fill="#34A853" />
+      <path d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z" fill="#FBBC05" />
+      <path d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z" fill="#EA4335" />
+    </svg>
+  );
+
+  // Dedicated Captain / Helper Login Screen (matches Rider reference screenshot)
+  if (role === 'Rider') {
+    return (
+      <div className="w-full min-h-full flex justify-center font-sans antialiased text-slate-900 bg-white">
+        <div className="w-full max-w-md bg-white relative flex flex-col min-h-full overflow-x-hidden">
+          {/* Top Full-Bleed Logistics Hero (Exact 200% Match) */}
+          <div className="relative w-full overflow-hidden shrink-0 bg-[#062E70]">
+            <img
+              src="/images/captain_login_hero.jpg"
+              alt="ZyperGo Rider"
+              className="w-full h-auto block select-none"
+            />
+            {/* Clickable Help Button Overlay */}
+            <button
+              type="button"
+              onClick={() => navigate('/support')}
+              aria-label="Help"
+              className="absolute top-[6%] right-[3%] w-[21%] h-[21%] rounded-full cursor-pointer bg-transparent hover:bg-black/5 transition-colors"
+            />
+            {!shouldHideSwitchRole && window.location.port !== '8081' && window.location.port !== '8082' && (
+              <button
+                type="button"
+                onClick={handleSwitchRole}
+                className="absolute top-[7%] right-[25.5%] px-2.5 py-1 rounded-full border border-slate-200/80 bg-white/95 hover:bg-white text-slate-700 text-[10px] font-bold shadow-xs cursor-pointer"
+                title="Switch Role"
+              >
+                Switch
+              </button>
+            )}
+            {isHelperLogin && (
+              <div className="absolute top-[7%] left-[37%] px-3 py-1 rounded-full bg-[#0044AA] text-white text-[11px] font-extrabold shadow-sm flex items-center gap-1">
+                <Users size={12} />
+                <span>Helper</span>
+              </div>
+            )}
+          </div>
+
+          {/* Overlapping White Auth Sheet */}
+          <div className="relative z-20 -mt-5 bg-white rounded-t-[26px] px-4 pt-3.5 pb-4 flex-1 flex flex-col shadow-[0_-8px_24px_rgba(15,23,42,0.08)]">
+            {/* Captain Login / Helper Login Pill Toggle */}
+            <div className="bg-[#F1F5F9] p-1 rounded-full grid grid-cols-2 gap-1 border border-slate-200/70 mb-4">
+              <button
+                type="button"
+                onClick={() => {
+                  setStep('input');
+                  setError('');
+                  navigate(`${loginBasePath}?mode=captain`);
+                }}
+                className="flex flex-col items-center cursor-pointer"
+              >
+                <div className={`w-full py-2 px-3 rounded-full flex items-center justify-center gap-1.5 text-xs font-extrabold transition-all ${
+                  !isHelperLogin
+                    ? 'bg-gradient-to-r from-[#0052CC] to-[#003899] text-white shadow-md'
+                    : 'text-slate-700 hover:text-slate-900'
+                }`}>
+                  <Bike size={15} />
+                  <span>Captain Login</span>
+                </div>
+                {!isHelperLogin && <span className="w-10 h-[3px] bg-[#FF7A00] rounded-full mt-1" />}
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setStep('input');
+                  setError('');
+                  navigate(`${loginBasePath}?mode=helper`);
+                }}
+                className="flex flex-col items-center cursor-pointer"
+              >
+                <div className={`w-full py-2 px-3 rounded-full flex items-center justify-center gap-1.5 text-xs font-extrabold transition-all ${
+                  isHelperLogin
+                    ? 'bg-gradient-to-r from-[#0052CC] to-[#003899] text-white shadow-md'
+                    : 'text-slate-700 hover:text-slate-900'
+                }`}>
+                  <Users size={15} />
+                  <span>Helper Login</span>
+                </div>
+                {isHelperLogin && <span className="w-10 h-[3px] bg-[#FF7A00] rounded-full mt-1" />}
+              </button>
+            </div>
+
+            {/* Title */}
+            <div className="text-center mb-4">
+              <h2 className="text-[21px] font-black text-slate-900 tracking-tight leading-tight">
+                Login to <span className="text-[#003B95] italic">ZyperGo</span> {isHelperLogin ? 'Helper' : 'Rider'}
+              </h2>
+              <p className="text-[11.5px] text-slate-500 font-medium mt-0.5">
+                Get your trips, pickups and deliveries on the go.
+              </p>
+            </div>
+
+            {error && (
+              <div className="bg-red-50 text-red-600 p-3 rounded-xl text-xs font-bold text-center mb-3 border border-red-200 animate-in fade-in flex flex-col items-center">
+                <p>{error}</p>
+                {notRegisteredError && (
+                  <button
+                    type="button"
+                    onClick={() => navigate(signupUrl)}
+                    className="mt-2 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#FF6B00] text-white text-xs font-black shadow-xs hover:bg-[#e05e00] transition-colors cursor-pointer"
+                  >
+                    <span>Sign Up Now</span>
+                    <ArrowRight size={13} />
+                  </button>
+                )}
+              </div>
+            )}
+
+            {step === 'input' ? (
+              <div>
+                <form onSubmit={handleSendOtp} className="space-y-3.5">
+                  <div className="relative flex items-center bg-[#F8FAFC] border border-slate-200 rounded-xl px-3.5 py-3 focus-within:bg-white focus-within:border-[#FF7A00] focus-within:ring-2 focus-within:ring-[#FF7A00]/20 transition-all">
+                    <Phone size={17} className="text-slate-500 mr-2.5 shrink-0" />
+                    <input
+                      type="text"
+                      value={identifier}
+                      onChange={(e) => setIdentifier(e.target.value)}
+                      placeholder="Enter mobile number or email"
+                      className="w-full bg-transparent outline-none font-semibold text-xs text-slate-900 placeholder:text-slate-400"
+                      required
+                    />
+                  </div>
+
+                  <button
+                    type="submit"
+                    disabled={otpLoading || googleLoading || identifier.length < 4}
+                    className="w-full py-3.5 px-4 rounded-full bg-gradient-to-r from-[#FF8A00] via-[#FF6B00] to-[#EA580C] hover:brightness-105 text-white font-black text-sm shadow-lg shadow-orange-500/25 active:scale-[0.98] transition-all disabled:opacity-50 flex items-center justify-center gap-2 cursor-pointer"
+                  >
+                    {otpLoading ? (
+                      <>
+                        <Loader2 size={16} className="animate-spin" />
+                        <span>Sending OTP...</span>
+                      </>
+                    ) : (
+                      <>
+                        <span>Send OTP</span>
+                        <ArrowRight size={17} strokeWidth={2.5} />
+                      </>
+                    )}
+                  </button>
+                </form>
+
+                {/* Divider */}
+                <div className="mt-4">
+                  <div className="relative flex items-center justify-center">
+                    <div className="w-full border-t border-slate-200" />
+                    <span className="bg-white px-3 text-[11px] font-semibold text-slate-500 absolute">or continue with</span>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={handleGoogleSignIn}
+                    disabled={googleLoading || otpLoading}
+                    className="mt-4 flex items-center justify-center gap-2.5 w-full py-3 px-4 border border-slate-200 rounded-full hover:bg-slate-50 transition-all bg-white shadow-xs font-bold text-xs text-slate-800 active:scale-[0.98] disabled:opacity-60 cursor-pointer"
+                  >
+                    {googleLoading ? (
+                      <>
+                        <Loader2 size={16} className="animate-spin text-slate-600" />
+                        <span>Signing in with Google...</span>
+                      </>
+                    ) : (
+                      <>
+                        {googleButtonIcon}
+                        <span>Sign in with Google</span>
+                      </>
+                    )}
+                  </button>
+                </div>
+
+                {/* New to ZyperGo Fleet? Card */}
+                <div className="mt-4 bg-[#FFF5EC] border border-[#FFE2CC] rounded-2xl p-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2.5">
+                      <div className="w-10 h-10 rounded-xl bg-white border border-[#FFD8B8] flex items-center justify-center text-[#EA580C] shrink-0 shadow-xs">
+                        <UserPlus size={20} />
+                      </div>
+                      <div className="h-9 w-px bg-[#FFD8B8] shrink-0" />
+                      <div>
+                        <p className="text-[13px] font-black italic text-slate-900 leading-tight">New to ZyperGo Fleet?</p>
+                        <p className="text-[10.5px] text-slate-600 font-medium mt-0.5 leading-snug">
+                          {isHelperLogin ? 'Join as a Helper and start earning!' : 'Join as a Captain and start earning!'}
+                        </p>
+                      </div>
+                    </div>
+                    <img
+                      src="/images/captain_scooter_badge.jpg"
+                      alt="Captain"
+                      className="w-14 h-11 object-contain rounded-lg mix-blend-multiply shrink-0"
+                    />
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => navigate(signupUrl)}
+                    className="w-full mt-2.5 py-2.5 px-4 rounded-full bg-gradient-to-r from-[#0044AA] to-[#002D7A] hover:from-[#003899] hover:to-[#002266] text-white font-bold text-xs shadow-md flex items-center justify-center gap-2 active:scale-[0.98] transition-all cursor-pointer border border-blue-400/30"
+                  >
+                    <span>{isHelperLogin ? 'Register as New Helper' : 'Apply as New Captain'}</span>
+                    <ArrowRight size={15} />
+                  </button>
+                </div>
+
+                {/* Bottom 4 Benefit Badges */}
+                <div className="mt-3.5 bg-[#F8FAFC] border border-slate-200/70 rounded-2xl py-2.5 px-2 grid grid-cols-4 gap-1">
+                  <div className="flex items-center gap-1 justify-center">
+                    <div className="w-6 h-6 rounded-full border border-[#FDBA74] bg-white flex items-center justify-center text-[#EA580C] shrink-0">
+                      <IndianRupee size={12} />
+                    </div>
+                    <span className="text-[9px] font-bold text-slate-700 leading-tight">Earn<br />More</span>
+                  </div>
+                  <div className="flex items-center gap-1 justify-center border-l border-slate-200/80 pl-1">
+                    <div className="w-6 h-6 rounded-lg border border-[#FDBA74] bg-white flex items-center justify-center text-[#EA580C] shrink-0">
+                      <Calendar size={12} />
+                    </div>
+                    <span className="text-[9px] font-bold text-slate-700 leading-tight">Flexible<br />Hours</span>
+                  </div>
+                  <div className="flex items-center gap-1 justify-center border-l border-slate-200/80 pl-1">
+                    <div className="w-6 h-6 rounded-full border border-[#FDBA74] bg-white flex items-center justify-center text-[#EA580C] shrink-0">
+                      <Star size={12} />
+                    </div>
+                    <span className="text-[9px] font-bold text-slate-700 leading-tight">Be Your<br />Own Boss</span>
+                  </div>
+                  <div className="flex items-center gap-1 justify-center border-l border-slate-200/80 pl-1">
+                    <div className="w-6 h-6 rounded-full border border-[#FDBA74] bg-white flex items-center justify-center text-[#EA580C] shrink-0">
+                      <ShieldCheck size={12} />
+                    </div>
+                    <span className="text-[9px] font-bold text-slate-700 leading-tight">Trusted<br />Platform</span>
+                  </div>
+                </div>
+              </div>
+            ) : (
+              renderOtpAndForgotSteps()
+            )}
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  // Dedicated Customer Login Screen (matches Customer reference screenshot)
+  if (role === 'Customer') {
+    return (
+      <div className="w-full min-h-full flex justify-center font-sans antialiased text-slate-900 bg-white">
+        <div className="w-full max-w-md bg-white relative flex flex-col min-h-full overflow-x-hidden">
+          {/* Top Brand Header */}
+          <div className="px-4 pt-3.5 flex items-center justify-between relative z-20">
+            <div className="flex flex-col items-start">
+              <img src="/images/logo.png" alt="ZyperGo" className="h-8 object-contain" />
+              <div className="flex items-center gap-1.5 mt-0.5">
+                <span className="h-px w-4 bg-slate-300" />
+                <span className="text-[9.5px] font-semibold text-slate-500 tracking-wide">Moving Beyond Boundaries</span>
+                <span className="h-px w-4 bg-slate-300" />
+              </div>
+            </div>
+
+            <div className="flex items-center gap-1.5">
+              {!shouldHideSwitchRole && window.location.port !== '8081' && window.location.port !== '8082' && (
+                <button
+                  type="button"
+                  onClick={handleSwitchRole}
+                  className="flex items-center gap-1 px-2.5 py-1.5 rounded-full border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-[11px] font-bold shadow-xs cursor-pointer"
+                  title="Switch Role"
+                >
+                  <Compass size={13} className="text-slate-500" />
+                  <span>Switch</span>
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => navigate('/support')}
+                className="flex items-center gap-1.5 px-3 py-1.5 rounded-full border border-slate-200 bg-white hover:bg-slate-50 text-slate-800 text-[11.5px] font-bold shadow-xs cursor-pointer"
+              >
+                <Headphones size={14} className="text-[#0044B8]" />
+                <span>Help &amp; Support</span>
+              </button>
+            </div>
+          </div>
+
+          {/* Hero Section */}
+          <div className="relative px-4 pt-3 pb-3 min-h-[168px] flex items-center overflow-hidden">
+            <div className="relative z-10 w-[56%]">
+              <h1 className="text-[27px] leading-[1.06] font-black text-[#0B2253] tracking-tight">
+                Deliver<br />
+                Anything,<br />
+                Anywhere.
+              </h1>
+              {/* Orange curved underline under Anywhere */}
+              <svg className="w-28 h-2.5 mt-0.5" viewBox="0 0 120 10" fill="none">
+                <path d="M2 7.5C35 2 85 1.5 118 5.5" stroke="#FF8A00" strokeWidth="3" strokeLinecap="round" />
+              </svg>
+              <p className="text-[11.5px] leading-snug text-slate-600 font-medium mt-2">
+                Book pickups, send parcels and track deliveries with ease.
+              </p>
+            </div>
+
+            {/* Right Hero Illustration */}
+            <div className="absolute right-0 top-0 bottom-0 w-[58%] pointer-events-none">
+              <img
+                src="/images/customer_login_hero.jpg"
+                alt="ZyperGo Delivery"
+                className="w-full h-full object-cover object-right"
+              />
+              <div className="absolute inset-y-0 left-0 w-10 bg-gradient-to-r from-white to-transparent" />
+            </div>
+          </div>
+
+          {/* 4 Feature Icons Strip */}
+          <div className="mx-4 mt-1 bg-[#F4F7FC] border border-slate-200/70 rounded-2xl py-2.5 px-2 grid grid-cols-4 gap-1 relative z-10">
+            <div className="flex flex-col items-center text-center gap-1">
+              <Truck size={18} className="text-[#0052CC]" />
+              <span className="text-[9.5px] font-bold text-slate-700 leading-tight">Parcel<br />Delivery</span>
+            </div>
+            <div className="flex flex-col items-center text-center gap-1 border-l border-slate-200/70">
+              <Package size={18} className="text-[#EA580C]" />
+              <span className="text-[9.5px] font-bold text-slate-700 leading-tight">Intercity<br />Shipping</span>
+            </div>
+            <div className="flex flex-col items-center text-center gap-1 border-l border-slate-200/70">
+              <Building2 size={18} className="text-[#0052CC]" />
+              <span className="text-[9.5px] font-bold text-slate-700 leading-tight">Hub &amp;<br />Warehousing</span>
+            </div>
+            <div className="flex flex-col items-center text-center gap-1 border-l border-slate-200/70">
+              <MapPin size={18} className="text-[#DC2626]" />
+              <span className="text-[9.5px] font-bold text-slate-700 leading-tight">Real-time<br />Tracking</span>
+            </div>
+          </div>
+
+          {/* Main Login Card */}
+          <div className="mx-4 mt-3 bg-white rounded-2xl border border-slate-200/90 shadow-sm p-4 relative z-10">
+            <h2 className="text-[17px] font-black text-[#0F172A]">Login to Your Account</h2>
+            <p className="text-[11.5px] text-slate-500 font-medium mt-0.5 mb-3.5">
+              Enter your mobile number to get started.
+            </p>
+
+            {error && (
+              <div className="bg-red-50 text-red-600 p-3 rounded-xl text-xs font-bold text-center mb-3 border border-red-200 animate-in fade-in flex flex-col items-center">
+                <p>{error}</p>
+                {notRegisteredError && (
+                  <button
+                    type="button"
+                    onClick={() => navigate(signupUrl)}
+                    className="mt-2 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#FF6B00] text-white text-xs font-black shadow-xs hover:bg-[#e05e00] transition-colors cursor-pointer"
+                  >
+                    <span>Sign Up Now</span>
+                    <ArrowRight size={13} />
+                  </button>
+                )}
+              </div>
+            )}
+
+            {step === 'input' ? (
+              <div>
+                <form onSubmit={handleSendOtp} className="space-y-3">
+                  <div className="flex items-center gap-2">
+                    <div className="flex items-center gap-1.5 px-2.5 py-2.5 rounded-xl border border-slate-200 bg-white text-xs font-bold text-slate-800 shrink-0">
+                      <span className="text-sm leading-none">🇮🇳</span>
+                      <span>+91</span>
+                      <ChevronDown size={13} className="text-slate-400" />
+                    </div>
+                    <div className="relative flex-1">
+                      <Phone size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+                      <input
+                        type="tel"
+                        maxLength={10}
+                        inputMode="numeric"
+                        value={identifier}
+                        onChange={(e) => setIdentifier(e.target.value.replace(/\D/g, '').slice(0, 10))}
+                        placeholder="Enter 10-digit mobile number"
+                        className="w-full pl-9 pr-3 py-2.5 bg-white border border-slate-200 rounded-xl focus:border-[#0044B8] focus:ring-2 focus:ring-[#0044B8]/15 outline-none font-semibold text-xs text-slate-900 placeholder:text-slate-400 transition-all"
+                        required
+                      />
+                    </div>
+                  </div>
+
+                  <button
+                    type="submit"
+                    disabled={otpLoading || googleLoading || identifier.length < 10}
+                    className="w-full py-3 px-4 rounded-xl bg-[#0044B8] hover:bg-[#003594] text-white font-bold text-xs shadow-md shadow-blue-900/20 active:scale-[0.98] transition-all disabled:opacity-50 flex items-center justify-center gap-2 cursor-pointer"
+                  >
+                    {otpLoading ? (
+                      <>
+                        <Loader2 size={15} className="animate-spin" />
+                        <span>Sending OTP...</span>
+                      </>
+                    ) : (
+                      <>
+                        <span>Continue with Mobile Number</span>
+                        <ArrowRight size={16} strokeWidth={2.5} />
+                      </>
+                    )}
+                  </button>
+                </form>
+
+                {/* OR Divider */}
+                <div className="relative flex items-center justify-center my-4">
+                  <div className="w-full border-t border-slate-200" />
+                  <span className="bg-white px-3 text-[11px] font-bold text-slate-400 absolute">OR</span>
+                </div>
+
+                {/* Continue with Google */}
+                <button
+                  type="button"
+                  onClick={handleGoogleSignIn}
+                  disabled={googleLoading || otpLoading}
+                  className="flex items-center justify-center gap-2.5 w-full py-2.5 px-4 border border-slate-200 rounded-xl hover:bg-slate-50 transition-all bg-white shadow-xs font-bold text-xs text-slate-800 active:scale-[0.98] disabled:opacity-60 cursor-pointer"
+                >
+                  {googleLoading ? (
+                    <>
+                      <Loader2 size={15} className="animate-spin text-slate-600" />
+                      <span>Signing in with Google...</span>
+                    </>
+                  ) : (
+                    <>
+                      {googleButtonIcon}
+                      <span>Continue with Google</span>
+                    </>
+                  )}
+                </button>
+
+                {/* New to ZyperGo? Card */}
+                <div
+                  onClick={() => navigate(signupUrl)}
+                  role="button"
+                  tabIndex={0}
+                  onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') navigate(signupUrl); }}
+                  className="mt-3 bg-[#FFF4EB] hover:bg-[#FFECDC] border border-[#FFE2CC] rounded-xl px-4 py-3 flex items-center gap-3 cursor-pointer transition-colors"
+                >
+                  <UserPlus size={20} className="text-[#EA580C] shrink-0" />
+                  <div className="h-8 w-px bg-[#FFD5B5] shrink-0" />
+                  <div>
+                    <p className="text-[11px] font-medium text-slate-600 leading-tight">New to ZyperGo?</p>
+                    <p className="text-xs font-black text-[#C25100] flex items-center gap-1 mt-0.5">
+                      <span>Create New Account</span>
+                      <ArrowRight size={13} />
+                    </p>
+                  </div>
+                </div>
+              </div>
+            ) : (
+              renderOtpAndForgotSteps()
+            )}
+          </div>
+
+          {/* Bottom Footer */}
+          <div className="mt-auto pt-3 flex flex-col items-center relative overflow-hidden">
+            <div className="flex items-center justify-center gap-3 text-[11px] font-medium text-slate-600 relative z-10 mb-1">
+              <button
+                type="button"
+                onClick={() => navigate('/terms')}
+                className="flex items-center gap-1 hover:text-slate-900 cursor-pointer"
+              >
+                <Shield size={13} className="text-slate-500" />
+                <span>Terms &amp; Conditions</span>
+              </button>
+              <span className="text-slate-300">|</span>
+              <button
+                type="button"
+                onClick={() => navigate('/privacy')}
+                className="flex items-center gap-1 hover:text-slate-900 cursor-pointer"
+              >
+                <Lock size={13} className="text-slate-500" />
+                <span>Privacy Policy</span>
+              </button>
+            </div>
+            <img
+              src="/images/customer_footer_skyline.jpg"
+              alt=""
+              className="w-full h-auto block select-none pointer-events-none"
+            />
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="w-full min-h-full flex justify-center font-sans antialiased text-slate-900">

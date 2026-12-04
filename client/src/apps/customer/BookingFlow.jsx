@@ -5,7 +5,8 @@ import {
   ArrowLeft, ArrowRight, MapPin, Package, CheckCircle2, ChevronDown, ChevronRight, Check, Truck, Zap, 
   Calendar as CalendarIcon, FileText, AlertCircle, X, XCircle, Bike, Car, CarFront, 
   Map, Bookmark, Home, Building2, Search, Navigation, Sparkles, Info, Clock,
-  Users, Minus, Plus, Phone, Camera, UploadCloud, RefreshCw
+  Users, Minus, Plus, Phone, Camera, UploadCloud, RefreshCw,
+  Ban, BookOpen, Leaf, Banknote, CreditCard, BatteryCharging, Skull, FlaskConical, Gem, Flame, Wine, Pill, Milk
 } from 'lucide-react';
 import { MapContainer, TileLayer, Marker, Polyline, Popup, useMapEvents, useMap } from 'react-leaflet';
 import 'leaflet/dist/leaflet.css';
@@ -492,6 +493,8 @@ export default function BookingFlow() {
   const [isProcessingPayment, setIsProcessingPayment] = useState(false);
   const [paymentMethod, setPaymentMethod] = useState('UPI');
   const [paymentError, setPaymentError] = useState('');
+  const [showProhibitedModal, setShowProhibitedModal] = useState(false);
+  const [prohibitedConfirmed, setProhibitedConfirmed] = useState(true);
   
   const [savedAddresses, setSavedAddresses] = useState([]);
   const [savedAddressModal, setSavedAddressModal] = useState({ show: false, targetField: '' });
@@ -1912,15 +1915,25 @@ export default function BookingFlow() {
                       <Camera size={16} className="text-[#0052CC]" />
                       Parcel Photo <span className="text-[10px] text-slate-400 font-bold">(Optional)</span>
                     </h3>
-                    {formData.parcelImage && (
+                    <div className="flex items-center gap-2">
                       <button
                         type="button"
-                        onClick={() => setFormData(prev => ({ ...prev, parcelImage: '' }))}
-                        className="text-[11px] font-bold text-red-500 hover:text-red-700 flex items-center gap-0.5 cursor-pointer"
+                        onClick={() => setShowProhibitedModal(true)}
+                        className="text-[11px] font-bold text-red-600 hover:text-red-700 bg-red-50 border border-red-200/80 px-2.5 py-1 rounded-full flex items-center gap-1 cursor-pointer transition-colors"
                       >
-                        <X size={13} /> Remove
+                        <Ban size={12} />
+                        <span>Prohibited Items</span>
                       </button>
-                    )}
+                      {formData.parcelImage && (
+                        <button
+                          type="button"
+                          onClick={() => setFormData(prev => ({ ...prev, parcelImage: '' }))}
+                          className="text-[11px] font-bold text-red-500 hover:text-red-700 flex items-center gap-0.5 cursor-pointer"
+                        >
+                          <X size={13} /> Remove
+                        </button>
+                      )}
+                    </div>
                   </div>
 
                   {/* Hidden inputs for native camera & file gallery */}
@@ -2163,6 +2176,28 @@ export default function BookingFlow() {
           </div>
 
           <div className="p-4 border-t border-slate-100 bg-white mt-auto">
+             <label className="flex items-start gap-2.5 mb-3 cursor-pointer select-none">
+               <input
+                 type="checkbox"
+                 checked={prohibitedConfirmed}
+                 onChange={(e) => setProhibitedConfirmed(e.target.checked)}
+                 className="mt-0.5 w-4 h-4 rounded border-slate-300 text-[#0052CC] focus:ring-[#0052CC] cursor-pointer shrink-0"
+               />
+               <span className="text-[11px] font-semibold text-slate-600 leading-snug">
+                 I confirm my parcel does not contain any{' '}
+                 <button
+                   type="button"
+                   onClick={(e) => {
+                     e.preventDefault();
+                     setShowProhibitedModal(true);
+                   }}
+                   className="text-red-600 font-black underline hover:text-red-700 cursor-pointer"
+                 >
+                   prohibited or illegal items
+                 </button>
+                 .
+               </span>
+             </label>
              {(() => {
                const helperRate = (formData.helperWorkType === 'Both Load & Unload' || formData.helperWorkType === 'Load & Unload') ? 350 : 200;
                const calculatedHelperFee = formData.helpersNeeded ? (Number(formData.helperCount) || 1) * helperRate : 0;
@@ -2172,6 +2207,10 @@ export default function BookingFlow() {
                return (
                  <button 
                     onClick={() => {
+                      if (!prohibitedConfirmed) {
+                        window.alert('Please confirm that your parcel does not contain any prohibited or illegal items.');
+                        return;
+                      }
                       if (formData.cashOnDelivery) {
                         submitBooking();
                       } else {
@@ -2781,6 +2820,73 @@ export default function BookingFlow() {
           </div>
         );
       })()}
+
+      {/* Items Not Allowed for Shipping Bottom Sheet */}
+      {showProhibitedModal && (
+        <div
+          onClick={() => setShowProhibitedModal(false)}
+          className="fixed inset-0 z-[9999] bg-black/50 backdrop-blur-[1px] flex items-end justify-center animate-in fade-in"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-md bg-white rounded-t-[28px] px-5 pt-3 pb-6 shadow-2xl animate-in slide-in-from-bottom duration-200 max-h-[85vh] overflow-y-auto"
+          >
+            <div className="w-10 h-1 bg-slate-300 rounded-full mx-auto mb-4" />
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <h3 className="text-[17px] font-black text-slate-900 leading-tight">
+                  Items not Allowed for Shipping
+                </h3>
+                <p className="text-[11.5px] text-slate-500 font-medium mt-1 leading-snug">
+                  The following items cannot be shipped due to safety and legal restrictions.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowProhibitedModal(false)}
+                className="p-1.5 rounded-full text-slate-500 hover:text-slate-800 hover:bg-slate-100 transition-colors cursor-pointer shrink-0"
+              >
+                <X size={18} />
+              </button>
+            </div>
+
+            <div className="grid grid-cols-3 gap-x-3 gap-y-5 mt-5">
+              {[
+                { label: 'Passport', Icon: BookOpen },
+                { label: 'Drugs & Narcotics', Icon: Leaf },
+                { label: 'Cheques/Drafts', Icon: Banknote },
+                { label: 'Credit and ATM cards', Icon: CreditCard },
+                { label: 'Batteries', Icon: BatteryCharging },
+                { label: 'Fertilizers & Poisons', Icon: Skull },
+                { label: 'Industrial Solvents', Icon: FlaskConical },
+                { label: 'Jewellery', Icon: Gem },
+                { label: 'Explosives', Icon: Flame },
+                { label: 'Liquor', Icon: Wine },
+                { label: 'Medicine and Prescription Drugs', Icon: Pill },
+                { label: 'Perishable Items', Icon: Milk },
+              ].map(({ label, Icon }) => (
+                <div key={label} className="flex flex-col items-center text-center">
+                  <div className="relative w-12 h-12 rounded-full border-[2.5px] border-[#DC2626] bg-white flex items-center justify-center shadow-xs">
+                    <Icon size={22} className="text-slate-900" strokeWidth={2.2} />
+                    <span className="absolute w-11 h-[2.5px] bg-[#DC2626] -rotate-45 rounded-full pointer-events-none" />
+                  </div>
+                  <span className="text-[11px] font-semibold text-slate-700 leading-tight mt-1.5 px-0.5">
+                    {label}
+                  </span>
+                </div>
+              ))}
+            </div>
+
+            <button
+              type="button"
+              onClick={() => setShowProhibitedModal(false)}
+              className="w-full mt-6 py-3 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-black text-xs transition-all active:scale-[0.98] cursor-pointer"
+            >
+              Got it
+            </button>
+          </div>
+        </div>
+      )}
 
       </div>
     </div>
