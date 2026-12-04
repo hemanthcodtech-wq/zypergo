@@ -72,16 +72,20 @@ export default function App() {
 
   const hasPromptedGpsRef = useRef(false);
 
-  // Prompt GPS Location ONLY after Captain logs in (never on login/signup page)
+  // Prompt GPS Location ONLY after Captain logs in, and NEVER re-ask once granted
   const checkAndPromptGps = async () => {
     if (hasPromptedGpsRef.current) return;
     if (Platform.OS === 'android') {
       try {
         const fineGranted = await PermissionsAndroid.check(PermissionsAndroid.PERMISSIONS.ACCESS_FINE_LOCATION);
-        if (!fineGranted) {
+        if (fineGranted) {
           hasPromptedGpsRef.current = true;
-          setShowGpsModal(true);
+          setShowGpsModal(false);
+          setGpsDenied(false);
+          return;
         }
+        hasPromptedGpsRef.current = true;
+        setShowGpsModal(true);
       } catch (e) {
         hasPromptedGpsRef.current = true;
         setShowGpsModal(true);

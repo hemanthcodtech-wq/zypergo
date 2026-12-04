@@ -13,10 +13,16 @@ function withOverlayManifest(config) {
       androidManifest.manifest['uses-permission'] = [];
     }
     const perms = androidManifest.manifest['uses-permission'];
-    const hasSysAlert = perms.some(p => p.$ && p.$['android:name'] === 'android.permission.SYSTEM_ALERT_WINDOW');
-    if (!hasSysAlert) {
-      perms.push({ $: { 'android:name': 'android.permission.SYSTEM_ALERT_WINDOW' } });
-    }
+    [
+      'android.permission.SYSTEM_ALERT_WINDOW',
+      'android.permission.FOREGROUND_SERVICE',
+      'android.permission.FOREGROUND_SERVICE_LOCATION',
+      'android.permission.FOREGROUND_SERVICE_DATA_SYNC'
+    ].forEach((permName) => {
+      if (!perms.some(p => p.$ && p.$['android:name'] === permName)) {
+        perms.push({ $: { 'android:name': permName } });
+      }
+    });
 
     // Register Service inside <application>
     if (!mainApplication.service) {
@@ -195,9 +201,13 @@ class FloatingOverlayModule(private val reactContext: ReactApplicationContext) :
                 action = FloatingOverlayService.ACTION_SHOW
             }
 
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                reactContext.startForegroundService(intent)
-            } else {
+            try {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                    reactContext.startForegroundService(intent)
+                } else {
+                    reactContext.startService(intent)
+                }
+            } catch (fgEx: Exception) {
                 reactContext.startService(intent)
             }
             promise.resolve(true)

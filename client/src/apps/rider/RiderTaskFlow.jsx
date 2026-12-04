@@ -280,16 +280,16 @@ export default function RiderTaskFlow({ activeJob, onCompleteJob }) {
           </div>
 
           {/* Dynamic Task Action Card */}
-          <div className="bg-white/80 backdrop-blur-xl rounded-[2rem] shadow-[0_8px_30px_rgba(0,0,0,0.06)] border border-white/60 p-6 md:p-8 relative overflow-hidden">
-            <div className="absolute top-0 right-0 w-64 h-64 bg-gradient-to-br from-[#006D77]/10 to-transparent rounded-full blur-3xl -z-10 translate-x-1/3 -translate-y-1/3"></div>
+          <div className="bg-white/95 backdrop-blur-xl rounded-3xl shadow-[0_8px_30px_rgba(0,0,0,0.06)] border border-slate-100 p-4 md:p-6 relative">
+            <div className="absolute top-0 right-0 w-48 h-48 bg-gradient-to-br from-[#006D77]/10 to-transparent rounded-full blur-3xl -z-10 translate-x-1/3 -translate-y-1/3 pointer-events-none"></div>
 
             {taskStep === 1 && (
               <div className="text-center animate-in fade-in zoom-in-95 duration-300">
-                <div className="w-20 h-20 bg-gradient-to-br from-blue-100 to-blue-50 text-blue-500 rounded-full flex items-center justify-center mx-auto mb-5 shadow-inner border border-blue-100">
-                  <Navigation size={36} />
+                <div className="w-14 h-14 bg-gradient-to-br from-blue-100 to-blue-50 text-blue-500 rounded-full flex items-center justify-center mx-auto mb-3 shadow-inner border border-blue-100">
+                  <Navigation size={26} />
                 </div>
-                <h2 className="text-2xl font-black text-slate-900 mb-2 tracking-tight">Pickup Journey</h2>
-                <p className="text-slate-500 text-sm mb-8 font-medium">Head to the sender's location.</p>
+                <h2 className="text-xl font-black text-slate-900 mb-1 tracking-tight">Pickup Journey</h2>
+                <p className="text-slate-500 text-xs mb-5 font-medium">Head to the sender's location.</p>
                 <button 
                   onClick={() => {
                     updateStatus('Rider On the Way');
@@ -303,23 +303,24 @@ export default function RiderTaskFlow({ activeJob, onCompleteJob }) {
                       status: 'Rider On the Way'
                     });
                   }}
-                  className="w-full bg-black hover:bg-slate-800 text-[#FFB703] font-black py-4 rounded-2xl text-sm flex justify-center items-center gap-2 shadow-md transition-all active:scale-[0.98] mb-3 border border-[#FFB703]/30 cursor-pointer"
+                  className="w-full bg-black hover:bg-slate-800 text-[#FFB703] font-black py-3.5 px-4 rounded-2xl text-xs sm:text-sm flex justify-center items-center gap-2 shadow-md transition-all active:scale-[0.98] mb-3 border border-[#FFB703]/30 cursor-pointer"
                 >
-                  <Navigation size={18} className="text-[#FFB703]" />
-                  <span>GO TO PICKUP LOCATION (GOOGLE MAPS)</span>
+                  <Navigation size={16} className="text-[#FFB703] shrink-0" />
+                  <span className="truncate">GO TO PICKUP LOCATION (GOOGLE MAPS)</span>
                 </button>
 
                 <button 
                   onClick={() => updateStatus('Arrived at Pickup')} 
                   disabled={loading}
-                  className="w-full bg-gradient-to-r from-purple-700 to-indigo-800 text-white font-black py-4.5 rounded-2xl text-lg flex justify-center items-center gap-2 shadow-[0_8px_20px_-6px_rgba(15,23,42,0.5)] hover:shadow-[0_12px_25px_-6px_rgba(15,23,42,0.6)] hover:-translate-y-1 transition-all disabled:opacity-50 cursor-pointer"
+                  className="w-full bg-gradient-to-r from-purple-700 to-indigo-800 text-white font-black py-3.5 px-4 rounded-2xl text-xs sm:text-sm flex justify-center items-center gap-2 shadow-[0_8px_20px_-6px_rgba(15,23,42,0.5)] transition-all active:scale-[0.98] disabled:opacity-50 cursor-pointer"
                 >
-                  <span>ARRIVED AT PICKUP LOCATION</span> <ArrowRight size={20}/>
+                  <span className="truncate">ARRIVED AT PICKUP LOCATION</span>
+                  <ArrowRight size={17} className="shrink-0" />
                 </button>
 
                 <button 
                   onClick={() => { setExceptionType('Cancelled'); setShowExceptionModal(true); }} 
-                  className="mt-6 text-red-500 font-bold text-sm hover:text-red-600 transition-colors bg-red-50 px-4 py-2 rounded-lg"
+                  className="mt-4 text-red-500 font-bold text-xs hover:text-red-600 transition-colors bg-red-50 px-4 py-2 rounded-lg cursor-pointer"
                 >
                   Cancel Job
                 </button>

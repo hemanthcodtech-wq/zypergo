@@ -125,15 +125,28 @@ export default function RiderApp() {
       return;
     }
 
-    try {
-      if (window.ReactNativeWebView && typeof window.ReactNativeWebView.postMessage === 'function') {
-        window.ReactNativeWebView.postMessage(JSON.stringify({ type: 'CAPTAIN_LOGGED_IN' }));
-      }
-    } catch (e) {}
+    // Native Android app (ZyperGoRider) handles GPS permissions natively once; skip redundant web modal
+    const isNativeCaptainApp =
+      Boolean(window.ReactNativeWebView) || navigator.userAgent.includes('ZyperGoRider');
+    if (isNativeCaptainApp) {
+      setShowGpsModal(false);
+      try {
+        if (window.ReactNativeWebView && typeof window.ReactNativeWebView.postMessage === 'function') {
+          window.ReactNativeWebView.postMessage(JSON.stringify({ type: 'CAPTAIN_LOGGED_IN' }));
+        }
+      } catch (e) {}
+      return;
+    }
+
+    if (localStorage.getItem('zypergo_gps_granted') === '1') {
+      return;
+    }
 
     if ('permissions' in navigator && navigator.permissions.query) {
       navigator.permissions.query({ name: 'geolocation' }).then((status) => {
-        if (status.state === 'prompt') {
+        if (status.state === 'granted') {
+          localStorage.setItem('zypergo_gps_granted', '1');
+        } else if (status.state === 'prompt') {
           setShowGpsModal(true);
         } else if (status.state === 'denied') {
           setGpsDenied(true);
@@ -148,6 +161,7 @@ export default function RiderApp() {
 
   const handleAllowGps = () => {
     setShowGpsModal(false);
+    localStorage.setItem('zypergo_gps_granted', '1');
     if ('geolocation' in navigator) {
       navigator.geolocation.getCurrentPosition(
         (pos) => {

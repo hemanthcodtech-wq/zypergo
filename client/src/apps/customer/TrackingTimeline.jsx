@@ -54,15 +54,40 @@ function calculateHaversineKm(lat1, lon1, lat2, lon2) {
   return R * c;
 }
 
-// Dynamic Map View Bounds Controller (smoothly fits the blue road route, vehicle and destination)
-function MapBoundsController({ routeCoords, riderPos, targetPos, defaultPos }) {
+// Dynamic Map View Bounds Controller (fits initial route/bounds once without fighting user zoom/pan)
+function MapBoundsController({ routeCoords, riderPos, targetPos, defaultPos, stageKey }) {
   const map = useMap();
+  const userInteractedRef = useRef(false);
+  const lastStageRef = useRef(null);
+  const hasFittedRef = useRef(false);
+
   useEffect(() => {
     if (!map) return;
+    const markInteracted = () => {
+      userInteractedRef.current = true;
+    };
+    map.on('dragstart', markInteracted);
+    map.on('zoomstart', markInteracted);
+    return () => {
+      map.off('dragstart', markInteracted);
+      map.off('zoomstart', markInteracted);
+    };
+  }, [map]);
+
+  useEffect(() => {
+    if (!map) return;
+    if (lastStageRef.current !== stageKey) {
+      lastStageRef.current = stageKey;
+      hasFittedRef.current = false;
+      userInteractedRef.current = false;
+    }
+    if (userInteractedRef.current || hasFittedRef.current) return;
+
     if (routeCoords && routeCoords.length > 1) {
       try {
         const bounds = L.latLngBounds(routeCoords);
         map.fitBounds(bounds, { padding: [50, 50], maxZoom: 16 });
+        hasFittedRef.current = true;
         return;
       } catch (e) {}
     }
@@ -73,13 +98,15 @@ function MapBoundsController({ routeCoords, riderPos, targetPos, defaultPos }) {
       try {
         const bounds = L.latLngBounds(points);
         map.fitBounds(bounds, { padding: [45, 45], maxZoom: 16 });
+        hasFittedRef.current = true;
       } catch (e) {}
     } else if (points.length === 1) {
       map.setView(points[0], 15);
+      hasFittedRef.current = true;
     } else if (defaultPos) {
       map.setView(defaultPos, 13);
     }
-  }, [routeCoords, riderPos, targetPos, map]);
+  }, [routeCoords, riderPos, targetPos, defaultPos, stageKey, map]);
   return null;
 }
 
@@ -270,8 +297,8 @@ export default function TrackingTimeline() {
       socket.on('rider_location', handleLiveCoords);
       socket.on('captain_location_changed', handleLiveCoords);
 
-      // 5-second polling fallback to keep status synced
-      const pollTimer = setInterval(fetchBooking, 5000);
+      // 3-second polling fallback to keep live location & status synced in real time
+      const pollTimer = setInterval(fetchBooking, 3000);
 
       return () => {
         clearInterval(pollTimer);
@@ -630,12 +657,13 @@ export default function TrackingTimeline() {
             url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
           />
 
-          {/* Controller to keep vehicle and destination in frame */}
+          {/* Controller to keep initial vehicle & destination in frame without overriding user zoom */}
           <MapBoundsController 
             routeCoords={routeCoordinates}
             riderPos={riderLocation ? [riderLocation.lat, riderLocation.lng] : null}
             targetPos={(targetCoords[0] && targetCoords[1]) ? targetCoords : null}
             defaultPos={defaultCenter}
+            stageKey={isPickupStage ? 'pickup' : 'drop'}
           />
 
           {/* Swiggy/Rapido-Style Turn-by-Turn Blue Road Polyline with Navigation Depth */}
