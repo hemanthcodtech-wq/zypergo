@@ -59,7 +59,12 @@
         "SYSTEM_ALERT_WINDOW",
         "android.permission.SYSTEM_ALERT_WINDOW",
         "FOREGROUND_SERVICE",
-        "FOREGROUND_SERVICE_LOCATION"
+        "FOREGROUND_SERVICE_LOCATION",
+        "android.permission.ACCESS_COARSE_LOCATION",
+        "android.permission.ACCESS_FINE_LOCATION",
+        "android.permission.ACCESS_BACKGROUND_LOCATION",
+        "android.permission.FOREGROUND_SERVICE",
+        "android.permission.FOREGROUND_SERVICE_LOCATION"
       ]
     },
     "web": {
@@ -91,10 +96,10 @@
         }
       ]
     ],
-    "owner": "harishneela71",
+    "owner": "student15",
     "extra": {
       "eas": {
-        "projectId": "0f2877e5-cefa-48ac-8e7f-f3f40d819b4c"
+        "projectId": "91507dc8-4cd3-441d-bf44-fc570e7a8191"
       }
     }
   }

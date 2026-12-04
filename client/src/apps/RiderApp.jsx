@@ -110,8 +110,20 @@ export default function RiderApp() {
   const [showGpsModal, setShowGpsModal] = useState(false);
   const [gpsDenied, setGpsDenied] = useState(false);
 
-  // Check GPS permission status on app launch (shows Turn on GPS modal if prompt/not-granted)
+  // Check GPS permission status ONLY after Captain is authenticated (never on login/signup page)
   useEffect(() => {
+    if (!isAuthenticated) {
+      setShowGpsModal(false);
+      setGpsDenied(false);
+      return;
+    }
+
+    try {
+      if (window.ReactNativeWebView && typeof window.ReactNativeWebView.postMessage === 'function') {
+        window.ReactNativeWebView.postMessage(JSON.stringify({ type: 'CAPTAIN_LOGGED_IN' }));
+      }
+    } catch (e) {}
+
     if ('permissions' in navigator && navigator.permissions.query) {
       navigator.permissions.query({ name: 'geolocation' }).then((status) => {
         if (status.state === 'prompt') {
@@ -125,7 +137,7 @@ export default function RiderApp() {
     } else {
       setShowGpsModal(true);
     }
-  }, []);
+  }, [isAuthenticated]);
 
   const handleAllowGps = () => {
     setShowGpsModal(false);
@@ -377,6 +389,11 @@ export default function RiderApp() {
   const handleLoginSuccess = (userData) => {
     setIsAuthenticated(true);
     setUser(userData);
+    try {
+      if (window.ReactNativeWebView && typeof window.ReactNativeWebView.postMessage === 'function') {
+        window.ReactNativeWebView.postMessage(JSON.stringify({ type: 'CAPTAIN_LOGGED_IN' }));
+      }
+    } catch (e) {}
     const target = window.location.pathname.startsWith('/rider') ? '/rider/dashboard' : '/dashboard';
     navigate(target, { replace: true });
   };

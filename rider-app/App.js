@@ -70,23 +70,24 @@ export default function App() {
   const jobAlertsRef = useRef(true);
   const gpsBackgroundRef = useRef(true);
 
-  // Check & Prompt GPS Location on Captain App Launch
-  useEffect(() => {
-    async function checkGps() {
-      if (Platform.OS === 'android') {
-        try {
-          const fineGranted = await PermissionsAndroid.check(PermissionsAndroid.PERMISSIONS.ACCESS_FINE_LOCATION);
-          if (!fineGranted) {
-            setShowGpsModal(true);
-          }
-        } catch (e) {
+  const hasPromptedGpsRef = useRef(false);
+
+  // Prompt GPS Location ONLY after Captain logs in (never on login/signup page)
+  const checkAndPromptGps = async () => {
+    if (hasPromptedGpsRef.current) return;
+    if (Platform.OS === 'android') {
+      try {
+        const fineGranted = await PermissionsAndroid.check(PermissionsAndroid.PERMISSIONS.ACCESS_FINE_LOCATION);
+        if (!fineGranted) {
+          hasPromptedGpsRef.current = true;
           setShowGpsModal(true);
         }
+      } catch (e) {
+        hasPromptedGpsRef.current = true;
+        setShowGpsModal(true);
       }
     }
-    const timer = setTimeout(checkGps, 1500);
-    return () => clearTimeout(timer);
-  }, []);
+  };
 
   const handleAllowGps = async () => {
     setShowGpsModal(false);
@@ -385,6 +386,10 @@ export default function App() {
   const handleMessage = (event) => {
     try {
       const data = JSON.parse(event.nativeEvent.data);
+      if (data?.type === 'CAPTAIN_LOGGED_IN') {
+        checkAndPromptGps();
+        return;
+      }
       if (data?.type === 'SETTINGS_UPDATE') {
         const { key, value } = data;
         if (key === 'jobAlerts') {
@@ -648,6 +653,15 @@ export default function App() {
           onMessage={handleMessage}
           onNavigationStateChange={(navState) => {
             setCanGoBack(navState.canGoBack);
+            const navUrl = (navState?.url || '').toLowerCase();
+            if (
+              navUrl.includes('/dashboard') ||
+              navUrl.includes('/earnings') ||
+              navUrl.includes('/history') ||
+              navUrl.includes('/profile')
+            ) {
+              checkAndPromptGps();
+            }
           }}
           onShouldStartLoadWithRequest={(request) => {
             const url = request?.url || '';
