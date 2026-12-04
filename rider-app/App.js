@@ -390,6 +390,14 @@ export default function App() {
         checkAndPromptGps();
         return;
       }
+      if (data?.type === 'CAPTAIN_LOGGED_OUT') {
+        hasPromptedGpsRef.current = false;
+        setShowGpsModal(false);
+        activeDeliveryOrderRef.current = null;
+        floatingOverlayService.hide();
+        stopBackgroundLocationTracking();
+        return;
+      }
       if (data?.type === 'SETTINGS_UPDATE') {
         const { key, value } = data;
         if (key === 'jobAlerts') {

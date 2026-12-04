@@ -81,12 +81,19 @@ export default function RiderApp() {
   const navigate = useNavigate();
 
   const handleClearAuth = () => {
+    const wasHelper = user?.riderDetails?.partnerMode === 'Helper';
+    const isRiderPath = window.location.pathname.startsWith('/rider');
     localStorage.removeItem('zypergo_token');
     localStorage.removeItem('zypergo_user');
     sessionStorage.removeItem('zypergo_portal');
     setIsAuthenticated(false);
     setUser(null);
-    navigate(isPrefix ? '/rider/login' : '/login', { replace: true });
+    try {
+      if (window.ReactNativeWebView && typeof window.ReactNativeWebView.postMessage === 'function') {
+        window.ReactNativeWebView.postMessage(JSON.stringify({ type: 'CAPTAIN_LOGGED_OUT' }));
+      }
+    } catch (e) {}
+    navigate(`${isRiderPath ? '/rider/login' : '/login'}?mode=${wasHelper ? 'helper' : 'captain'}`, { replace: true });
   };
 
   const handleUserStatusChange = (statusUpdates) => {
