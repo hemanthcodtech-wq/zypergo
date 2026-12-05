@@ -275,7 +275,7 @@ export default function AdminLoginScreen({ onLoginSuccess }) {
               </h2>
               <p className="text-xs text-slate-400 mt-1">
                 {forgotStep === 'input'
-                  ? 'Enter authorized mobile (8977761685) or email (zypergo2026@gmail.com)'
+                  ? 'Enter your authorized admin mobile number or email'
                   : forgotStep === 'otp'
                   ? `Enter the 4-digit OTP sent to ${forgotIdentifier}`
                   : 'Create and confirm your new SuperAdmin password'}
@@ -294,7 +294,7 @@ export default function AdminLoginScreen({ onLoginSuccess }) {
                       type="text"
                       value={forgotIdentifier}
                       onChange={(e) => setForgotIdentifier(e.target.value)}
-                      placeholder="8977761685 or zypergo2026@gmail.com"
+                      placeholder="Enter mobile number or email"
                       className="w-full bg-slate-800/70 border border-slate-700 rounded-xl py-3 pl-11 pr-4 text-white text-sm outline-none focus:border-purple-500 focus:ring-2 focus:ring-purple-500/20 font-medium placeholder:text-slate-500 transition-all"
                       required
                       autoFocus
@@ -517,7 +517,7 @@ export default function AdminLoginScreen({ onLoginSuccess }) {
                   type="text"
                   value={identifier}
                   onChange={(e) => setIdentifier(e.target.value)}
-                  placeholder="8977761685 or zypergo2026@gmail.com"
+                  placeholder="Enter mobile number or email"
                   className="w-full bg-slate-800/70 border border-slate-700 rounded-xl py-3 pl-11 pr-4 text-white text-sm outline-none focus:border-purple-500 focus:ring-2 focus:ring-purple-500/20 font-medium placeholder:text-slate-500 transition-all"
                   required
                   autoFocus
