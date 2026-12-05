@@ -183,13 +183,21 @@ const ROLE_CONFIGS = {
 export default function LoginScreen({ role = 'Customer', partnerMode = null, onLoginSuccess, hideSwitchRole = false }) {
   const navigate = useNavigate();
   const location = useLocation();
+  const isAdminPortal = role === 'SuperAdmin' || role === 'Admin';
   const [activeTab, setActiveTab] = useState('login'); // 'login' or 'register'
-  const [loginMethod, setLoginMethod] = useState('otp'); // 'otp' or 'password'
+  const [loginMethod, setLoginMethod] = useState(isAdminPortal ? 'password' : 'otp'); // 'otp' or 'password'
   const [identifier, setIdentifier] = useState('');
   const [password, setPassword] = useState('');
   const [name, setName] = useState('');
   const [otp, setOtp] = useState('');
   const [step, setStep] = useState('input'); // 'input', 'otp', or 'forgot_password'
+  const [forgotStep, setForgotStep] = useState('phone'); // 'phone', 'otp', 'new_password'
+  const [forgotPhone, setForgotPhone] = useState('');
+  const [forgotOtp, setForgotOtp] = useState('');
+  const [forgotResetToken, setForgotResetToken] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [confirmNewPassword, setConfirmNewPassword] = useState('');
+  const [forgotSuccess, setForgotSuccess] = useState('');
   const [loading, setLoading] = useState(false);
   const [otpLoading, setOtpLoading] = useState(false);
   const [googleLoading, setGoogleLoading] = useState(false);
@@ -353,6 +361,89 @@ export default function LoginScreen({ role = 'Customer', partnerMode = null, onL
       }
     } catch (err) {
       setError(err.response?.data?.error || err.response?.data?.message || (activeTab === 'register' ? 'Registration failed' : 'Invalid credentials'));
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleForgotSendOtp = async (e) => {
+    e.preventDefault();
+    const clean = forgotPhone.replace(/\D/g, '').slice(-10);
+    if (clean.length !== 10) {
+      setError('Please enter a valid 10-digit mobile number.');
+      return;
+    }
+    setLoading(true);
+    setError('');
+    try {
+      await api.post('/auth/forgot-password-otp', { phone: clean, role });
+      setForgotOtp('');
+      setForgotStep('otp');
+    } catch (err) {
+      setError(err.response?.data?.error || 'Failed to send OTP for password reset.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleForgotVerifyOtp = async (e) => {
+    e.preventDefault();
+    const clean = forgotPhone.replace(/\D/g, '').slice(-10);
+    if (forgotOtp.trim().length < 4) {
+      setError('Please enter the 4-digit OTP sent to your mobile.');
+      return;
+    }
+    setLoading(true);
+    setError('');
+    try {
+      const res = await api.post('/auth/verify-forgot-otp', {
+        phone: clean,
+        otp: forgotOtp.trim(),
+        role
+      });
+      if (res.data?.success && res.data?.resetToken) {
+        setForgotResetToken(res.data.resetToken);
+        setNewPassword('');
+        setConfirmNewPassword('');
+        setForgotStep('new_password');
+      }
+    } catch (err) {
+      setError(err.response?.data?.error || 'Invalid or expired OTP.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleForgotResetPassword = async (e) => {
+    e.preventDefault();
+    if (newPassword.length < 6) {
+      setError('Password must be at least 6 characters.');
+      return;
+    }
+    if (newPassword !== confirmNewPassword) {
+      setError('Passwords do not match. Please re-enter carefully.');
+      return;
+    }
+    const clean = forgotPhone.replace(/\D/g, '').slice(-10);
+    setLoading(true);
+    setError('');
+    try {
+      const res = await api.post('/auth/reset-password-otp', {
+        phone: clean,
+        resetToken: forgotResetToken,
+        password: newPassword,
+        role
+      });
+      if (res.data?.success) {
+        setIdentifier(clean);
+        setPassword('');
+        setForgotSuccess('Password created/updated! Please sign in with your mobile number and new password.');
+        setStep('input');
+        setLoginMethod('password');
+        setForgotStep('phone');
+      }
+    } catch (err) {
+      setError(err.response?.data?.error || 'Failed to update password.');
     } finally {
       setLoading(false);
     }
@@ -691,7 +782,13 @@ export default function LoginScreen({ role = 'Customer', partnerMode = null, onL
               </p>
             </div>
 
-            {error && (
+            {forgotSuccess && (
+            <div className="bg-emerald-50 text-emerald-700 p-3 rounded-xl text-xs font-bold text-center mb-3 border border-emerald-200 animate-in fade-in">
+              {forgotSuccess}
+            </div>
+          )}
+
+          {error && (
               <div className="bg-red-50 text-red-600 p-3 rounded-xl text-xs font-bold text-center mb-3 border border-red-200 animate-in fade-in flex flex-col items-center">
                 <p>{error}</p>
                 {notRegisteredError && (
@@ -925,7 +1022,13 @@ export default function LoginScreen({ role = 'Customer', partnerMode = null, onL
               Enter your mobile number to get started.
             </p>
 
-            {error && (
+            {forgotSuccess && (
+            <div className="bg-emerald-50 text-emerald-700 p-3 rounded-xl text-xs font-bold text-center mb-3 border border-emerald-200 animate-in fade-in">
+              {forgotSuccess}
+            </div>
+          )}
+
+          {error && (
               <div className="bg-red-50 text-red-600 p-3 rounded-xl text-xs font-bold text-center mb-3 border border-red-200 animate-in fade-in flex flex-col items-center">
                 <p>{error}</p>
                 {notRegisteredError && (
@@ -1170,6 +1273,12 @@ export default function LoginScreen({ role = 'Customer', partnerMode = null, onL
         {/* Main Auth Card */}
         <div className="bg-white rounded-2xl border border-slate-200/90 shadow-sm p-4 mt-2">
 
+          {forgotSuccess && (
+            <div className="bg-emerald-50 text-emerald-700 p-3 rounded-xl text-xs font-bold text-center mb-3 border border-emerald-200 animate-in fade-in">
+              {forgotSuccess}
+            </div>
+          )}
+
           {error && (
             <div className="bg-red-50 text-red-600 p-3 rounded-xl text-xs font-bold text-center mb-3 border border-red-200 animate-in fade-in flex flex-col items-center">
               <p>{error}</p>
@@ -1188,6 +1297,107 @@ export default function LoginScreen({ role = 'Customer', partnerMode = null, onL
 
           {step === 'input' ? (
             <div>
+              {isAdminPortal && (
+                <div className="flex bg-slate-100 p-1 rounded-xl mb-4">
+                  <button
+                    type="button"
+                    onClick={() => { setLoginMethod('password'); setError(''); }}
+                    className={`flex-1 py-2 rounded-lg text-xs font-black transition-all cursor-pointer ${
+                      loginMethod === 'password' ? currentConfig.activeTabClass : 'text-slate-500 hover:text-slate-700'
+                    }`}
+                  >
+                    Mobile &amp; Password
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => { setLoginMethod('otp'); setError(''); }}
+                    className={`flex-1 py-2 rounded-lg text-xs font-black transition-all cursor-pointer ${
+                      loginMethod === 'otp' ? currentConfig.activeTabClass : 'text-slate-500 hover:text-slate-700'
+                    }`}
+                  >
+                    OTP Login
+                  </button>
+                </div>
+              )}
+
+              {isAdminPortal && loginMethod === 'password' ? (
+                <form onSubmit={handlePasswordAuth} className="space-y-4">
+                  <div>
+                    <label className="block text-[11px] font-black text-slate-600 uppercase tracking-wider mb-1.5">
+                      Authorized Mobile Number or Email
+                    </label>
+                    <div className="relative">
+                      <Phone className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" size={17} />
+                      <input
+                        type="text"
+                        value={identifier}
+                        onChange={(e) => { setIdentifier(e.target.value); setForgotSuccess(''); }}
+                        placeholder="Enter 10-digit mobile or email"
+                        className={`w-full pl-10 pr-3.5 py-3 bg-slate-50 border border-slate-200 rounded-xl focus:bg-white ${currentConfig.focusRingClass} outline-none font-semibold text-xs text-slate-900 transition-all`}
+                        required
+                      />
+                    </div>
+                  </div>
+
+                  <div>
+                    <div className="flex items-center justify-between mb-1.5">
+                      <label className="block text-[11px] font-black text-slate-600 uppercase tracking-wider">
+                        Password
+                      </label>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const clean = identifier.replace(/\D/g, '').slice(-10);
+                          setForgotPhone(clean.length === 10 ? clean : '');
+                          setForgotStep('phone');
+                          setForgotSuccess('');
+                          setError('');
+                          setStep('forgot_password');
+                        }}
+                        className="text-[11px] font-black text-[#FF6B00] hover:underline cursor-pointer"
+                      >
+                        Forgot Password?
+                      </button>
+                    </div>
+                    <div className="relative">
+                      <Lock className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" size={17} />
+                      <input
+                        type={showPassword ? 'text' : 'password'}
+                        value={password}
+                        onChange={(e) => setPassword(e.target.value)}
+                        placeholder="Enter password"
+                        className={`w-full pl-10 pr-10 py-3 bg-slate-50 border border-slate-200 rounded-xl focus:bg-white ${currentConfig.focusRingClass} outline-none font-semibold text-xs text-slate-900 transition-all`}
+                        required
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowPassword(!showPassword)}
+                        className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 cursor-pointer"
+                      >
+                        {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+                      </button>
+                    </div>
+                  </div>
+
+                  <button
+                    type="submit"
+                    disabled={loading || identifier.length < 4 || !password}
+                    className={`w-full font-black py-3.5 px-4 rounded-xl shadow-md active:scale-[0.98] transition-all disabled:opacity-50 flex items-center justify-center gap-2 text-sm cursor-pointer ${currentConfig.btnClass}`}
+                  >
+                    {loading ? (
+                      <>
+                        <Loader2 size={16} className="animate-spin" />
+                        <span>Signing In...</span>
+                      </>
+                    ) : (
+                      <>
+                        <span>SIGN IN</span>
+                        <ArrowRight size={17} strokeWidth={2.5} />
+                      </>
+                    )}
+                  </button>
+                </form>
+              ) : (
               <form onSubmit={handleSendOtp} className="space-y-4">
                 <div>
                   <label className="block text-[11px] font-black text-slate-600 uppercase tracking-wider mb-1.5">
@@ -1225,6 +1435,7 @@ export default function LoginScreen({ role = 'Customer', partnerMode = null, onL
                   )}
                 </button>
               </form>
+              )}
 
               {/* Social Login Divider */}
               <div className="mt-5">
@@ -1394,48 +1605,133 @@ export default function LoginScreen({ role = 'Customer', partnerMode = null, onL
               </button>
             </form>
           ) : (
-            <form onSubmit={handleForgotPassword} className="space-y-4 animate-in fade-in">
+            <div className="space-y-4 animate-in fade-in">
               <div className="text-center">
-                <h3 className="text-sm font-black text-slate-900">Reset Your Password</h3>
-                <p className="text-[11px] text-slate-500 mt-0.5">Enter your registered email address for {currentConfig.portalName}</p>
+                <h3 className="text-sm font-black text-slate-900">
+                  {forgotStep === 'phone' ? 'Reset Password via Mobile OTP' : forgotStep === 'otp' ? 'Verify Mobile OTP' : 'Create New Password'}
+                </h3>
+                <p className="text-[11px] text-slate-500 mt-0.5">
+                  {forgotStep === 'phone'
+                    ? `Enter your authorized mobile number for ${currentConfig.portalName}`
+                    : forgotStep === 'otp'
+                    ? `Enter the 4-digit OTP sent to +91 ${forgotPhone}`
+                    : 'Create and confirm your new password'}
+                </p>
               </div>
 
-              <div>
-                <label className="block text-[10px] font-black text-slate-500 uppercase tracking-wider mb-1">
-                  Email Address
-                </label>
-                <div className="relative">
-                  <Mail className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" size={17} />
-                  <input
-                    type="email"
-                    value={identifier}
-                    onChange={(e) => setIdentifier(e.target.value)}
-                    placeholder="name@example.com"
-                    className={`w-full pl-10 pr-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl focus:bg-white ${currentConfig.focusRingClass} outline-none font-semibold text-xs text-slate-900 transition-all`}
-                    required
-                  />
-                </div>
-              </div>
+              {forgotStep === 'phone' && (
+                <form onSubmit={handleForgotSendOtp} className="space-y-4">
+                  <div>
+                    <label className="block text-[10px] font-black text-slate-500 uppercase tracking-wider mb-1">
+                      Mobile Number
+                    </label>
+                    <div className="relative">
+                      <Phone className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" size={17} />
+                      <input
+                        type="tel"
+                        maxLength={10}
+                        value={forgotPhone}
+                        onChange={(e) => setForgotPhone(e.target.value.replace(/\D/g, '').slice(0, 10))}
+                        placeholder="Enter 10-digit mobile number"
+                        className={`w-full pl-10 pr-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl focus:bg-white ${currentConfig.focusRingClass} outline-none font-semibold text-xs text-slate-900 transition-all`}
+                        required
+                      />
+                    </div>
+                  </div>
+                  <button
+                    type="submit"
+                    disabled={loading || forgotPhone.length < 10}
+                    className={`w-full font-black py-3 rounded-xl shadow-md active:scale-[0.98] disabled:opacity-50 flex items-center justify-center gap-2 text-sm transition-all cursor-pointer ${currentConfig.btnClass}`}
+                  >
+                    {loading ? 'Sending OTP...' : 'Send OTP'}
+                    <ArrowRight size={17} />
+                  </button>
+                </form>
+              )}
 
-              <button
-                type="submit"
-                disabled={loading || !identifier.includes('@')}
-                className={`w-full font-black py-3 rounded-xl shadow-md active:scale-[0.98] disabled:opacity-50 flex items-center justify-center gap-2 text-sm transition-all ${currentConfig.btnClass}`}
-              >
-                {loading ? 'Sending...' : 'Send Reset Link'}
-                <ArrowRight size={17} />
-              </button>
+              {forgotStep === 'otp' && (
+                <form onSubmit={handleForgotVerifyOtp} className="space-y-4">
+                  <div>
+                    <label className="block text-[10px] font-black text-slate-500 uppercase tracking-wider mb-1">
+                      4-Digit OTP
+                    </label>
+                    <input
+                      type="tel"
+                      inputMode="numeric"
+                      maxLength={4}
+                      value={forgotOtp}
+                      onChange={(e) => setForgotOtp(e.target.value.replace(/\D/g, '').slice(0, 4))}
+                      placeholder="----"
+                      className={`w-full text-center text-2xl tracking-[0.75em] font-black py-3 bg-slate-50 border border-slate-200 rounded-xl focus:bg-white ${currentConfig.focusRingClass} outline-none text-slate-900 transition-all`}
+                      required
+                    />
+                  </div>
+                  <button
+                    type="submit"
+                    disabled={loading || forgotOtp.length < 4}
+                    className={`w-full font-black py-3 rounded-xl shadow-md active:scale-[0.98] disabled:opacity-50 flex items-center justify-center gap-2 text-sm transition-all cursor-pointer ${currentConfig.btnClass}`}
+                  >
+                    {loading ? 'Verifying...' : 'Verify OTP'}
+                    <ShieldCheck size={17} />
+                  </button>
+                </form>
+              )}
+
+              {forgotStep === 'new_password' && (
+                <form onSubmit={handleForgotResetPassword} className="space-y-3.5">
+                  <div>
+                    <label className="block text-[10px] font-black text-slate-500 uppercase tracking-wider mb-1">
+                      Create New Password
+                    </label>
+                    <div className="relative">
+                      <Lock className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" size={16} />
+                      <input
+                        type={showPassword ? 'text' : 'password'}
+                        value={newPassword}
+                        onChange={(e) => setNewPassword(e.target.value)}
+                        placeholder="Min 6 characters"
+                        className={`w-full pl-10 pr-10 py-2.5 bg-slate-50 border border-slate-200 rounded-xl focus:bg-white ${currentConfig.focusRingClass} outline-none font-semibold text-xs text-slate-900 transition-all`}
+                        required
+                      />
+                    </div>
+                  </div>
+                  <div>
+                    <label className="block text-[10px] font-black text-slate-500 uppercase tracking-wider mb-1">
+                      Confirm Password
+                    </label>
+                    <div className="relative">
+                      <Lock className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" size={16} />
+                      <input
+                        type={showPassword ? 'text' : 'password'}
+                        value={confirmNewPassword}
+                        onChange={(e) => setConfirmNewPassword(e.target.value)}
+                        placeholder="Re-enter password"
+                        className={`w-full pl-10 pr-10 py-2.5 bg-slate-50 border border-slate-200 rounded-xl focus:bg-white ${currentConfig.focusRingClass} outline-none font-semibold text-xs text-slate-900 transition-all`}
+                        required
+                      />
+                    </div>
+                  </div>
+                  <button
+                    type="submit"
+                    disabled={loading || newPassword.length < 6 || newPassword !== confirmNewPassword}
+                    className={`w-full font-black py-3 rounded-xl shadow-md active:scale-[0.98] disabled:opacity-50 flex items-center justify-center gap-2 text-sm transition-all cursor-pointer ${currentConfig.btnClass}`}
+                  >
+                    {loading ? 'Saving...' : 'Save Password & Continue'}
+                    <CheckCircle2 size={17} />
+                  </button>
+                </form>
+              )}
 
               <div className="text-center mt-2">
                 <button
                   type="button"
-                  onClick={() => setStep('input')}
-                  className="text-xs font-bold text-slate-500 hover:text-slate-800"
+                  onClick={() => { setStep('input'); setForgotStep('phone'); setError(''); }}
+                  className="text-xs font-bold text-slate-500 hover:text-slate-800 cursor-pointer"
                 >
                   Back to Login
                 </button>
               </div>
-            </form>
+            </div>
           )}
 
         </div>

@@ -9,6 +9,44 @@ const { findCaptainByPhone, upsertHelperAccount, normalizeWorkType } = require('
 
 const googleClient = new OAuth2Client(process.env.GOOGLE_CLIENT_ID);
 
+// Security whitelist: ONLY this mobile number & email can log in as SuperAdmin
+const ALLOWED_SUPERADMIN_PHONES = ['8977761685'];
+const ALLOWED_SUPERADMIN_EMAILS = ['zypergo2026@gmail.com'];
+
+function isAuthorizedSuperAdminIdentifier(identifier) {
+  if (!identifier) return false;
+  const raw = String(identifier).trim();
+  if (raw.includes('@')) {
+    return ALLOWED_SUPERADMIN_EMAILS.includes(raw.toLowerCase());
+  }
+  const clean = raw.replace(/\D/g, '').slice(-10);
+  return ALLOWED_SUPERADMIN_PHONES.includes(clean);
+}
+
+function isSuperAdminPortalRequest(role) {
+  return role === 'SuperAdmin' || role === 'Admin';
+}
+
+function buildRoleFilter(role, loginMode) {
+  if (!role) return {};
+  if (role === 'SuperAdmin' || role === 'Admin') {
+    return { role: { $in: ['SuperAdmin', 'OperationsAdmin', 'OperationsStaff', 'HubManager', 'DispatchManager', 'FinanceManager'] } };
+  }
+  if (role === 'HubManager' || role === 'HubOperator') {
+    return { role: { $in: ['HubManager', 'HubOperator'] } };
+  }
+  if (role === 'Rider') {
+    if (loginMode && String(loginMode).toLowerCase() === 'helper') {
+      return { role: 'Rider', 'riderDetails.partnerMode': 'Helper' };
+    }
+    if (loginMode && String(loginMode).toLowerCase() === 'captain') {
+      return { role: 'Rider', 'riderDetails.partnerMode': { $ne: 'Helper' } };
+    }
+    return { role: 'Rider' };
+  }
+  return { role };
+}
+
 function checkRiderLoginMode(user, role, loginMode) {
   if (role !== 'Rider' || !loginMode || !user || user.role !== 'Rider') {
     return null;
@@ -101,7 +139,14 @@ exports.sendOtp = async (req, res) => {
     // Normalize phone number to 10 digits
     const cleanPhone = phone ? String(phone).replace(/\D/g, '').slice(-10) : null;
 
-    // Search for user by email or phone across all roles first to prevent E11000 duplicate key crashes
+    if (isSuperAdminPortalRequest(role) && !isAuthorizedSuperAdminIdentifier(email || cleanPhone)) {
+      return res.status(403).json({
+        success: false,
+        error: 'Access denied. Only the authorized SuperAdmin mobile/email can log in here.'
+      });
+    }
+
+    // Search for user scoped to requested role/portal
     let searchConditions = [];
     if (email) {
       searchConditions.push({ email: new RegExp('^' + email + '$', 'i') });
@@ -114,7 +159,8 @@ exports.sendOtp = async (req, res) => {
       );
     }
 
-    let user = await User.findOne({ $or: searchConditions });
+    const roleFilter = buildRoleFilter(role, loginMode);
+    let user = await User.findOne({ $or: searchConditions, ...roleFilter });
     
     if (user) {
       // Validate role if portal requires a specific role
@@ -211,7 +257,14 @@ exports.verifyOtp = async (req, res) => {
     const { email, phone, role, otp, loginMode } = req.body;
 
     const cleanPhone = phone ? String(phone).replace(/\D/g, '').slice(-10) : null;
-    let query = {};
+    if (isSuperAdminPortalRequest(role) && !isAuthorizedSuperAdminIdentifier(email || cleanPhone)) {
+      return res.status(403).json({
+        success: false,
+        error: 'Access denied. Only the authorized SuperAdmin mobile/email can log in here.'
+      });
+    }
+
+    let query = { ...buildRoleFilter(role, loginMode) };
     if (email && cleanPhone) {
       query.$or = [
         { email: new RegExp('^' + email + '$', 'i') },
@@ -314,8 +367,15 @@ exports.loginWithPassword = async (req, res) => {
       return res.status(400).json({ success: false, error: 'Email/Phone and password are required' });
     }
 
+    if (isSuperAdminPortalRequest(role) && !isAuthorizedSuperAdminIdentifier(identifier)) {
+      return res.status(403).json({
+        success: false,
+        error: 'Access denied. Only the authorized SuperAdmin mobile/email can log in here.'
+      });
+    }
+
     const isEmail = identifier.includes('@');
-    const query = {};
+    const query = { ...buildRoleFilter(role, loginMode) };
     if (isEmail) query.email = { $regex: new RegExp(`^${identifier}$`, 'i') };
     else query.phone = identifier.replace(/\D/g, '').slice(-10);
 
@@ -323,6 +383,10 @@ exports.loginWithPassword = async (req, res) => {
     
     if (!user) {
       return res.status(404).json({ success: false, error: 'User not found. Please check your credentials.' });
+    }
+
+    if (user.role === 'SuperAdmin' && !isAuthorizedSuperAdminIdentifier(user.phone) && !isAuthorizedSuperAdminIdentifier(user.email)) {
+      return res.status(403).json({ success: false, error: 'Unauthorized SuperAdmin account.' });
     }
 
     if (role) {
@@ -764,6 +828,146 @@ exports.resetPassword = async (req, res) => {
   }
 };
 
+// Mobile OTP Forgot Password Flow (Step 1: Send OTP to Mobile)
+exports.forgotPasswordOtp = async (req, res) => {
+  try {
+    const { phone, identifier, role } = req.body || {};
+    const raw = String(phone || identifier || '').trim();
+    const cleanPhone = raw.replace(/\D/g, '').slice(-10);
+
+    if (cleanPhone.length !== 10) {
+      return res.status(400).json({ success: false, error: 'Please enter a valid 10-digit mobile number.' });
+    }
+
+    if (isSuperAdminPortalRequest(role) && !isAuthorizedSuperAdminIdentifier(cleanPhone)) {
+      return res.status(403).json({
+        success: false,
+        error: 'Access denied. Only the authorized SuperAdmin mobile number can reset password here.'
+      });
+    }
+
+    const query = {
+      ...buildRoleFilter(role),
+      $or: [{ phone: cleanPhone }, { phone: '+91' + cleanPhone }, { phone: '91' + cleanPhone }]
+    };
+    const user = await User.findOne(query);
+    if (!user) {
+      return res.status(404).json({ success: false, error: 'No account found for this mobile number in this portal.' });
+    }
+
+    const generatedOtp = Math.floor(1000 + Math.random() * 9000).toString();
+    user.otp = generatedOtp;
+    user.otpExpiry = new Date(Date.now() + 10 * 60 * 1000);
+    await user.save({ validateBeforeSave: false });
+
+    try {
+      await NotificationService.sendSMS(
+        cleanPhone,
+        `Your OTP for ZyperGo password reset is ${generatedOtp}. Valid for 10 minutes. Please do not share this OTP with anyone. - Zypergo`,
+        generatedOtp
+      );
+    } catch (smsErr) {
+      console.warn('[forgotPasswordOtp] SMS error:', smsErr.message);
+    }
+
+    if (user.email) {
+      try {
+        const htmlBody = NotificationService.generateEmailTemplate({
+          title: 'Password Reset OTP',
+          message: 'Use the OTP below to reset your ZyperGo password.',
+          otpCode: generatedOtp,
+          footerNote: 'Valid for 10 minutes.'
+        });
+        await NotificationService.sendEmail(user.email, 'ZyperGo - Password Reset OTP', htmlBody);
+      } catch (e) {}
+    }
+
+    res.status(200).json({ success: true, message: `OTP sent to +91 ${cleanPhone}` });
+  } catch (error) {
+    console.error('forgotPasswordOtp error:', error);
+    res.status(500).json({ success: false, error: 'Failed to send password reset OTP' });
+  }
+};
+
+// Mobile OTP Forgot Password Flow (Step 2: Verify OTP)
+exports.verifyForgotOtp = async (req, res) => {
+  try {
+    const { phone, identifier, otp, role } = req.body || {};
+    const cleanPhone = String(phone || identifier || '').replace(/\D/g, '').slice(-10);
+    if (cleanPhone.length !== 10 || !otp) {
+      return res.status(400).json({ success: false, error: 'Mobile number and OTP are required.' });
+    }
+
+    if (isSuperAdminPortalRequest(role) && !isAuthorizedSuperAdminIdentifier(cleanPhone)) {
+      return res.status(403).json({ success: false, error: 'Unauthorized SuperAdmin mobile number.' });
+    }
+
+    const query = {
+      ...buildRoleFilter(role),
+      $or: [{ phone: cleanPhone }, { phone: '+91' + cleanPhone }, { phone: '91' + cleanPhone }]
+    };
+    const user = await User.findOne(query);
+    if (!user) {
+      return res.status(404).json({ success: false, error: 'Account not found.' });
+    }
+
+    if (!user.otp || user.otp !== String(otp).trim()) {
+      return res.status(400).json({ success: false, error: 'Invalid OTP. Please check and try again.' });
+    }
+    if (!user.otpExpiry || user.otpExpiry < Date.now()) {
+      return res.status(400).json({ success: false, error: 'OTP has expired. Please request a new one.' });
+    }
+
+    const resetToken = crypto.randomBytes(24).toString('hex');
+    user.resetPasswordToken = crypto.createHash('sha256').update(resetToken).digest('hex');
+    user.resetPasswordExpires = Date.now() + 15 * 60 * 1000;
+    await user.save({ validateBeforeSave: false });
+
+    res.status(200).json({ success: true, resetToken, message: 'OTP verified. Please create your new password.' });
+  } catch (error) {
+    console.error('verifyForgotOtp error:', error);
+    res.status(500).json({ success: false, error: 'Failed to verify OTP' });
+  }
+};
+
+// Mobile OTP Forgot Password Flow (Step 3: Create & Confirm Password)
+exports.resetPasswordOtp = async (req, res) => {
+  try {
+    const { phone, identifier, resetToken, password, role } = req.body || {};
+    const cleanPhone = String(phone || identifier || '').replace(/\D/g, '').slice(-10);
+    if (!resetToken || !password || String(password).length < 6) {
+      return res.status(400).json({ success: false, error: 'Valid reset token and password (min 6 characters) are required.' });
+    }
+
+    if (isSuperAdminPortalRequest(role) && !isAuthorizedSuperAdminIdentifier(cleanPhone)) {
+      return res.status(403).json({ success: false, error: 'Unauthorized SuperAdmin mobile number.' });
+    }
+
+    const hashedToken = crypto.createHash('sha256').update(resetToken).digest('hex');
+    const query = {
+      ...buildRoleFilter(role),
+      resetPasswordToken: hashedToken,
+      resetPasswordExpires: { $gt: Date.now() }
+    };
+    const user = await User.findOne(query);
+    if (!user) {
+      return res.status(400).json({ success: false, error: 'OTP session expired. Please verify OTP again.' });
+    }
+
+    user.password = password;
+    user.otp = undefined;
+    user.otpExpiry = undefined;
+    user.resetPasswordToken = undefined;
+    user.resetPasswordExpires = undefined;
+    await user.save();
+
+    res.status(200).json({ success: true, message: 'Password updated successfully! You can now log in.' });
+  } catch (error) {
+    console.error('resetPasswordOtp error:', error);
+    res.status(500).json({ success: false, error: 'Failed to update password' });
+  }
+};
+
 exports.getMe = async (req, res) => {
   try {
     const user = await User.findById(req.user.id).select('-password');
@@ -842,8 +1046,16 @@ exports.googleLogin = async (req, res) => {
       return res.status(400).json({ success: false, error: 'Google account did not return an email.' });
     }
 
-    // Check if user exists in the database
-    let user = await User.findOne({ email: { $regex: new RegExp(`^${email}$`, 'i') } });
+    if (isSuperAdminPortalRequest(role) && !isAuthorizedSuperAdminIdentifier(email)) {
+      return res.status(403).json({
+        success: false,
+        error: 'Access denied. Only the authorized SuperAdmin email (zypergo2026@gmail.com) can log in here.'
+      });
+    }
+
+    // Check if user exists in the database scoped by role/portal
+    const roleFilter = buildRoleFilter(role, loginMode);
+    let user = await User.findOne({ email: { $regex: new RegExp(`^${email}$`, 'i') }, ...roleFilter });
     
     if (!user) {
       // When attempting to log in, if not registered, prompt to sign up!

@@ -25,7 +25,41 @@ app.use(express.urlencoded({ extended: true, limit: '25mb' }));
 mongoose.connect(process.env.MONGODB_URI, {
   serverSelectionTimeoutMS: 5000,
 })
-  .then(() => console.log('Connected to MongoDB'))
+  .then(async () => {
+    console.log('Connected to MongoDB');
+    try {
+      const User = require('./models/User');
+      const indexes = await User.collection.indexes();
+      for (const idx of indexes) {
+        if (idx.name === 'phone_1' || idx.name === 'email_1') {
+          await User.collection.dropIndex(idx.name).catch(() => {});
+          console.log('[DB] Dropped legacy unique index:', idx.name);
+        }
+      }
+      await User.syncIndexes();
+
+      // Ensure authorized SuperAdmin account exists (8977761685 / zypergo2026@gmail.com)
+      const adminPhone = '8977761685';
+      const adminEmail = 'zypergo2026@gmail.com';
+      const existingAdmin = await User.findOne({ role: 'SuperAdmin', phone: adminPhone });
+      if (!existingAdmin) {
+        await User.create({
+          name: 'ZyperGo SuperAdmin',
+          phone: adminPhone,
+          email: adminEmail,
+          role: 'SuperAdmin',
+          password: process.env.ADMIN_DEFAULT_PASSWORD || 'ZyperGo@2026',
+          isActive: true
+        });
+        console.log('[DB] Created authorized SuperAdmin account:', adminPhone, adminEmail);
+      } else if (existingAdmin.email !== adminEmail) {
+        existingAdmin.email = adminEmail;
+        await existingAdmin.save();
+      }
+    } catch (migErr) {
+      console.warn('[DB] Index/SuperAdmin sync warning:', migErr.message);
+    }
+  })
   .catch((error) => console.error('MongoDB connection error:', error));
 
 // Routes

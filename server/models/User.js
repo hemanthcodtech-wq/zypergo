@@ -8,16 +8,8 @@ const userSchema = new mongoose.Schema({
     required: true,
     default: 'Customer'
   },
-  phone: {
-    type: String,
-    required: true,
-    unique: true
-  },
-  email: {
-    type: String,
-    unique: true,
-    sparse: true // Allows null/undefined to not trigger unique constraint
-  },
+  phone: { type: String, required: true },
+  email: { type: String },
   password: {
     type: String
   },
@@ -170,5 +162,8 @@ userSchema.pre('save', async function () {
 userSchema.methods.comparePassword = async function (candidatePassword) {
   return await bcrypt.compare(candidatePassword, this.password);
 };
+
+userSchema.index({ phone: 1, role: 1, 'riderDetails.partnerMode': 1 }, { unique: true, name: 'unique_phone_per_role_mode' });
+userSchema.index({ email: 1, role: 1, 'riderDetails.partnerMode': 1 }, { unique: true, name: 'unique_email_per_role_mode', partialFilterExpression: { email: { $type: 'string' } } });
 
 module.exports = mongoose.model('User', userSchema);

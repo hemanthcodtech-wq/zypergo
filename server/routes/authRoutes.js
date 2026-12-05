@@ -14,6 +14,9 @@ router.post('/register-rider', authController.riderApply);
 router.post('/rider-apply', authController.riderApply);
 router.post('/forgot-password', authController.forgotPassword);
 router.post('/reset-password', authController.resetPassword);
+router.post('/forgot-password-otp', authController.forgotPasswordOtp);
+router.post('/verify-forgot-otp', authController.verifyForgotOtp);
+router.post('/reset-password-otp', authController.resetPasswordOtp);
 router.post('/google', authController.googleLogin);
 
 router.get('/me', protect, authController.getMe);
