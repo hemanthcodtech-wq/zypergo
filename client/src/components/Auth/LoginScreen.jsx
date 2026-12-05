@@ -8,6 +8,7 @@ import {
 } from 'lucide-react';
 import { useGoogleLogin } from '@react-oauth/google';
 import api from '../../api';
+import { ZYPERGO_LOGO } from '../../assets/logoDataUri';
 
 const ROLE_CONFIGS = {
   customer: {
@@ -950,7 +951,7 @@ export default function LoginScreen({ role = 'Customer', partnerMode = null, onL
           {/* Top Brand Header */}
           <div className="px-4 pt-3.5 flex items-center justify-between relative z-20">
             <div className="flex flex-col items-start">
-              <img src="/images/logo.png" alt="ZyperGo" className="h-8 object-contain" />
+              <img src={ZYPERGO_LOGO} alt="ZyperGo" loading="eager" decoding="sync" className="h-8 object-contain" />
               <div className="flex items-center gap-1.5 mt-0.5">
                 <span className="h-px w-4 bg-slate-300" />
                 <span className="text-[9.5px] font-semibold text-slate-500 tracking-wide">Moving Beyond Boundaries</span>

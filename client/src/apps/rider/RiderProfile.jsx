@@ -41,6 +41,7 @@ import api from '../../api';
 import { getImageUrl } from '../../utils/imageUrl';
 import { sanitizeDigits, handleNumericKeyDown } from '../../utils/inputValidation';
 import { compressImage } from '../../utils/imageCompressor';
+import { VEHICLE_IMAGES } from '../../assets/vehicleImagesDataUri';
 
 export default function RiderProfile({ user: initialUser, onLogout }) {
   const [user, setUser] = useState(initialUser || {});
@@ -729,16 +730,16 @@ export default function RiderProfile({ user: initialUser, onLogout }) {
                   </span>
                 </div>
 
-                <div className="grid grid-cols-2 gap-2 mb-2">
+                <div className="grid grid-cols-2 gap-2.5 mb-2">
                   {[
-                    { id: 'Scooter', name: 'Scooter / Bike', cap: 'Up to 20 kg' },
-                    { id: 'Mini 3W', name: 'Mini 3W', cap: 'Up to 90 kg' },
-                    { id: '3 Wheeler', name: '3 Wheeler', cap: 'Up to 500 kg' },
-                    { id: 'Tata Ace', name: 'Tata Ace', cap: 'Up to 750 kg' },
-                    { id: 'Pickup 8ft', name: 'Pickup 8ft', cap: 'Up to 1200 kg' },
-                    { id: 'Pickup 9ft', name: 'Pickup 9ft', cap: 'Up to 1700 kg' },
-                    { id: '14ft Truck', name: '14ft Truck', cap: 'Up to 2500 kg' },
-                    { id: '17ft Truck', name: '17ft Truck', cap: 'Up to 4000 kg' }
+                    { id: 'Scooter', name: 'Scooter', cap: 'Up to 20 kg', image: VEHICLE_IMAGES['bike.png'] },
+                    { id: 'Mini 3W', name: 'Mini 3W', cap: 'Up to 90 kg', image: VEHICLE_IMAGES['miniAuto.png'] },
+                    { id: '3 Wheeler', name: '3 Wheeler', cap: 'Up to 500 kg', image: VEHICLE_IMAGES['3 wheeler.png'] },
+                    { id: 'Tata Ace', name: 'Tata Ace', cap: 'Up to 750 kg', image: VEHICLE_IMAGES['tataace.png'] },
+                    { id: 'Pickup 8ft', name: 'Pickup 8ft', cap: 'Up to 1200 kg', image: VEHICLE_IMAGES['pickup8ft.png'] },
+                    { id: 'Pickup 9ft', name: 'Pickup 9ft', cap: 'Up to 1700 kg', image: VEHICLE_IMAGES['9ft.png'] },
+                    { id: '14ft Truck', name: '14ft Truck', cap: 'Up to 2500 kg', image: VEHICLE_IMAGES['14ft.png'] },
+                    { id: '17ft Truck', name: '17ft Truck', cap: 'Up to 4000 kg', image: VEHICLE_IMAGES['17ft.png'] }
                   ].map((v) => {
                     const isSelected = (editForm.vehicleType || currentVehicleType) === v.id || 
                       ((editForm.vehicleType || currentVehicleType) === 'Bike' && v.id === 'Scooter');
@@ -747,14 +748,30 @@ export default function RiderProfile({ user: initialUser, onLogout }) {
                         key={v.id}
                         type="button"
                         onClick={() => setEditForm(prev => ({ ...prev, vehicleType: v.id }))}
-                        className={`p-2.5 rounded-xl border text-left transition-all cursor-pointer ${
+                        className={`relative p-2.5 rounded-2xl border text-left transition-all flex flex-col justify-between cursor-pointer active:scale-[0.98] ${
                           isSelected
-                            ? 'bg-amber-50 border-amber-500 shadow-xs ring-2 ring-amber-400/40 text-slate-900 font-black'
-                            : 'bg-white border-slate-200 text-slate-600 hover:border-slate-300'
+                            ? 'bg-amber-50/90 border-amber-500 shadow-md ring-2 ring-amber-400/40'
+                            : 'bg-white border-slate-200 hover:border-slate-300 hover:shadow-xs'
                         }`}
                       >
-                        <p className="text-xs font-black truncate">{v.name}</p>
-                        <p className="text-[9px] text-slate-400 font-medium">{v.cap}</p>
+                        <div className="flex items-center justify-between w-full mb-1">
+                          <span className="text-[10px] font-bold text-slate-500">{v.cap}</span>
+                          {isSelected ? (
+                            <CheckCircle2 size={16} className="text-amber-600 shrink-0" />
+                          ) : (
+                            <div className="w-4 h-4 rounded-full border border-slate-300 bg-white shrink-0" />
+                          )}
+                        </div>
+                        <div className="w-full h-16 flex items-center justify-center my-1">
+                          <img
+                            src={v.image}
+                            alt={v.name}
+                            className="max-h-full max-w-full object-contain"
+                            loading="eager"
+                            decoding="sync"
+                          />
+                        </div>
+                        <p className={`text-xs font-black truncate mt-1 ${isSelected ? 'text-amber-950' : 'text-slate-900'}`}>{v.name}</p>
                       </button>
                     );
                   })}

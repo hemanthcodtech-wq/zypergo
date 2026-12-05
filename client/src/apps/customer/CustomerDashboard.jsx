@@ -8,6 +8,7 @@ import { MapContainer, TileLayer, Marker, Popup, useMap } from 'react-leaflet';
 import 'leaflet/dist/leaflet.css';
 import L from 'leaflet';
 import api from '../../api';
+import { ZYPERGO_LOGO } from '../../assets/logoDataUri';
 import { reverseGeocode } from '../../utils/locationService';
 import PinLocationModal from '../../components/common/PinLocationModal';
 import { createLiveVehicleMarkerIcon } from '../../utils/mapVehicleIcons';
@@ -306,8 +307,10 @@ export default function CustomerDashboard() {
       <div className="bg-white px-4 py-3 sticky top-0 z-20 shadow-xs flex items-center justify-between border-b border-slate-100">
         <div className="flex items-center">
           <img 
-            src="/images/logo.png" 
+            src={ZYPERGO_LOGO} 
             alt="ZyperGo" 
+            loading="eager"
+            decoding="sync"
             className="h-7.5 sm:h-8 w-auto max-w-[110px] object-contain cursor-pointer drop-shadow-xs transition-transform active:scale-95" 
             onClick={() => navigate('/dashboard')}
           />

@@ -4,6 +4,7 @@ import { useNavigate, useLocation } from 'react-router-dom';
 import api from '../../api';
 import { getImageUrl } from '../../utils/imageUrl';
 import { getRiderNotifications } from '../../utils/riderNotificationService';
+import { ZYPERGO_LOGO } from '../../assets/logoDataUri';
 
 export default function RiderHeader({ user, onLogout, onShowEarnings, onStatusChange }) {
   const [isOnline, setIsOnline] = useState(user?.riderDetails?.isOnline || false);
@@ -197,8 +198,10 @@ export default function RiderHeader({ user, onLogout, onShowEarnings, onStatusCh
         {/* Logo + Mode Badge */}
         <div className="flex items-center gap-2">
           <img 
-            src="/images/logo.png" 
+            src={ZYPERGO_LOGO} 
             alt="ZyperGo" 
+            loading="eager"
+            decoding="sync"
             className="h-7.5 sm:h-8 w-auto max-w-[110px] object-contain cursor-pointer active:scale-95 transition-transform" 
             onClick={() => navigate(isPrefix ? '/rider/dashboard' : '/dashboard')} 
           />
