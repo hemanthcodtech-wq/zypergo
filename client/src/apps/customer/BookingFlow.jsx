@@ -2930,13 +2930,10 @@ export default function BookingFlow() {
                 { label: 'Cheques/Drafts', Icon: Banknote },
                 { label: 'Credit and ATM cards', Icon: CreditCard },
                 { label: 'Batteries', Icon: BatteryCharging },
-                { label: 'Fertilizers & Poisons', Icon: Skull },
                 { label: 'Industrial Solvents', Icon: FlaskConical },
                 { label: 'Jewellery', Icon: Gem },
                 { label: 'Explosives', Icon: Flame },
                 { label: 'Liquor', Icon: Wine },
-                { label: 'Medicine and Prescription Drugs', Icon: Pill },
-                { label: 'Perishable Items', Icon: Milk },
               ].map(({ label, Icon }) => (
                 <div key={label} className="flex flex-col items-center text-center">
                   <div className="relative w-12 h-12 rounded-full border-[2.5px] border-[#DC2626] bg-white flex items-center justify-center shadow-xs">
