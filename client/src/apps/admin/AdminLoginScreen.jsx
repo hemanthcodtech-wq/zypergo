@@ -2,14 +2,21 @@ import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ShieldCheck, Mail, Phone, KeyRound, ArrowRight, Lock, Eye, EyeOff, CheckCircle2, AlertCircle } from 'lucide-react';
 import api from '../../api';
+import { ZYPERGO_LOGO } from '../../assets/logoDataUri';
 
 export default function AdminLoginScreen({ onLoginSuccess }) {
   const navigate = useNavigate();
-  const [method, setMethod] = useState('otp'); // 'otp' or 'password'
+  const [method, setMethod] = useState('password'); // 'otp' or 'password'
   const [identifier, setIdentifier] = useState('');
   const [password, setPassword] = useState('');
   const [otp, setOtp] = useState('');
-  const [step, setStep] = useState('input'); // 'input' or 'otp'
+  const [step, setStep] = useState('input'); // 'input', 'otp', or 'forgot'
+  const [forgotStep, setForgotStep] = useState('input'); // 'input', 'otp', or 'new_password'
+  const [forgotIdentifier, setForgotIdentifier] = useState('');
+  const [forgotOtp, setForgotOtp] = useState('');
+  const [forgotResetToken, setForgotResetToken] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [confirmNewPassword, setConfirmNewPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
@@ -106,6 +113,98 @@ export default function AdminLoginScreen({ onLoginSuccess }) {
     }
   };
 
+  const handleForgotSendOtp = async (e) => {
+    e.preventDefault();
+    const raw = forgotIdentifier.trim();
+    const isMail = raw.includes('@');
+    const clean = !isMail ? raw.replace(/\D/g, '').slice(-10) : '';
+    if (!isMail && clean.length !== 10) {
+      setError('Please enter a valid 10-digit mobile number or email address.');
+      return;
+    }
+    setLoading(true);
+    setError('');
+    setSuccessMsg('');
+    try {
+      await api.post('/auth/forgot-password-otp', { identifier: isMail ? raw : clean, role: 'SuperAdmin' });
+      setForgotOtp('');
+      setForgotStep('otp');
+      setSuccessMsg(`OTP sent to ${isMail ? raw : '+91 ' + clean}`);
+    } catch (err) {
+      setError(err.response?.data?.error || 'Failed to send OTP for password reset.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleForgotVerifyOtp = async (e) => {
+    e.preventDefault();
+    const raw = forgotIdentifier.trim();
+    const isMail = raw.includes('@');
+    const clean = !isMail ? raw.replace(/\D/g, '').slice(-10) : '';
+    if (forgotOtp.trim().length < 4) {
+      setError('Please enter the 4-digit OTP.');
+      return;
+    }
+    setLoading(true);
+    setError('');
+    try {
+      const res = await api.post('/auth/verify-forgot-otp', {
+        identifier: isMail ? raw : clean,
+        otp: forgotOtp.trim(),
+        role: 'SuperAdmin'
+      });
+      if (res.data?.success && res.data?.resetToken) {
+        setForgotResetToken(res.data.resetToken);
+        setNewPassword('');
+        setConfirmNewPassword('');
+        setForgotStep('new_password');
+        setSuccessMsg('OTP verified. Please create and confirm your new password.');
+      }
+    } catch (err) {
+      setError(err.response?.data?.error || 'Invalid or expired OTP.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleForgotResetPassword = async (e) => {
+    e.preventDefault();
+    if (newPassword.length < 6) {
+      setError('Password must be at least 6 characters.');
+      return;
+    }
+    if (newPassword !== confirmNewPassword) {
+      setError('Passwords do not match. Please re-enter carefully.');
+      return;
+    }
+    const raw = forgotIdentifier.trim();
+    const isMail = raw.includes('@');
+    const clean = !isMail ? raw.replace(/\D/g, '').slice(-10) : '';
+    setLoading(true);
+    setError('');
+    try {
+      const res = await api.post('/auth/reset-password-otp', {
+        identifier: isMail ? raw : clean,
+        resetToken: forgotResetToken,
+        password: newPassword,
+        role: 'SuperAdmin'
+      });
+      if (res.data?.success) {
+        setIdentifier(isMail ? raw : clean);
+        setPassword('');
+        setStep('input');
+        setMethod('password');
+        setForgotStep('input');
+        setSuccessMsg('Password updated successfully! Please sign in with your new password.');
+      }
+    } catch (err) {
+      setError(err.response?.data?.error || 'Failed to update password.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
   return (
     <div className="min-h-screen bg-[#0F172A] flex flex-col justify-center items-center p-4 selection:bg-purple-500 selection:text-white font-sans relative overflow-hidden">
       {/* Subtle modern background glow */}
@@ -117,7 +216,7 @@ export default function AdminLoginScreen({ onLoginSuccess }) {
         
         {/* Header with Logo */}
         <div className="flex flex-col items-center text-center mb-8">
-          <img src="/images/logo.png" alt="ZyperGo" className="h-10 w-auto object-contain mb-4" />
+          <img src={ZYPERGO_LOGO} alt="ZyperGo" loading="eager" decoding="sync" className="h-10 w-auto object-contain mb-4" />
           
           <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-purple-500/10 border border-purple-500/20 text-purple-400 text-xs font-bold mb-3">
             <ShieldCheck size={14} className="text-purple-400" />
@@ -144,29 +243,175 @@ export default function AdminLoginScreen({ onLoginSuccess }) {
         )}
 
         {/* Tab switch between OTP & Password */}
-        <div className="flex bg-slate-800/80 p-1 rounded-xl mb-6 border border-slate-700/60">
-          <button
-            type="button"
-            onClick={() => { setMethod('otp'); setStep('input'); setError(''); }}
-            className={`flex-1 py-2 text-xs font-bold rounded-lg transition-all ${
-              method === 'otp' ? 'bg-purple-600 text-white shadow-md' : 'text-slate-400 hover:text-white'
-            }`}
-          >
-            OTP Login
-          </button>
-          <button
-            type="button"
-            onClick={() => { setMethod('password'); setError(''); }}
-            className={`flex-1 py-2 text-xs font-bold rounded-lg transition-all ${
-              method === 'password' ? 'bg-purple-600 text-white shadow-md' : 'text-slate-400 hover:text-white'
-            }`}
-          >
-            Password Login
-          </button>
-        </div>
+        {step !== 'forgot' && (
+          <div className="flex bg-slate-800/80 p-1 rounded-xl mb-6 border border-slate-700/60">
+            <button
+              type="button"
+              onClick={() => { setMethod('otp'); setStep('input'); setError(''); }}
+              className={`flex-1 py-2 text-xs font-bold rounded-lg transition-all cursor-pointer ${
+                method === 'otp' ? 'bg-purple-600 text-white shadow-md' : 'text-slate-400 hover:text-white'
+              }`}
+            >
+              OTP Login
+            </button>
+            <button
+              type="button"
+              onClick={() => { setMethod('password'); setStep('input'); setError(''); }}
+              className={`flex-1 py-2 text-xs font-bold rounded-lg transition-all cursor-pointer ${
+                method === 'password' ? 'bg-purple-600 text-white shadow-md' : 'text-slate-400 hover:text-white'
+              }`}
+            >
+              Password Login
+            </button>
+          </div>
+        )}
+
+        {/* Forgot Password Flow (Mobile/Email OTP -> Verify -> Create & Confirm Password) */}
+        {step === 'forgot' && (
+          <div className="space-y-4 animate-in fade-in">
+            <div className="text-center pb-1">
+              <h2 className="text-base font-black text-white">
+                {forgotStep === 'input' ? 'Reset Admin Password' : forgotStep === 'otp' ? 'Verify OTP' : 'Create New Password'}
+              </h2>
+              <p className="text-xs text-slate-400 mt-1">
+                {forgotStep === 'input'
+                  ? 'Enter authorized mobile (8977761685) or email (zypergo2026@gmail.com)'
+                  : forgotStep === 'otp'
+                  ? `Enter the 4-digit OTP sent to ${forgotIdentifier}`
+                  : 'Create and confirm your new SuperAdmin password'}
+              </p>
+            </div>
+
+            {forgotStep === 'input' && (
+              <form onSubmit={handleForgotSendOtp} className="space-y-4">
+                <div>
+                  <label className="block text-xs font-bold text-slate-300 uppercase tracking-wider mb-2">
+                    Mobile Number or Email
+                  </label>
+                  <div className="relative">
+                    <Phone size={18} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-500" />
+                    <input
+                      type="text"
+                      value={forgotIdentifier}
+                      onChange={(e) => setForgotIdentifier(e.target.value)}
+                      placeholder="8977761685 or zypergo2026@gmail.com"
+                      className="w-full bg-slate-800/70 border border-slate-700 rounded-xl py-3 pl-11 pr-4 text-white text-sm outline-none focus:border-purple-500 focus:ring-2 focus:ring-purple-500/20 font-medium placeholder:text-slate-500 transition-all"
+                      required
+                      autoFocus
+                    />
+                  </div>
+                </div>
+                <button
+                  type="submit"
+                  disabled={loading}
+                  className="w-full bg-purple-600 hover:bg-purple-500 text-white font-bold py-3.5 px-4 rounded-xl text-sm transition-all shadow-lg shadow-purple-600/30 flex items-center justify-center gap-2 disabled:opacity-50 cursor-pointer"
+                >
+                  {loading ? 'Sending OTP...' : (
+                    <>
+                      <span>Send OTP</span>
+                      <ArrowRight size={16} />
+                    </>
+                  )}
+                </button>
+              </form>
+            )}
+
+            {forgotStep === 'otp' && (
+              <form onSubmit={handleForgotVerifyOtp} className="space-y-4">
+                <div>
+                  <label className="block text-xs font-bold text-slate-300 uppercase tracking-wider mb-2 text-center">
+                    4-Digit Verification OTP
+                  </label>
+                  <div className="relative">
+                    <KeyRound size={18} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-500" />
+                    <input
+                      type="text"
+                      maxLength={6}
+                      value={forgotOtp}
+                      onChange={(e) => setForgotOtp(e.target.value.replace(/\D/g, ''))}
+                      placeholder="••••"
+                      className="w-full bg-slate-800/70 border border-slate-700 rounded-xl py-3 pl-11 pr-4 text-center text-white text-lg tracking-widest font-mono font-bold outline-none focus:border-purple-500 focus:ring-2 focus:ring-purple-500/20 transition-all"
+                      required
+                      autoFocus
+                    />
+                  </div>
+                </div>
+                <button
+                  type="submit"
+                  disabled={loading || forgotOtp.length < 4}
+                  className="w-full bg-purple-600 hover:bg-purple-500 text-white font-bold py-3.5 px-4 rounded-xl text-sm transition-all shadow-lg shadow-purple-600/30 flex items-center justify-center gap-2 disabled:opacity-50 cursor-pointer"
+                >
+                  {loading ? 'Verifying...' : 'Verify OTP'}
+                </button>
+              </form>
+            )}
+
+            {forgotStep === 'new_password' && (
+              <form onSubmit={handleForgotResetPassword} className="space-y-4">
+                <div>
+                  <label className="block text-xs font-bold text-slate-300 uppercase tracking-wider mb-2">
+                    Create New Password
+                  </label>
+                  <div className="relative">
+                    <Lock size={18} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-500" />
+                    <input
+                      type={showPassword ? 'text' : 'password'}
+                      value={newPassword}
+                      onChange={(e) => setNewPassword(e.target.value)}
+                      placeholder="Min 6 characters"
+                      className="w-full bg-slate-800/70 border border-slate-700 rounded-xl py-3 pl-11 pr-11 text-white text-sm outline-none focus:border-purple-500 focus:ring-2 focus:ring-purple-500/20 font-medium placeholder:text-slate-500 transition-all"
+                      required
+                      autoFocus
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowPassword(!showPassword)}
+                      className="absolute right-3.5 top-1/2 -translate-y-1/2 text-slate-500 hover:text-slate-300 cursor-pointer"
+                    >
+                      {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
+                    </button>
+                  </div>
+                </div>
+                <div>
+                  <label className="block text-xs font-bold text-slate-300 uppercase tracking-wider mb-2">
+                    Confirm Password
+                  </label>
+                  <div className="relative">
+                    <Lock size={18} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-500" />
+                    <input
+                      type={showPassword ? 'text' : 'password'}
+                      value={confirmNewPassword}
+                      onChange={(e) => setConfirmNewPassword(e.target.value)}
+                      placeholder="Re-enter new password"
+                      className="w-full bg-slate-800/70 border border-slate-700 rounded-xl py-3 pl-11 pr-11 text-white text-sm outline-none focus:border-purple-500 focus:ring-2 focus:ring-purple-500/20 font-medium placeholder:text-slate-500 transition-all"
+                      required
+                    />
+                  </div>
+                </div>
+                <button
+                  type="submit"
+                  disabled={loading || newPassword.length < 6 || newPassword !== confirmNewPassword}
+                  className="w-full bg-purple-600 hover:bg-purple-500 text-white font-bold py-3.5 px-4 rounded-xl text-sm transition-all shadow-lg shadow-purple-600/30 flex items-center justify-center gap-2 disabled:opacity-50 cursor-pointer"
+                >
+                  {loading ? 'Updating Password...' : 'Save Password & Login'}
+                </button>
+              </form>
+            )}
+
+            <div className="text-center pt-1">
+              <button
+                type="button"
+                onClick={() => { setStep('input'); setForgotStep('input'); setError(''); setSuccessMsg(''); }}
+                className="text-xs text-slate-400 hover:text-white font-semibold cursor-pointer"
+              >
+                ← Back to Admin Login
+              </button>
+            </div>
+          </div>
+        )}
 
         {/* Method 1: OTP Login Form */}
-        {method === 'otp' && (
+        {step !== 'forgot' && method === 'otp' && (
           <>
             {step === 'input' ? (
               <form onSubmit={handleSendOtp} className="space-y-5">
@@ -260,11 +505,11 @@ export default function AdminLoginScreen({ onLoginSuccess }) {
         )}
 
         {/* Method 2: Password Login Form */}
-        {method === 'password' && (
+        {step !== 'forgot' && method === 'password' && (
           <form onSubmit={handlePasswordLogin} className="space-y-4 animate-in fade-in">
             <div>
               <label className="block text-xs font-bold text-slate-300 uppercase tracking-wider mb-2">
-                Admin Email / Username
+                Admin Mobile Number or Email
               </label>
               <div className="relative">
                 <Mail size={18} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-500" />
@@ -272,7 +517,7 @@ export default function AdminLoginScreen({ onLoginSuccess }) {
                   type="text"
                   value={identifier}
                   onChange={(e) => setIdentifier(e.target.value)}
-                  placeholder="admin@zypergo.com"
+                  placeholder="8977761685 or zypergo2026@gmail.com"
                   className="w-full bg-slate-800/70 border border-slate-700 rounded-xl py-3 pl-11 pr-4 text-white text-sm outline-none focus:border-purple-500 focus:ring-2 focus:ring-purple-500/20 font-medium placeholder:text-slate-500 transition-all"
                   required
                   autoFocus
@@ -281,9 +526,24 @@ export default function AdminLoginScreen({ onLoginSuccess }) {
             </div>
 
             <div>
-              <label className="block text-xs font-bold text-slate-300 uppercase tracking-wider mb-2">
-                Password
-              </label>
+              <div className="flex items-center justify-between mb-2">
+                <label className="block text-xs font-bold text-slate-300 uppercase tracking-wider">
+                  Password
+                </label>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setForgotIdentifier(identifier.trim());
+                    setForgotStep('input');
+                    setError('');
+                    setSuccessMsg('');
+                    setStep('forgot');
+                  }}
+                  className="text-xs font-bold text-purple-400 hover:text-purple-300 hover:underline cursor-pointer"
+                >
+                  Forgot Password?
+                </button>
+              </div>
               <div className="relative">
                 <Lock size={18} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-500" />
                 <input
