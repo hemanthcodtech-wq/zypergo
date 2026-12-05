@@ -742,7 +742,7 @@ export default function LoginScreen({ role = 'Customer', partnerMode = null, onL
                 </form>
 
                 {/* Bottom Group: Google Sign-In, Apply Card & Benefit Badges */}
-                <div className="mt-auto pt-4 flex flex-col gap-3.5">
+                <div className="mt-3.5 flex-1 flex flex-col gap-3.5">
                   <div>
                     <div className="relative flex items-center justify-center">
                       <div className="w-full border-t border-slate-200" />
@@ -753,7 +753,7 @@ export default function LoginScreen({ role = 'Customer', partnerMode = null, onL
                       type="button"
                       onClick={handleGoogleSignIn}
                       disabled={googleLoading || otpLoading}
-                      className="mt-4 flex items-center justify-center gap-2.5 w-full py-3 px-4 border border-slate-200 rounded-full hover:bg-slate-50 transition-all bg-white shadow-xs font-bold text-xs text-slate-800 active:scale-[0.98] disabled:opacity-60 cursor-pointer"
+                      className="mt-3 flex items-center justify-center gap-2.5 w-full py-3 px-4 border border-slate-200 rounded-full hover:bg-slate-50 transition-all bg-white shadow-xs font-bold text-xs text-slate-800 active:scale-[0.98] disabled:opacity-60 cursor-pointer"
                     >
                       {googleLoading ? (
                         <>
@@ -802,7 +802,7 @@ export default function LoginScreen({ role = 'Customer', partnerMode = null, onL
                   </div>
 
                   {/* Bottom 4 Benefit Badges */}
-                  <div className="bg-[#F8FAFC] border border-slate-200/70 rounded-2xl py-2.5 px-2 grid grid-cols-4 gap-1">
+                  <div className="mt-auto bg-[#F8FAFC] border border-slate-200/70 rounded-2xl py-2.5 px-2 grid grid-cols-4 gap-1">
                     <div className="flex items-center gap-1 justify-center">
                       <div className="w-6 h-6 rounded-full border border-[#FDBA74] bg-white flex items-center justify-center text-[#EA580C] shrink-0">
                         <IndianRupee size={12} />
