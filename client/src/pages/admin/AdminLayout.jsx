@@ -28,11 +28,13 @@ export default function AdminLayout() {
   }, []);
 
   const navigate = useNavigate();
+  const isPrefix = location.pathname.startsWith('/admin');
+  const base = isPrefix ? '/admin' : '';
 
   const handleLogout = () => {
     localStorage.removeItem('zypergo_token');
     localStorage.removeItem('zypergo_user');
-    navigate('/login', { replace: true });
+    navigate(`${base}/login`, { replace: true });
     // Force a full reload to clear all states
     window.location.reload();
   };
@@ -90,11 +92,12 @@ export default function AdminLayout() {
           <p className="px-6 text-[10px] font-bold uppercase tracking-widest text-slate-500 mb-2">Main Menu</p>
           <nav className="space-y-1 px-3">
             {menuItems.map(item => {
-              const isActive = location.pathname === item.path || (item.path === '/' && location.pathname === '/');
+              const fullPath = item.path === '/' ? (base || '/') : `${base}${item.path}`;
+              const isActive = location.pathname === fullPath || (item.path === '/' && (location.pathname === '/admin' || location.pathname === '/admin/'));
               return (
                 <Link 
                   key={item.name} 
-                  to={item.path} 
+                  to={fullPath} 
                   onClick={() => setSidebarOpen(false)}
                   className={`flex items-center gap-3 px-3 py-2.5 rounded-lg font-bold text-sm transition-all ${
                     isActive 
@@ -172,10 +175,10 @@ export default function AdminLayout() {
                   </div>
                   
                   <div className="py-1">
-                    <Link to="/settings" onClick={() => setProfileDropdownOpen(false)} className="flex items-center gap-2 px-4 py-2 text-sm text-slate-700 hover:bg-slate-50 hover:text-[#006D77] transition-colors">
+                    <Link to={`${base}/settings`} onClick={() => setProfileDropdownOpen(false)} className="flex items-center gap-2 px-4 py-2 text-sm text-slate-700 hover:bg-slate-50 hover:text-[#006D77] transition-colors">
                       <UserIcon size={16} /> My Profile
                     </Link>
-                    <Link to="/settings" onClick={() => setProfileDropdownOpen(false)} className="flex items-center gap-2 px-4 py-2 text-sm text-slate-700 hover:bg-slate-50 hover:text-[#006D77] transition-colors">
+                    <Link to={`${base}/settings`} onClick={() => setProfileDropdownOpen(false)} className="flex items-center gap-2 px-4 py-2 text-sm text-slate-700 hover:bg-slate-50 hover:text-[#006D77] transition-colors">
                       <Settings size={16} /> Account Settings
                     </Link>
                   </div>
