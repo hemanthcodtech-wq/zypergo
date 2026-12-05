@@ -207,38 +207,45 @@ exports.sendOtp = async (req, res) => {
     
     await user.save();
 
-    // Send SMS via MSG91 if phone exists
-    const targetPhone = user.phone || cleanPhone || phone;
-    if (targetPhone) {
-      try {
-        const smsRes = await NotificationService.sendSMS(
-          targetPhone, 
-          'Your OTP for login to Zypergo is ' + generatedOtp + '. Valid for 10 minutes. Please do not share this OTP with anyone. - Zypergo',
-          generatedOtp
-        );
-        console.log('[sendOtp] MSG91 SMS dispatch result:', smsRes);
-      } catch (smsErr) {
-        console.warn('SMS dispatch error:', smsErr.message);
+    // Channel-strict OTP delivery: email input -> email only; mobile input -> SMS only
+    const shouldSendSms = Boolean(cleanPhone) || (!email && Boolean(user.phone));
+    const shouldSendEmail = Boolean(email) || (!cleanPhone && Boolean(user.email));
+
+    if (shouldSendSms) {
+      const targetPhone = cleanPhone || user.phone;
+      if (targetPhone) {
+        try {
+          const smsRes = await NotificationService.sendSMS(
+            targetPhone, 
+            'Your OTP for login to Zypergo is ' + generatedOtp + '. Valid for 10 minutes. Please do not share this OTP with anyone. - Zypergo',
+            generatedOtp
+          );
+          console.log('[sendOtp] MSG91 SMS dispatch result:', smsRes);
+        } catch (smsErr) {
+          console.warn('SMS dispatch error:', smsErr.message);
+        }
       }
     }
 
-    // Send via email if email exists
-    if (user.email) {
-      try {
-        const htmlBody = NotificationService.generateEmailTemplate({
-          title: 'Login Verification',
-          message: 'We received a request to log into your ZyperGo account.',
-          otpCode: generatedOtp,
-          footerNote: 'This code will expire in 10 minutes. If you did not request this, please secure your account.'
-        });
+    if (shouldSendEmail) {
+      const targetEmail = email || user.email;
+      if (targetEmail) {
+        try {
+          const htmlBody = NotificationService.generateEmailTemplate({
+            title: 'Login Verification',
+            message: 'We received a request to log into your ZyperGo account.',
+            otpCode: generatedOtp,
+            footerNote: 'This code will expire in 10 minutes. If you did not request this, please secure your account.'
+          });
 
-        await NotificationService.sendEmail(
-          user.email,
-          'Your ZyperGo Login OTP',
-          htmlBody
-        );
-      } catch (eErr) {
-        console.warn('Email dispatch failed, continuing:', eErr.message);
+          await NotificationService.sendEmail(
+            targetEmail,
+            'Your ZyperGo Login OTP',
+            htmlBody
+          );
+        } catch (eErr) {
+          console.warn('Email dispatch failed, continuing:', eErr.message);
+        }
       }
     }
 
@@ -828,37 +835,53 @@ exports.resetPassword = async (req, res) => {
   }
 };
 
-// Mobile OTP Forgot Password Flow (Step 1: Send OTP to Mobile)
+// Mobile or Email OTP Forgot Password Flow (Step 1: Send OTP strictly to chosen channel)
 exports.forgotPasswordOtp = async (req, res) => {
   try {
-    const { phone, identifier, role } = req.body || {};
-    const raw = String(phone || identifier || '').trim();
-    const cleanPhone = raw.replace(/\D/g, '').slice(-10);
+    const { phone, email, identifier, role } = req.body || {};
+    const raw = String(identifier || email || phone || '').trim();
+    const isEmail = raw.includes('@');
+    const cleanPhone = !isEmail ? raw.replace(/\D/g, '').slice(-10) : '';
 
-    if (cleanPhone.length !== 10) {
-      return res.status(400).json({ success: false, error: 'Please enter a valid 10-digit mobile number.' });
+    if (!isEmail && cleanPhone.length !== 10) {
+      return res.status(400).json({ success: false, error: 'Please enter a valid 10-digit mobile number or email address.' });
     }
 
-    if (isSuperAdminPortalRequest(role) && !isAuthorizedSuperAdminIdentifier(cleanPhone)) {
+    if (isSuperAdminPortalRequest(role) && !isAuthorizedSuperAdminIdentifier(isEmail ? raw : cleanPhone)) {
       return res.status(403).json({
         success: false,
-        error: 'Access denied. Only the authorized SuperAdmin mobile number can reset password here.'
+        error: 'Access denied. Only the authorized SuperAdmin mobile/email can reset password here.'
       });
     }
 
-    const query = {
-      ...buildRoleFilter(role),
-      $or: [{ phone: cleanPhone }, { phone: '+91' + cleanPhone }, { phone: '91' + cleanPhone }]
-    };
-    const user = await User.findOne(query);
+    const contactFilter = isEmail
+      ? { email: { $regex: new RegExp(`^${raw}$`, 'i') } }
+      : { $or: [{ phone: cleanPhone }, { phone: '+91' + cleanPhone }, { phone: '91' + cleanPhone }] };
+
+    const user = await User.findOne({ ...buildRoleFilter(role), ...contactFilter });
     if (!user) {
-      return res.status(404).json({ success: false, error: 'No account found for this mobile number in this portal.' });
+      return res.status(404).json({ success: false, error: 'No account found for this contact in this portal.' });
     }
 
     const generatedOtp = Math.floor(1000 + Math.random() * 9000).toString();
     user.otp = generatedOtp;
     user.otpExpiry = new Date(Date.now() + 10 * 60 * 1000);
     await user.save({ validateBeforeSave: false });
+
+    if (isEmail) {
+      try {
+        const htmlBody = NotificationService.generateEmailTemplate({
+          title: 'Password Reset OTP',
+          message: 'Use the OTP below to reset your ZyperGo password.',
+          otpCode: generatedOtp,
+          footerNote: 'Valid for 10 minutes.'
+        });
+        await NotificationService.sendEmail(raw, 'ZyperGo - Password Reset OTP', htmlBody);
+      } catch (e) {
+        console.warn('[forgotPasswordOtp] Email error:', e.message);
+      }
+      return res.status(200).json({ success: true, message: `OTP sent to ${raw}` });
+    }
 
     try {
       await NotificationService.sendSMS(
@@ -870,18 +893,6 @@ exports.forgotPasswordOtp = async (req, res) => {
       console.warn('[forgotPasswordOtp] SMS error:', smsErr.message);
     }
 
-    if (user.email) {
-      try {
-        const htmlBody = NotificationService.generateEmailTemplate({
-          title: 'Password Reset OTP',
-          message: 'Use the OTP below to reset your ZyperGo password.',
-          otpCode: generatedOtp,
-          footerNote: 'Valid for 10 minutes.'
-        });
-        await NotificationService.sendEmail(user.email, 'ZyperGo - Password Reset OTP', htmlBody);
-      } catch (e) {}
-    }
-
     res.status(200).json({ success: true, message: `OTP sent to +91 ${cleanPhone}` });
   } catch (error) {
     console.error('forgotPasswordOtp error:', error);
@@ -889,24 +900,27 @@ exports.forgotPasswordOtp = async (req, res) => {
   }
 };
 
-// Mobile OTP Forgot Password Flow (Step 2: Verify OTP)
+// Mobile or Email OTP Forgot Password Flow (Step 2: Verify OTP)
 exports.verifyForgotOtp = async (req, res) => {
   try {
-    const { phone, identifier, otp, role } = req.body || {};
-    const cleanPhone = String(phone || identifier || '').replace(/\D/g, '').slice(-10);
-    if (cleanPhone.length !== 10 || !otp) {
-      return res.status(400).json({ success: false, error: 'Mobile number and OTP are required.' });
+    const { phone, email, identifier, otp, role } = req.body || {};
+    const raw = String(identifier || email || phone || '').trim();
+    const isEmail = raw.includes('@');
+    const cleanPhone = !isEmail ? raw.replace(/\D/g, '').slice(-10) : '';
+
+    if ((!isEmail && cleanPhone.length !== 10) || !otp) {
+      return res.status(400).json({ success: false, error: 'Mobile number/email and OTP are required.' });
     }
 
-    if (isSuperAdminPortalRequest(role) && !isAuthorizedSuperAdminIdentifier(cleanPhone)) {
-      return res.status(403).json({ success: false, error: 'Unauthorized SuperAdmin mobile number.' });
+    if (isSuperAdminPortalRequest(role) && !isAuthorizedSuperAdminIdentifier(isEmail ? raw : cleanPhone)) {
+      return res.status(403).json({ success: false, error: 'Unauthorized SuperAdmin contact.' });
     }
 
-    const query = {
-      ...buildRoleFilter(role),
-      $or: [{ phone: cleanPhone }, { phone: '+91' + cleanPhone }, { phone: '91' + cleanPhone }]
-    };
-    const user = await User.findOne(query);
+    const contactFilter = isEmail
+      ? { email: { $regex: new RegExp(`^${raw}$`, 'i') } }
+      : { $or: [{ phone: cleanPhone }, { phone: '+91' + cleanPhone }, { phone: '91' + cleanPhone }] };
+
+    const user = await User.findOne({ ...buildRoleFilter(role), ...contactFilter });
     if (!user) {
       return res.status(404).json({ success: false, error: 'Account not found.' });
     }
@@ -930,17 +944,20 @@ exports.verifyForgotOtp = async (req, res) => {
   }
 };
 
-// Mobile OTP Forgot Password Flow (Step 3: Create & Confirm Password)
+// Mobile or Email OTP Forgot Password Flow (Step 3: Create & Confirm Password)
 exports.resetPasswordOtp = async (req, res) => {
   try {
-    const { phone, identifier, resetToken, password, role } = req.body || {};
-    const cleanPhone = String(phone || identifier || '').replace(/\D/g, '').slice(-10);
+    const { phone, email, identifier, resetToken, password, role } = req.body || {};
+    const raw = String(identifier || email || phone || '').trim();
+    const isEmail = raw.includes('@');
+    const cleanPhone = !isEmail ? raw.replace(/\D/g, '').slice(-10) : '';
+
     if (!resetToken || !password || String(password).length < 6) {
       return res.status(400).json({ success: false, error: 'Valid reset token and password (min 6 characters) are required.' });
     }
 
-    if (isSuperAdminPortalRequest(role) && !isAuthorizedSuperAdminIdentifier(cleanPhone)) {
-      return res.status(403).json({ success: false, error: 'Unauthorized SuperAdmin mobile number.' });
+    if (isSuperAdminPortalRequest(role) && !isAuthorizedSuperAdminIdentifier(isEmail ? raw : cleanPhone)) {
+      return res.status(403).json({ success: false, error: 'Unauthorized SuperAdmin contact.' });
     }
 
     const hashedToken = crypto.createHash('sha256').update(resetToken).digest('hex');

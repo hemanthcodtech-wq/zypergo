@@ -368,15 +368,17 @@ export default function LoginScreen({ role = 'Customer', partnerMode = null, onL
 
   const handleForgotSendOtp = async (e) => {
     e.preventDefault();
-    const clean = forgotPhone.replace(/\D/g, '').slice(-10);
-    if (clean.length !== 10) {
-      setError('Please enter a valid 10-digit mobile number.');
+    const raw = forgotPhone.trim();
+    const isEmail = raw.includes('@');
+    const clean = !isEmail ? raw.replace(/\D/g, '').slice(-10) : '';
+    if (!isEmail && clean.length !== 10) {
+      setError('Please enter a valid 10-digit mobile number or email address.');
       return;
     }
     setLoading(true);
     setError('');
     try {
-      await api.post('/auth/forgot-password-otp', { phone: clean, role });
+      await api.post('/auth/forgot-password-otp', { identifier: isEmail ? raw : clean, role });
       setForgotOtp('');
       setForgotStep('otp');
     } catch (err) {
@@ -388,16 +390,18 @@ export default function LoginScreen({ role = 'Customer', partnerMode = null, onL
 
   const handleForgotVerifyOtp = async (e) => {
     e.preventDefault();
-    const clean = forgotPhone.replace(/\D/g, '').slice(-10);
+    const raw = forgotPhone.trim();
+    const isEmail = raw.includes('@');
+    const clean = !isEmail ? raw.replace(/\D/g, '').slice(-10) : '';
     if (forgotOtp.trim().length < 4) {
-      setError('Please enter the 4-digit OTP sent to your mobile.');
+      setError('Please enter the 4-digit OTP.');
       return;
     }
     setLoading(true);
     setError('');
     try {
       const res = await api.post('/auth/verify-forgot-otp', {
-        phone: clean,
+        identifier: isEmail ? raw : clean,
         otp: forgotOtp.trim(),
         role
       });
@@ -424,20 +428,22 @@ export default function LoginScreen({ role = 'Customer', partnerMode = null, onL
       setError('Passwords do not match. Please re-enter carefully.');
       return;
     }
-    const clean = forgotPhone.replace(/\D/g, '').slice(-10);
+    const raw = forgotPhone.trim();
+    const isEmail = raw.includes('@');
+    const clean = !isEmail ? raw.replace(/\D/g, '').slice(-10) : '';
     setLoading(true);
     setError('');
     try {
       const res = await api.post('/auth/reset-password-otp', {
-        phone: clean,
+        identifier: isEmail ? raw : clean,
         resetToken: forgotResetToken,
         password: newPassword,
         role
       });
       if (res.data?.success) {
-        setIdentifier(clean);
+        setIdentifier(isEmail ? raw : clean);
         setPassword('');
-        setForgotSuccess('Password created/updated! Please sign in with your mobile number and new password.');
+        setForgotSuccess('Password created/updated! Please sign in with your new password.');
         setStep('input');
         setLoginMethod('password');
         setForgotStep('phone');
@@ -1347,8 +1353,7 @@ export default function LoginScreen({ role = 'Customer', partnerMode = null, onL
                       <button
                         type="button"
                         onClick={() => {
-                          const clean = identifier.replace(/\D/g, '').slice(-10);
-                          setForgotPhone(clean.length === 10 ? clean : '');
+                          setForgotPhone(identifier.trim());
                           setForgotStep('phone');
                           setForgotSuccess('');
                           setError('');
@@ -1608,13 +1613,13 @@ export default function LoginScreen({ role = 'Customer', partnerMode = null, onL
             <div className="space-y-4 animate-in fade-in">
               <div className="text-center">
                 <h3 className="text-sm font-black text-slate-900">
-                  {forgotStep === 'phone' ? 'Reset Password via Mobile OTP' : forgotStep === 'otp' ? 'Verify Mobile OTP' : 'Create New Password'}
+                  {forgotStep === 'phone' ? 'Reset Password via OTP' : forgotStep === 'otp' ? 'Verify OTP' : 'Create New Password'}
                 </h3>
                 <p className="text-[11px] text-slate-500 mt-0.5">
                   {forgotStep === 'phone'
-                    ? `Enter your authorized mobile number for ${currentConfig.portalName}`
+                    ? `Enter your authorized mobile number or email for ${currentConfig.portalName}`
                     : forgotStep === 'otp'
-                    ? `Enter the 4-digit OTP sent to +91 ${forgotPhone}`
+                    ? `Enter the 4-digit OTP sent to ${forgotPhone}`
                     : 'Create and confirm your new password'}
                 </p>
               </div>
@@ -1623,16 +1628,15 @@ export default function LoginScreen({ role = 'Customer', partnerMode = null, onL
                 <form onSubmit={handleForgotSendOtp} className="space-y-4">
                   <div>
                     <label className="block text-[10px] font-black text-slate-500 uppercase tracking-wider mb-1">
-                      Mobile Number
+                      Mobile Number or Email
                     </label>
                     <div className="relative">
                       <Phone className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" size={17} />
                       <input
-                        type="tel"
-                        maxLength={10}
+                        type="text"
                         value={forgotPhone}
-                        onChange={(e) => setForgotPhone(e.target.value.replace(/\D/g, '').slice(0, 10))}
-                        placeholder="Enter 10-digit mobile number"
+                        onChange={(e) => setForgotPhone(e.target.value)}
+                        placeholder="Enter 10-digit mobile or email"
                         className={`w-full pl-10 pr-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl focus:bg-white ${currentConfig.focusRingClass} outline-none font-semibold text-xs text-slate-900 transition-all`}
                         required
                       />
@@ -1640,7 +1644,7 @@ export default function LoginScreen({ role = 'Customer', partnerMode = null, onL
                   </div>
                   <button
                     type="submit"
-                    disabled={loading || forgotPhone.length < 10}
+                    disabled={loading || forgotPhone.trim().length < 5}
                     className={`w-full font-black py-3 rounded-xl shadow-md active:scale-[0.98] disabled:opacity-50 flex items-center justify-center gap-2 text-sm transition-all cursor-pointer ${currentConfig.btnClass}`}
                   >
                     {loading ? 'Sending OTP...' : 'Send OTP'}
