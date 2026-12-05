@@ -111,14 +111,14 @@ export default function SignupScreen({ role = 'Customer', initialMode = null, on
   };
 
   const vehicleOptions = [
-    { id: 'Scooter', name: 'Scooter', capacity: 'Up to 20 kg', image: VEHICLE_IMAGES.scooter },
-    { id: 'Mini 3W', name: 'Mini 3W', capacity: 'Up to 90 kg', image: VEHICLE_IMAGES.mini3w },
-    { id: '3 Wheeler', name: '3 Wheeler', capacity: 'Up to 500 kg', image: VEHICLE_IMAGES.threeWheeler },
-    { id: 'Tata Ace', name: 'Tata Ace', capacity: 'Up to 750 kg', image: VEHICLE_IMAGES.tataAce },
-    { id: 'Pickup 8ft', name: 'Pickup 8ft', capacity: 'Up to 1200 kg', image: VEHICLE_IMAGES.pickup8ft },
-    { id: 'Pickup 9ft', name: 'Pickup 9ft', capacity: 'Up to 1700 kg', image: VEHICLE_IMAGES.pickup9ft },
-    { id: '14ft Truck', name: '14ft Truck', capacity: 'Up to 2500 kg', image: VEHICLE_IMAGES.truck14ft },
-    { id: '17ft Truck', name: '17ft Truck', capacity: 'Up to 4000 kg', image: VEHICLE_IMAGES.truck17ft }
+    { id: 'Scooter', name: 'Scooter', capacity: 'Up to 20 kg', image: VEHICLE_IMAGES['bike.png'] },
+    { id: 'Mini 3W', name: 'Mini 3W', capacity: 'Up to 90 kg', image: VEHICLE_IMAGES['miniAuto.png'] },
+    { id: '3 Wheeler', name: '3 Wheeler', capacity: 'Up to 500 kg', image: VEHICLE_IMAGES['3 wheeler.png'] },
+    { id: 'Tata Ace', name: 'Tata Ace', capacity: 'Up to 750 kg', image: VEHICLE_IMAGES['tataace.png'] },
+    { id: 'Pickup 8ft', name: 'Pickup 8ft', capacity: 'Up to 1200 kg', image: VEHICLE_IMAGES['pickup8ft.png'] },
+    { id: 'Pickup 9ft', name: 'Pickup 9ft', capacity: 'Up to 1700 kg', image: VEHICLE_IMAGES['9ft.png'] },
+    { id: '14ft Truck', name: '14ft Truck', capacity: 'Up to 2500 kg', image: VEHICLE_IMAGES['14ft.png'] },
+    { id: '17ft Truck', name: '17ft Truck', capacity: 'Up to 4000 kg', image: VEHICLE_IMAGES['17ft.png'] }
   ];
 
   const handleFileUpload = async (e, field) => {
