@@ -2,48 +2,15 @@
 
 const STORAGE_KEY = 'zypergo_rider_notifications';
 
-const DEFAULT_RIDER_NOTIFICATIONS = [
-  {
-    id: 'rd-notif-1',
-    title: '💰 ₹3,473 Credited to Wallet',
-    message: 'Delivery payout for Order #ZYP58832669 has been credited directly to your partner wallet.',
-    type: 'wallet_credit',
-    amount: 3473,
-    time: 'Today, 10:45 AM',
-    timestamp: Date.now() - 3600000,
-    unread: true
-  },
-  {
-    id: 'rd-notif-2',
-    title: '🏦 Withdrawal of ₹2,500 Initiated',
-    message: 'Payout request sent via Razorpay X to your bank account / UPI. Reference ID: WDL-92810.',
-    type: 'wallet_debit',
-    amount: 2500,
-    time: 'Yesterday, 06:15 PM',
-    timestamp: Date.now() - 86400000,
-    unread: false
-  },
-  {
-    id: 'rd-notif-3',
-    title: '⭐ Peak Incentive Bonus +₹150',
-    message: 'Congratulations! You unlocked the weekend rush bonus for completing 5 peak deliveries.',
-    type: 'bonus',
-    amount: 150,
-    time: 'Yesterday, 01:20 PM',
-    timestamp: Date.now() - 100000000,
-    unread: false
-  }
-];
-
 export function getRiderNotifications() {
   try {
     const data = localStorage.getItem(STORAGE_KEY);
     if (data) {
       const parsed = JSON.parse(data);
-      if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+      if (Array.isArray(parsed)) return parsed;
     }
   } catch (e) {}
-  return DEFAULT_RIDER_NOTIFICATIONS;
+  return [];
 }
 
 export function saveRiderNotifications(notifications) {

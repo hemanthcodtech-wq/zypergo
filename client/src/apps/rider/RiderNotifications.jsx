@@ -185,16 +185,6 @@ export default function RiderNotifications() {
     setNotifications(updated);
   };
 
-  const handleSimulateCredit = () => {
-    const randomAmount = Math.floor(Math.random() * 400) + 150;
-    addRiderNotification({
-      title: `💰 ₹${randomAmount} Credited to Wallet`,
-      message: `Completed order trip payout has been safely added to your balance.`,
-      type: 'wallet_credit',
-      amount: randomAmount
-    });
-  };
-
   const isPrefix = window.location.pathname.startsWith('/rider');
   const base = isPrefix ? '/rider' : '';
 
@@ -276,14 +266,6 @@ export default function RiderNotifications() {
                 When trips are completed, wallet money is credited, or payouts are withdrawn, real-time alerts will appear here and on your device status bar.
               </p>
             </div>
-            <button
-              type="button"
-              onClick={handleSimulateCredit}
-              className="mt-3 flex items-center gap-2 text-xs font-black text-[#D97706] bg-white border border-amber-200 px-4 py-2.5 rounded-xl shadow-xs hover:bg-amber-50 active:scale-95 transition-all cursor-pointer"
-            >
-              <PlusCircle size={15} />
-              <span>Simulate Wallet Credit (+₹250)</span>
-            </button>
           </div>
         )}
       </div>

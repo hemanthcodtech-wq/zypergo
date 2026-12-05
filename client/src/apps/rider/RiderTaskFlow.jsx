@@ -65,7 +65,7 @@ export default function RiderTaskFlow({ activeJob, onCompleteJob }) {
   };
 
   const updateStatus = async (status, isComplete = false) => {
-    if (status === 'Rider On the Way' || status === 'Out for Delivery') {
+    if (status === 'Rider On the Way' || status === 'In Transit' || status === 'Out for Delivery') {
       pushInstantCaptainLocation(activeJob?._id);
     }
     setLoading(true);
@@ -106,7 +106,7 @@ export default function RiderTaskFlow({ activeJob, onCompleteJob }) {
           // Progress task step based on standard flow
           if (status === 'Arrived at Pickup') setTaskStep(2);
           if (status === 'Picked Up') setTaskStep(4);
-          if (status === 'In Transit' || status === 'Out for Delivery') setTaskStep(5);
+          if (status === 'Out for Delivery') setTaskStep(5);
           setOtp(''); // reset OTP for drop
           setCash(''); // reset cash
           setShowExceptionModal(false);
@@ -478,6 +478,7 @@ export default function RiderTaskFlow({ activeJob, onCompleteJob }) {
 
                 <button 
                   onClick={() => {
+                    updateStatus('In Transit');
                     openTurnByTurnNavigation({
                       lat: isHubDrop ? activeJob.metadata?.sourceHub?.lat : activeJob.dropLocation?.lat,
                       lng: isHubDrop ? activeJob.metadata?.sourceHub?.lng : activeJob.dropLocation?.lng,
@@ -485,21 +486,21 @@ export default function RiderTaskFlow({ activeJob, onCompleteJob }) {
                       orderId: activeJob._id,
                       orderNumber: activeJob.trackingId || activeJob._id?.slice(-6)?.toUpperCase(),
                       customerName: activeJob.receiver?.name || activeJob.customerName || 'Customer',
-                      status: activeJob.status || 'Out for Delivery'
+                      status: 'In Transit'
                     });
                   }}
-                  className="w-full bg-blue-600 hover:bg-blue-700 text-white font-black py-4 rounded-2xl text-base flex justify-center items-center gap-2 mb-3 shadow-md transition-all active:scale-[0.98] cursor-pointer"
+                  className="w-full bg-blue-600 hover:bg-blue-700 text-white font-black py-4 rounded-2xl text-sm sm:text-base flex justify-center items-center gap-2 mb-3 shadow-md transition-all active:scale-[0.98] cursor-pointer"
                 >
                   <Navigation size={18} />
-                  <span>START RIDE TO DROP (GOOGLE MAPS)</span>
+                  <span>START TO DELIVERY LOCATION</span>
                 </button>
 
                 <button 
                   onClick={() => updateStatus('Out for Delivery')} 
                   disabled={loading}
-                  className="w-full bg-gradient-to-r from-[#0F172A] to-slate-800 text-white font-black py-4 rounded-2xl text-base flex justify-center items-center gap-2 mb-4 shadow-[0_8px_20px_-6px_rgba(15,23,42,0.5)] hover:shadow-[0_12px_25px_-6px_rgba(15,23,42,0.6)] hover:-translate-y-0.5 transition-all disabled:opacity-50 cursor-pointer"
+                  className="w-full bg-gradient-to-r from-[#0F172A] to-slate-800 text-white font-black py-4 rounded-2xl text-sm sm:text-base flex justify-center items-center gap-2 mb-4 shadow-[0_8px_20px_-6px_rgba(15,23,42,0.5)] hover:shadow-[0_12px_25px_-6px_rgba(15,23,42,0.6)] hover:-translate-y-0.5 transition-all disabled:opacity-50 cursor-pointer"
                 >
-                  <span>Mark 'Arrived at Drop'</span> <ArrowRight size={18}/>
+                  <span>REACHED DELIVERY LOCATION</span> <ArrowRight size={18}/>
                 </button>
                 
                 <button 
@@ -581,9 +582,9 @@ export default function RiderTaskFlow({ activeJob, onCompleteJob }) {
                 <button 
                   onClick={() => updateStatus(isHubDrop ? 'Source Hub Received' : 'Delivered', true)} 
                   disabled={loading}
-                  className="w-full bg-gradient-to-r from-emerald-500 to-green-600 text-white font-black py-4.5 rounded-2xl text-lg flex justify-center items-center gap-2 shadow-[0_8px_20px_-6px_rgba(16,185,129,0.5)] hover:shadow-[0_12px_25px_-6px_rgba(16,185,129,0.6)] hover:-translate-y-1 transition-all disabled:opacity-50"
+                  className="w-full bg-gradient-to-r from-emerald-500 to-green-600 text-white font-black py-4.5 rounded-2xl text-lg flex justify-center items-center gap-2 shadow-[0_8px_20px_-6px_rgba(16,185,129,0.5)] hover:shadow-[0_12px_25px_-6px_rgba(16,185,129,0.6)] hover:-translate-y-1 transition-all disabled:opacity-50 cursor-pointer"
                 >
-                  Complete Job <CheckCircle size={20}/>
+                  <span>{isHubDrop ? 'COMPLETE HUB HANDOVER' : 'DELIVERED PARCEL'}</span> <CheckCircle size={20}/>
                 </button>
               </div>
             )}

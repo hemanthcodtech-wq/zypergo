@@ -6,6 +6,7 @@ import 'leaflet/dist/leaflet.css';
 import L from 'leaflet';
 import { io } from 'socket.io-client';
 import api from '../../api';
+import { addCustomerNotification } from '../../utils/customerNotificationService';
 import { createLiveVehicleMarkerIcon, getVehicleConfig } from '../../utils/mapVehicleIcons';
 import SmoothVehicleMarker from '../../components/common/SmoothVehicleMarker';
 
@@ -136,6 +137,64 @@ export default function TrackingTimeline() {
     }
   }, []);
 
+  const notifyStatusOnce = (status, bObj) => {
+    const idKey = bObj?.trackingId || bObj?._id || trackingId;
+    if (!idKey || !status) return;
+    const storageKey = `zypergo_notified_${idKey}_${status}`;
+    try {
+      if (sessionStorage.getItem(storageKey)) return;
+      sessionStorage.setItem(storageKey, '1');
+    } catch (e) {}
+
+    const captainName = bObj?.currentRider?.name || bObj?.assignedRider?.name || 'Your ZyperGo Captain';
+    const map = {
+      'Rider Assigned': {
+        title: 'Captain Accepted Your Booking!',
+        message: `${captainName} accepted your booking #${idKey}.`,
+        type: 'accepted',
+      },
+      'Rider On the Way': {
+        title: 'Captain Started to Pickup!',
+        message: `${captainName} is on the way to your pickup location.`,
+        type: 'order',
+      },
+      'Arrived at Pickup': {
+        title: 'Captain Arrived at Pickup!',
+        message: `${captainName} has arrived at your pickup location. Share OTP to start trip.`,
+        type: 'arrived',
+      },
+      'Picked Up': {
+        title: 'Captain Started to Delivery Location!',
+        message: `Your parcel (#${idKey}) is picked up and heading to the delivery location.`,
+        type: 'order',
+      },
+      'In Transit': {
+        title: 'Captain Started to Delivery Location!',
+        message: `Your parcel (#${idKey}) is on the way to the delivery location.`,
+        type: 'order',
+      },
+      'Out for Delivery': {
+        title: 'Captain Reached Delivery Location!',
+        message: `${captainName} has reached the delivery location. Share delivery OTP to receive your parcel.`,
+        type: 'arrived',
+      },
+      'Delivered': {
+        title: 'Parcel Delivered Successfully!',
+        message: `Your parcel (#${idKey}) has been delivered successfully. Thank you for choosing ZyperGo!`,
+        type: 'delivered',
+      },
+    };
+    const cfg = map[status];
+    if (cfg) {
+      addCustomerNotification({
+        title: cfg.title,
+        message: cfg.message,
+        type: cfg.type,
+        orderId: bObj?._id || idKey,
+      });
+    }
+  };
+
   const fetchBooking = () => {
     if (!trackingId) return;
     api.get(`/bookings/${trackingId}`)
@@ -143,6 +202,9 @@ export default function TrackingTimeline() {
         if (res.data && res.data.data) {
           const b = res.data.data;
           setBooking(b);
+          if (b.status && b.status !== 'Pending') {
+            notifyStatusOnce(b.status, b);
+          }
           // Seed rider location from populated booking if not already streaming
           const rObj = b.currentRider || b.assignedRider;
           if (rObj?.riderDetails?.currentLocation?.lat) {
@@ -248,6 +310,9 @@ export default function TrackingTimeline() {
       socket.on('rider_assigned', (data) => {
         if (data?.booking) {
           setBooking(data.booking);
+          notifyStatusOnce('Rider Assigned', data.booking);
+        } else {
+          notifyStatusOnce('Rider Assigned', { trackingId, currentRider: data?.rider });
         }
         const r = data?.rider || data?.currentRider || data?.booking?.currentRider || data?.booking?.assignedRider;
         if (r?.riderDetails?.currentLocation?.lat) {
@@ -266,6 +331,7 @@ export default function TrackingTimeline() {
       socket.on('order_status_update', (data) => {
         if (data?.booking) {
           setBooking(data.booking);
+          notifyStatusOnce(data.booking.status, data.booking);
           const b = data.booking;
           const r = b.currentRider || b.assignedRider;
           if (r?.riderDetails?.currentLocation?.lat && r?.riderDetails?.currentLocation?.lng) {
@@ -285,6 +351,7 @@ export default function TrackingTimeline() {
           }
         } else if (data?.status) {
           setBooking(prev => prev ? { ...prev, status: data.status } : prev);
+          notifyStatusOnce(data.status, { trackingId });
         }
         fetchBooking();
       });

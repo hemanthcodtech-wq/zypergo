@@ -1,13 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ArrowLeft, Bell, BellRing, Users, Star, Trash2, CheckCheck, RefreshCw } from 'lucide-react';
-
-const INITIAL_NOTIFICATIONS = [
-  { id: 'notif-1', title: 'Your order #ZP123456 is out for delivery.', time: '13 JUN, 09:30 AM', iconType: 'bellring', unread: true },
-  { id: 'notif-2', title: 'Your order #ZP123456 is in transit.', time: '12 JUN, 03:45 PM', iconType: 'bell', unread: true },
-  { id: 'notif-3', title: 'Pickup scheduled for order #ZP123457', time: '12 JUN, 11:00 AM', iconType: 'users', unread: true },
-  { id: 'notif-4', title: 'Offer: 20% OFF on next 3 orders!', time: '10 JUN, 09:15 AM', iconType: 'star', unread: false },
-];
+import { ArrowLeft, Bell, BellRing, Users, Star, Trash2, CheckCheck } from 'lucide-react';
+import { getCustomerNotifications, saveCustomerNotifications } from '../../utils/customerNotificationService';
 
 function getIcon(type) {
   switch (type) {
@@ -112,6 +106,11 @@ function SwipeableNotificationItem({ notif, onDelete, onMarkRead }) {
             <p className={`text-sm leading-snug mb-1 truncate sm:whitespace-normal ${notif.unread ? 'font-black text-slate-900' : 'font-bold text-slate-700'}`}>
               {notif.title}
             </p>
+            {notif.message && notif.message !== notif.title && (
+              <p className="text-xs text-slate-500 font-medium mb-1 leading-snug">
+                {notif.message}
+              </p>
+            )}
             <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wide">
               {notif.time}
             </p>
@@ -136,21 +135,21 @@ function SwipeableNotificationItem({ notif, onDelete, onMarkRead }) {
 export default function CustomerNotifications() {
   const navigate = useNavigate();
 
-  const [notifications, setNotifications] = useState(() => {
-    try {
-      const stored = localStorage.getItem('zypergo_customer_notifications');
-      if (stored) {
-        return JSON.parse(stored);
-      }
-    } catch (e) {}
-    return INITIAL_NOTIFICATIONS;
-  });
+  const [notifications, setNotifications] = useState(() => getCustomerNotifications());
+
+  useEffect(() => {
+    const sync = () => setNotifications(getCustomerNotifications());
+    window.addEventListener('zypergo_customer_notifications_changed', sync);
+    window.addEventListener('storage', sync);
+    return () => {
+      window.removeEventListener('zypergo_customer_notifications_changed', sync);
+      window.removeEventListener('storage', sync);
+    };
+  }, []);
 
   const saveNotifications = (newList) => {
     setNotifications(newList);
-    try {
-      localStorage.setItem('zypergo_customer_notifications', JSON.stringify(newList));
-    } catch (e) {}
+    saveCustomerNotifications(newList);
   };
 
   const handleDelete = (id) => {
@@ -171,10 +170,6 @@ export default function CustomerNotifications() {
   const handleMarkRead = (id) => {
     const updated = notifications.map(n => n.id === id ? { ...n, unread: false } : n);
     saveNotifications(updated);
-  };
-
-  const handleRestoreDemo = () => {
-    saveNotifications(INITIAL_NOTIFICATIONS);
   };
 
   const unreadCount = notifications.filter(n => n.unread).length;
@@ -246,16 +241,9 @@ export default function CustomerNotifications() {
             <div>
               <h3 className="text-base font-black text-slate-800">No Notifications</h3>
               <p className="text-xs text-slate-500 mt-1 max-w-xs">
-                You're all caught up! Orders, delivery updates, and promotional offers will show up here.
+                You're all caught up! Orders and live delivery updates will show up here.
               </p>
             </div>
-            <button
-              onClick={handleRestoreDemo}
-              className="mt-3 flex items-center gap-2 text-xs font-black text-[#006D77] bg-white border border-teal-200 px-4 py-2 rounded-xl shadow-xs hover:bg-teal-50 active:scale-95 transition-all cursor-pointer"
-            >
-              <RefreshCw size={13} />
-              <span>Reset Sample Alerts</span>
-            </button>
           </div>
         )}
       </div>

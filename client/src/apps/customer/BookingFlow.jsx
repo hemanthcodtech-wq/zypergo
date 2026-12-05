@@ -23,6 +23,7 @@ let DefaultIcon = L.icon({
 });
 L.Marker.prototype.options.icon = DefaultIcon;
 import api from '../../api';
+import { addCustomerNotification } from '../../utils/customerNotificationService';
 import { reverseGeocode, searchPlaces, forwardGeocode } from '../../utils/locationService';
 import { createLiveVehicleMarkerIcon, getVehicleConfig } from '../../utils/mapVehicleIcons';
 import { sanitizeDigits, handleNumericKeyDown } from '../../utils/inputValidation';
@@ -370,6 +371,20 @@ export default function BookingFlow() {
       });
 
       socket.on('rider_assigned', (data) => {
+        const trackIdForNotif = data?.booking?.trackingId || data?.trackingId || trackingId;
+        const riderName = data?.rider?.name || data?.booking?.currentRider?.name || 'ZyperGo Captain';
+        try {
+          const notifKey = `zypergo_notified_${trackIdForNotif}_Rider Assigned`;
+          if (!sessionStorage.getItem(notifKey)) {
+            sessionStorage.setItem(notifKey, '1');
+            addCustomerNotification({
+              title: 'Captain Accepted Your Booking!',
+              message: `${riderName} accepted your booking #${trackIdForNotif || ''} and is heading to pickup.`,
+              type: 'accepted',
+              orderId: data?.booking?._id || trackIdForNotif,
+            });
+          }
+        } catch (e) {}
         if (data?.booking) {
           setLiveBookingState(data.booking);
           setBookingResult(data.booking);
@@ -846,6 +861,14 @@ export default function BookingFlow() {
 
       const response = await api.post('/bookings', payload);
       const createdBooking = response.data.data;
+      try {
+        addCustomerNotification({
+          title: 'Order Confirmed!',
+          message: `Your booking #${createdBooking?.trackingId || ''} is confirmed. Finding a nearby ZyperGo Captain.`,
+          type: 'order',
+          orderId: createdBooking?._id || createdBooking?.trackingId,
+        });
+      } catch (e) {}
       if (createdBooking?.pickupOtp && currentUser && !currentUser.pickupOtp) {
         const updatedUser = { ...currentUser, pickupOtp: createdBooking.pickupOtp };
         localStorage.setItem('zypergo_user', JSON.stringify(updatedUser));

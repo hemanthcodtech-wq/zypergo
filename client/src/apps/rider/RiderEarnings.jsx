@@ -108,22 +108,6 @@ export default function RiderEarnings({ user, onLogout }) {
     }
   };
 
-  const handleSimulateTripCredit = () => {
-    const tripCredit = 350;
-    const nextBal = walletBalance + tripCredit;
-    setLocalBalance(nextBal);
-    setPayoutNotice({
-      type: 'success',
-      text: `Order trip payout of ₹${tripCredit} credited to wallet.`
-    });
-    addRiderNotification({
-      title: `💰 ₹${tripCredit} Credited to Wallet`,
-      message: `Completed order payout successfully added to your wallet balance.`,
-      type: 'wallet_credit',
-      amount: tripCredit
-    });
-  };
-
   useEffect(() => {
     if (user?._id) {
       api.get(`/rider/history?userId=${user._id}`)
@@ -193,18 +177,8 @@ export default function RiderEarnings({ user, onLogout }) {
               <p className="text-[10px] font-black text-amber-400 uppercase tracking-widest">Available Balance</p>
               <h2 className="text-3xl font-black text-white tracking-tight mt-0.5">₹{walletBalance.toLocaleString()}</h2>
             </div>
-            <div className="flex items-center gap-2">
-              <button 
-                type="button"
-                onClick={handleSimulateTripCredit}
-                className="px-2.5 py-1.5 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/40 text-emerald-300 font-black text-[10px] flex items-center gap-1 active:scale-95 transition-all cursor-pointer shadow-xs"
-                title="Simulate receiving order earnings in wallet"
-              >
-                +₹350 Earning
-              </button>
-              <div className="w-10 h-10 bg-white/10 backdrop-blur-md rounded-2xl flex items-center justify-center border border-white/10">
-                <Wallet size={20} className="text-amber-400" />
-              </div>
+            <div className="w-10 h-10 bg-white/10 backdrop-blur-md rounded-2xl flex items-center justify-center border border-white/10">
+              <Wallet size={20} className="text-amber-400" />
             </div>
           </div>
 
@@ -307,27 +281,10 @@ export default function RiderEarnings({ user, onLogout }) {
                 );
               })
             ) : (
-              [
-                { id: '1', title: 'Door Delivery - Madhapur', time: 'Today, 2:30 PM', amt: 120 },
-                { id: '2', title: 'Parcel Pickup - Banjara Hills', time: 'Today, 11:15 AM', amt: 95 },
-                { id: '3', title: 'Express Delivery - Kukatpally', time: 'Yesterday', amt: 160 },
-              ].map((item) => (
-                <div key={item.id} className="p-3 flex items-center justify-between hover:bg-slate-50 transition-colors">
-                  <div className="flex items-center gap-2.5">
-                    <div className="w-8 h-8 bg-emerald-50 text-emerald-600 rounded-xl flex items-center justify-center shrink-0">
-                      <CheckCircle2 size={16} />
-                    </div>
-                    <div>
-                      <h4 className="text-xs font-black text-slate-900">{item.title}</h4>
-                      <p className="text-[10px] text-slate-400 font-medium">{item.time}</p>
-                    </div>
-                  </div>
-                  <div className="text-right">
-                    <span className="font-black text-emerald-600 text-xs">+₹{item.amt}</span>
-                    <p className="text-[9px] text-slate-400 font-bold uppercase">Credited</p>
-                  </div>
-                </div>
-              ))
+              <div className="p-6 text-center">
+                <p className="text-xs font-bold text-slate-500">No completed deliveries yet</p>
+                <p className="text-[11px] text-slate-400 mt-1">Your real trip earnings will appear here once you complete orders.</p>
+              </div>
             )}
           </div>
         </div>

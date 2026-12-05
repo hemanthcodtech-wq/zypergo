@@ -53,11 +53,31 @@ export default function CustomerDashboard() {
       const stored = localStorage.getItem('zypergo_customer_notifications');
       if (stored) {
         const parsed = JSON.parse(stored);
-        return parsed.filter(n => n.unread).length;
+        return Array.isArray(parsed) ? parsed.filter(n => n.unread).length : 0;
       }
     } catch (e) {}
-    return 3;
+    return 0;
   });
+
+  useEffect(() => {
+    const syncUnread = (e) => {
+      if (typeof e?.detail?.count === 'number') {
+        setUnreadNotifCount(e.detail.count);
+        return;
+      }
+      try {
+        const stored = localStorage.getItem('zypergo_customer_notifications');
+        const parsed = stored ? JSON.parse(stored) : [];
+        setUnreadNotifCount(Array.isArray(parsed) ? parsed.filter(n => n.unread).length : 0);
+      } catch (err) {}
+    };
+    window.addEventListener('zypergo_customer_notifications_changed', syncUnread);
+    window.addEventListener('storage', syncUnread);
+    return () => {
+      window.removeEventListener('zypergo_customer_notifications_changed', syncUnread);
+      window.removeEventListener('storage', syncUnread);
+    };
+  }, []);
   
   // User GPS coordinates (Defaults to Hyderabad, updates via GPS)
   const [userCoords, setUserCoords] = useState([17.3850, 78.4867]);

@@ -14,11 +14,22 @@ import {
   Image,
   Animated,
   ToastAndroid,
-  Vibration
+  Vibration,
+  Platform,
+  PermissionsAndroid
 } from 'react-native';
 import { WebView } from 'react-native-webview';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { GoogleSignin, statusCodes } from '@react-native-google-signin/google-signin';
+import * as Notifications from 'expo-notifications';
+
+Notifications.setNotificationHandler({
+  handleNotification: async () => ({
+    shouldShowAlert: true,
+    shouldPlaySound: true,
+    shouldSetBadge: true,
+  }),
+});
 
 const GOOGLE_WEB_CLIENT_ID = '435325462650-2ormagrttrufcs8o7d87qqhcdub4n81t.apps.googleusercontent.com';
 
@@ -72,6 +83,30 @@ export default function App() {
     }, 3500);
 
     return () => clearTimeout(timer);
+  }, []);
+
+  // Setup Android notification channel & request POST_NOTIFICATIONS permission
+  useEffect(() => {
+    (async () => {
+      try {
+        if (Platform.OS === 'android') {
+          if (Platform.Version >= 33) {
+            await PermissionsAndroid.request(PermissionsAndroid.PERMISSIONS.POST_NOTIFICATIONS);
+          }
+          await Notifications.setNotificationChannelAsync('zypergo_customer_orders', {
+            name: 'Order Updates',
+            importance: Notifications.AndroidImportance.MAX,
+            vibrationPattern: [0, 300, 150, 300],
+            lightColor: '#006D77',
+            sound: 'default',
+          });
+        }
+        const { status } = await Notifications.getPermissionsAsync();
+        if (status !== 'granted') {
+          await Notifications.requestPermissionsAsync();
+        }
+      } catch (e) {}
+    })();
   }, []);
 
   // 2. Load saved custom URL if any
@@ -173,6 +208,22 @@ export default function App() {
         handleNativeGoogleSignIn();
         return;
       }
+      if (data?.type === 'CUSTOMER_NOTIFICATION') {
+        (async () => {
+          try {
+            await Notifications.scheduleNotificationAsync({
+              content: {
+                title: data.title || 'ZyperGo Update',
+                body: data.body || '',
+                sound: 'default',
+                data: data.data || {},
+              },
+              trigger: null,
+            });
+          } catch (err) {}
+        })();
+        return;
+      }
       if (data?.type === 'CAPTAIN_ARRIVED_NOTIFICATION') {
         try {
           if (Vibration && Vibration.vibrate) {
@@ -185,6 +236,14 @@ export default function App() {
               ToastAndroid.TOP
             );
           }
+          Notifications.scheduleNotificationAsync({
+            content: {
+              title: 'Captain Arrived at Pickup!',
+              body: 'Your ZyperGo Captain is waiting at your pickup location.',
+              sound: 'default',
+            },
+            trigger: null,
+          }).catch(() => {});
         } catch (err) {}
         return;
       }
