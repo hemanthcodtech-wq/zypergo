@@ -99,63 +99,6 @@ export default function CustomerSettings() {
           </div>
         </motion.div>
 
-        {/* Security */}
-        <motion.div 
-          initial={{ opacity: 0, y: 10 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.1 }}
-          className="bg-white rounded-3xl border border-slate-100 p-6 shadow-sm"
-        >
-          <div className="flex items-center gap-3 mb-6">
-            <div className="w-12 h-12 bg-teal-50 rounded-2xl flex items-center justify-center text-[#006D77]">
-              <Lock size={24} />
-            </div>
-            <div>
-              <h2 className="text-lg font-black text-slate-900">Security</h2>
-              <p className="text-xs font-bold text-slate-500">Update your password</p>
-            </div>
-          </div>
-          
-          <form onSubmit={handleUpdatePassword} className="space-y-4">
-            <div>
-              <label className="block text-xs font-bold text-slate-500 uppercase tracking-widest mb-1.5">Current Password</label>
-              <input 
-                type="password" 
-                required
-                value={passwordForm.current}
-                onChange={(e) => setPasswordForm({...passwordForm, current: e.target.value})}
-                placeholder="••••••••" 
-                className="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl focus:border-[#006D77] outline-none text-sm font-bold text-slate-800 transition-all" 
-              />
-            </div>
-            <div>
-              <label className="block text-xs font-bold text-slate-500 uppercase tracking-widest mb-1.5">New Password</label>
-              <input 
-                type="password" 
-                required
-                value={passwordForm.new}
-                onChange={(e) => setPasswordForm({...passwordForm, new: e.target.value})}
-                placeholder="••••••••" 
-                className="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl focus:border-[#006D77] outline-none text-sm font-bold text-slate-800 transition-all" 
-              />
-            </div>
-            
-            {passwordSuccess && (
-              <div className="flex items-center gap-2 text-emerald-600 bg-emerald-50 p-3 rounded-xl border border-emerald-100">
-                 <CheckCircle2 size={16} /> <span className="text-xs font-bold">Password updated successfully!</span>
-              </div>
-            )}
-
-            <button 
-              type="submit"
-              disabled={isUpdatingPassword}
-              className="w-full bg-[#006D77] hover:bg-[#005a62] text-white py-3.5 rounded-xl font-black text-sm transition-all active:scale-95 disabled:opacity-70 flex justify-center items-center gap-2 shadow-[0_8px_20px_-6px_rgba(0,109,119,0.5)]"
-            >
-              {isUpdatingPassword ? <Loader2 size={18} className="animate-spin" /> : 'Update Password'}
-            </button>
-          </form>
-        </motion.div>
-
         {/* Logout Session */}
         <div className="pt-1">
           <button 

@@ -901,13 +901,6 @@ export default function CustomerProfile({ defaultView = null }) {
             onClick={() => setActiveView('rateCard')} 
           />
 
-          {/* 6. Settings */}
-          <OptionRow 
-            icon={<Settings size={18} strokeWidth={2.4} />} 
-            label="Settings" 
-            onClick={() => navigate(`${base}/settings`)} 
-          />
-
           {/* 7. Help & Support */}
           <OptionRow 
             icon={<HelpCircle size={18} strokeWidth={2.4} />} 
