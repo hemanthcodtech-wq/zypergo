@@ -136,35 +136,8 @@ export default function AdminDashboard() {
 
       </div>
 
-      {/* Bottom Section: Map & Alerts */}
-      <div className="grid grid-cols-1 xl:grid-cols-3 gap-6">
-        
-        {/* Live Map Placeholder */}
-        <div className="xl:col-span-2 bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden flex flex-col">
-          <div className="p-4 border-b border-slate-100 flex justify-between items-center bg-slate-50">
-            <h3 className="font-bold text-slate-900 text-sm uppercase tracking-wider flex items-center gap-2">
-              <MapIcon size={16} className="text-[#006D77]"/> Live Operations Map
-            </h3>
-            <span className="flex items-center gap-2 text-xs font-bold text-emerald-600 bg-emerald-100 px-2 py-1 rounded">
-              <div className="w-2 h-2 bg-emerald-500 rounded-full animate-pulse"></div> Live
-            </span>
-          </div>
-          <div className="flex-1 min-h-[300px] bg-slate-100 relative">
-            <div className="absolute inset-0 opacity-40 bg-[url('https://maps.googleapis.com/maps/api/staticmap?center=20.5937,78.9629&zoom=5&size=800x400&maptype=roadmap&style=feature:all|element:labels.text.fill|color:0x9ca3af&style=feature:all|element:labels.text.stroke|color:0xf3f4f6&style=feature:landscape|element:all|color:0xf3f4f6&style=feature:road|element:all|color:0xffffff&style=feature:water|element:all|color:0xe5e7eb')] bg-cover bg-center"></div>
-            
-            <div className="absolute inset-0 flex items-center justify-center">
-              <div className="bg-white/90 backdrop-blur-sm p-6 rounded-2xl shadow-xl text-center max-w-sm border border-slate-200">
-                <MapIcon size={48} className="text-slate-300 mx-auto mb-4" />
-                <h4 className="font-bold text-slate-800 text-lg mb-2">Live Map View</h4>
-                <p className="text-slate-500 text-sm mb-4">Integrate with Google Maps API or Mapbox to track riders, partners, and active routes in real-time.</p>
-                <Link to="/live-map" className="inline-block bg-[#006D77] text-white px-6 py-2 rounded-lg font-bold text-sm shadow-md hover:bg-[#00585f]">
-                  Open Full Map
-                </Link>
-              </div>
-            </div>
-          </div>
-        </div>
-
+      {/* Bottom Section: Alerts */}
+      <div className="grid grid-cols-1 gap-6">
         {/* Alerts & Exceptions */}
         <div className="bg-white rounded-xl shadow-sm border border-slate-200 p-6 flex flex-col h-full">
           <div className="flex justify-between items-center mb-6">
