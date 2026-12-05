@@ -8,6 +8,7 @@ const pricingController = require('../controllers/pricingController');
 
 router.post('/', bookingController.createBooking);
 router.post('/estimate', pricingController.calculatePrice);
+router.get('/resolve-map-link', bookingController.resolveMapLink);
 router.get('/my-shipments', bookingController.getMyBookings);
 router.get('/my-bookings', bookingController.getMyBookings);
 router.get('/:id', bookingController.getBookingDetails);

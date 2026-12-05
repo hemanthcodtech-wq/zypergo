@@ -463,3 +463,46 @@ exports.cancelBooking = async (req, res) => {
     res.status(500).json({ success: false, error: 'Failed to cancel booking' });
   }
 };
+
+exports.resolveMapLink = async (req, res) => {
+  try {
+    const rawUrl = String(req.query.url || '').trim();
+    if (!rawUrl) {
+      return res.status(400).json({ success: false, error: 'URL is required' });
+    }
+    let parsed;
+    try {
+      parsed = new URL(rawUrl);
+    } catch (e) {
+      return res.status(400).json({ success: false, error: 'Invalid URL' });
+    }
+    const allowedHosts = ['maps.app.goo.gl', 'goo.gl', 'maps.google.com', 'www.google.com', 'google.com'];
+    if (!allowedHosts.includes(parsed.hostname.toLowerCase())) {
+      return res.status(400).json({ success: false, error: 'Unsupported map host' });
+    }
+
+    const response = await fetch(rawUrl, { method: 'GET', redirect: 'follow' });
+    const finalUrl = response.url || rawUrl;
+
+    const patterns = [
+      /@(-?\d+\.\d+),(-?\d+\.\d+)/,
+      /[?&](?:q|query|ll)=(-?\d+\.\d+),(-?\d+\.\d+)/,
+      /!3d(-?\d+\.\d+)!4d(-?\d+\.\d+)/
+    ];
+    let lat = null;
+    let lng = null;
+    for (const p of patterns) {
+      const m = finalUrl.match(p);
+      if (m) {
+        lat = parseFloat(m[1]);
+        lng = parseFloat(m[2]);
+        break;
+      }
+    }
+
+    res.status(200).json({ success: true, finalUrl, lat, lng });
+  } catch (err) {
+    console.warn('resolveMapLink error:', err.message);
+    res.status(500).json({ success: false, error: 'Failed to resolve map link' });
+  }
+};

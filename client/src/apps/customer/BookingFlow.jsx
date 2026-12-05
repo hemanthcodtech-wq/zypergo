@@ -514,6 +514,9 @@ export default function BookingFlow() {
   
   const [savedAddresses, setSavedAddresses] = useState([]);
   const [savedAddressModal, setSavedAddressModal] = useState({ show: false, targetField: '' });
+  const [pickupLocationLink, setPickupLocationLink] = useState('');
+  const [dropLocationLink, setDropLocationLink] = useState('');
+  const [locatingField, setLocatingField] = useState('');
 
   const currentUser = JSON.parse(localStorage.getItem('zypergo_user') || '{}');
 
@@ -985,6 +988,97 @@ export default function BookingFlow() {
     }
   };
 
+  const extractLatLngFromText = (text = '') => {
+    const s = String(text || '').trim();
+    if (!s) return null;
+    const patterns = [
+      /@(-?\d+\.\d+),(-?\d+\.\d+)/,
+      /[?&](?:q|query|ll)=(-?\d+\.\d+),(-?\d+\.\d+)/,
+      /!3d(-?\d+\.\d+)!4d(-?\d+\.\d+)/,
+      /geo:(-?\d+\.\d+),(-?\d+\.\d+)/i,
+      /^\s*(-?\d+\.\d+)\s*,\s*(-?\d+\.\d+)\s*$/
+    ];
+    for (const p of patterns) {
+      const m = s.match(p);
+      if (m) {
+        const lat = parseFloat(m[1]);
+        const lng = parseFloat(m[2]);
+        if (!Number.isNaN(lat) && !Number.isNaN(lng) && Math.abs(lat) <= 90 && Math.abs(lng) <= 180) {
+          return { lat, lng };
+        }
+      }
+    }
+    return null;
+  };
+
+  const applyCoordsToField = async (targetField, lat, lng, customLink = '') => {
+    const mapsLink = customLink || `https://www.google.com/maps?q=${lat.toFixed(6)},${lng.toFixed(6)}`;
+    if (targetField === 'pickupAddress') {
+      setPickupCoords([lat, lng]);
+      setPickupLocationLink(mapsLink);
+    } else if (targetField === 'dropAddress') {
+      setDropCoords([lat, lng]);
+      setDropLocationLink(mapsLink);
+    }
+    try {
+      const loc = await reverseGeocode(lat, lng);
+      const formatted = loc?.formattedAddress || `${lat.toFixed(5)}, ${lng.toFixed(5)}`;
+      setFormData(prev => ({
+        ...prev,
+        [targetField]: formatted,
+        ...(targetField === 'pickupAddress' && loc?.pincode ? { pickupPincode: loc.pincode } : {}),
+        ...(targetField === 'dropAddress' && loc?.pincode ? { dropPincode: loc.pincode } : {})
+      }));
+    } catch (e) {
+      setFormData(prev => ({ ...prev, [targetField]: `${lat.toFixed(5)}, ${lng.toFixed(5)}` }));
+    }
+  };
+
+  const handleLocateMeField = (targetField) => {
+    if (!navigator.geolocation) {
+      alert('GPS location is not supported on this device.');
+      return;
+    }
+    setLocatingField(targetField);
+    navigator.geolocation.getCurrentPosition(
+      async (pos) => {
+        const { latitude, longitude } = pos.coords;
+        await applyCoordsToField(targetField, latitude, longitude);
+        setLocatingField('');
+      },
+      () => {
+        setLocatingField('');
+        alert('Unable to fetch current GPS location. Please enable location access.');
+      },
+      { enableHighAccuracy: true, timeout: 8000, maximumAge: 5000 }
+    );
+  };
+
+  const handleLocationLinkInput = async (targetField, rawValue) => {
+    if (targetField === 'pickupAddress') setPickupLocationLink(rawValue);
+    else setDropLocationLink(rawValue);
+
+    const trimmed = String(rawValue || '').trim();
+    if (!trimmed) return;
+
+    let coords = extractLatLngFromText(trimmed);
+    if (!coords && /^https?:\/\//i.test(trimmed)) {
+      try {
+        setLocatingField(targetField);
+        const res = await api.get(`/bookings/resolve-map-link?url=${encodeURIComponent(trimmed)}`);
+        if (res.data?.success && res.data.lat && res.data.lng) {
+          coords = { lat: Number(res.data.lat), lng: Number(res.data.lng) };
+        }
+      } catch (e) {}
+      setLocatingField('');
+    }
+    if (coords) {
+      setLocatingField(targetField);
+      await applyCoordsToField(targetField, coords.lat, coords.lng, trimmed);
+      setLocatingField('');
+    }
+  };
+
   const handleRecenterToGPS = () => {
     if (navigator.geolocation) {
       navigator.geolocation.getCurrentPosition((pos) => {
@@ -1003,10 +1097,13 @@ export default function BookingFlow() {
       setFormData(prev => ({ ...prev, [mapModal.targetField]: `${tempLocation.lat.toFixed(5)}, ${tempLocation.lng.toFixed(5)}` }));
     }
     if (tempLocation) {
+      const mapsLink = `https://www.google.com/maps?q=${Number(tempLocation.lat).toFixed(6)},${Number(tempLocation.lng).toFixed(6)}`;
       if (mapModal.targetField === 'pickupAddress') {
         setPickupCoords([tempLocation.lat, tempLocation.lng]);
+        setPickupLocationLink(mapsLink);
       } else if (mapModal.targetField === 'dropAddress') {
         setDropCoords([tempLocation.lat, tempLocation.lng]);
+        setDropLocationLink(mapsLink);
       }
     }
     setMapModal({ show: false, targetField: '' });
@@ -1131,8 +1228,8 @@ export default function BookingFlow() {
                     </button>
                   </div>
 
-                  {/* Prominent Rapido-Style "Choose from Map" Button */}
-                  <div className="mt-2.5 flex items-center gap-2">
+                  {/* Prominent "Choose from Map" & "Locate Me" Buttons */}
+                  <div className="mt-2.5 flex flex-wrap items-center gap-2">
                     <button 
                       type="button" 
                       onClick={() => openMapPicker('pickupAddress')}
@@ -1141,7 +1238,26 @@ export default function BookingFlow() {
                       <Map size={13} className="text-[#0052CC]" />
                       <span>Choose from Map</span>
                     </button>
-                    <span className="text-[11px] text-slate-400 font-bold">or drag pin directly</span>
+                    <button
+                      type="button"
+                      onClick={() => handleLocateMeField('pickupAddress')}
+                      disabled={locatingField === 'pickupAddress'}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-emerald-700 text-xs font-black transition-all active:scale-95 cursor-pointer shadow-2xs disabled:opacity-60"
+                    >
+                      <Navigation size={13} className="text-emerald-600" />
+                      <span>{locatingField === 'pickupAddress' ? 'Locating...' : 'Locate Me'}</span>
+                    </button>
+                  </div>
+
+                  {/* Paste or View Current Location Link */}
+                  <div className="mt-2">
+                    <input
+                      type="text"
+                      value={pickupLocationLink}
+                      onChange={(e) => handleLocationLinkInput('pickupAddress', e.target.value)}
+                      placeholder="Paste Google Maps link to autofill pickup address"
+                      className="w-full px-3 py-1.5 rounded-xl bg-slate-50 border border-slate-200 text-[11px] font-semibold text-slate-700 placeholder:text-slate-400 outline-none focus:border-[#0052CC] focus:bg-white transition-all"
+                    />
                   </div>
                 </div>
 
@@ -1179,8 +1295,8 @@ export default function BookingFlow() {
                     </button>
                   </div>
 
-                  {/* Prominent Rapido-Style "Choose from Map" Button */}
-                  <div className="mt-2.5 flex items-center gap-2">
+                  {/* Prominent "Choose from Map" & "Locate Me" Buttons */}
+                  <div className="mt-2.5 flex flex-wrap items-center gap-2">
                     <button 
                       type="button" 
                       onClick={() => openMapPicker('dropAddress')}
@@ -1189,7 +1305,26 @@ export default function BookingFlow() {
                       <Map size={13} className="text-[#FF6B00]" />
                       <span>Choose from Map</span>
                     </button>
-                    <span className="text-[11px] text-slate-400 font-bold">or drag pin directly</span>
+                    <button
+                      type="button"
+                      onClick={() => handleLocateMeField('dropAddress')}
+                      disabled={locatingField === 'dropAddress'}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-emerald-700 text-xs font-black transition-all active:scale-95 cursor-pointer shadow-2xs disabled:opacity-60"
+                    >
+                      <Navigation size={13} className="text-emerald-600" />
+                      <span>{locatingField === 'dropAddress' ? 'Locating...' : 'Locate Me'}</span>
+                    </button>
+                  </div>
+
+                  {/* Paste or View Current Location Link */}
+                  <div className="mt-2">
+                    <input
+                      type="text"
+                      value={dropLocationLink}
+                      onChange={(e) => handleLocationLinkInput('dropAddress', e.target.value)}
+                      placeholder="Paste Google Maps link to autofill drop address"
+                      className="w-full px-3 py-1.5 rounded-xl bg-slate-50 border border-slate-200 text-[11px] font-semibold text-slate-700 placeholder:text-slate-400 outline-none focus:border-[#FF6B00] focus:bg-white transition-all"
+                    />
                   </div>
                 </div>
 
