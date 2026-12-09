@@ -14,6 +14,7 @@ export default function HubManagement() {
   const [showEditModal, setShowEditModal] = useState(false);
   const [newHub, setNewHub] = useState({ name: '', city: '', addressLine1: '', state: '', pincode: '', lat: '', lng: '', maxCapacity: 5000, managerName: '', managerEmail: '', managerPhone: '' });
   const [hubLocationLink, setHubLocationLink] = useState('');
+  const [editHubLocationLink, setEditHubLocationLink] = useState('');
   const [locatingHub, setLocatingHub] = useState(false);
   const [editingHub, setEditingHub] = useState(null);
   const [openMenuId, setOpenMenuId] = useState(null);
@@ -82,13 +83,23 @@ export default function HubManagement() {
   };
 
   const openEditModal = (hub) => {
+    const lat = hub.address?.lat ?? '';
+    const lng = hub.address?.lng ?? '';
     setEditingHub({
       _id: hub._id,
       name: hub.name,
+      addressLine1: hub.address?.line1 || '',
       city: hub.address?.city || '',
+      state: hub.address?.state || '',
+      pincode: hub.address?.pincode || '',
+      lat: lat !== '' ? String(lat) : '',
+      lng: lng !== '' ? String(lng) : '',
       maxCapacity: hub.capacity?.maxCapacity || 5000,
       managerName: hub.contactDetails?.managerName || ''
     });
+    setEditHubLocationLink(
+      lat && lng ? `https://www.google.com/maps?q=${Number(lat).toFixed(6)},${Number(lng).toFixed(6)}` : ''
+    );
     setOpenMenuId(null);
     setShowEditModal(true);
   };
@@ -98,7 +109,12 @@ export default function HubManagement() {
     try {
       const payload = {
         name: editingHub.name,
+        'address.line1': editingHub.addressLine1,
         'address.city': editingHub.city,
+        'address.state': editingHub.state,
+        'address.pincode': editingHub.pincode,
+        ...(editingHub.lat !== '' ? { 'address.lat': Number(editingHub.lat) } : {}),
+        ...(editingHub.lng !== '' ? { 'address.lng': Number(editingHub.lng) } : {}),
         'capacity.maxCapacity': Number(editingHub.maxCapacity),
         'contactDetails.managerName': editingHub.managerName
       };
@@ -194,10 +210,13 @@ export default function HubManagement() {
     return null;
   };
 
-  const applyHubCoords = async (lat, lng, customLink = '') => {
+  const applyHubCoords = async (lat, lng, customLink = '', target = 'add') => {
     const mapsLink = customLink || `https://www.google.com/maps?q=${Number(lat).toFixed(6)},${Number(lng).toFixed(6)}`;
-    setHubLocationLink(mapsLink);
-    setNewHub(prev => ({
+    const setHubState = target === 'edit' ? setEditingHub : setNewHub;
+    if (target === 'edit') setEditHubLocationLink(mapsLink);
+    else setHubLocationLink(mapsLink);
+
+    setHubState(prev => ({
       ...prev,
       lat: Number(lat).toFixed(6),
       lng: Number(lng).toFixed(6)
@@ -205,7 +224,7 @@ export default function HubManagement() {
     try {
       const loc = await reverseGeocode(lat, lng);
       if (loc) {
-        setNewHub(prev => ({
+        setHubState(prev => ({
           ...prev,
           addressLine1: loc.formattedAddress || prev.addressLine1 || `${Number(lat).toFixed(5)}, ${Number(lng).toFixed(5)}`,
           city: loc.city || prev.city,
@@ -220,7 +239,7 @@ export default function HubManagement() {
     }
   };
 
-  const handleLocateHub = () => {
+  const handleLocateHub = (target = 'add') => {
     if (!navigator.geolocation) {
       alert('GPS location is not supported in this browser.');
       return;
@@ -228,7 +247,7 @@ export default function HubManagement() {
     setLocatingHub(true);
     navigator.geolocation.getCurrentPosition(
       async (pos) => {
-        await applyHubCoords(pos.coords.latitude, pos.coords.longitude);
+        await applyHubCoords(pos.coords.latitude, pos.coords.longitude, '', target);
         setLocatingHub(false);
       },
       () => {
@@ -239,8 +258,10 @@ export default function HubManagement() {
     );
   };
 
-  const handleHubLinkChange = async (rawValue) => {
-    setHubLocationLink(rawValue);
+  const handleHubLinkChange = async (rawValue, target = 'add') => {
+    if (target === 'edit') setEditHubLocationLink(rawValue);
+    else setHubLocationLink(rawValue);
+
     const trimmed = String(rawValue || '').trim();
     if (!trimmed) return;
 
@@ -257,7 +278,7 @@ export default function HubManagement() {
     }
     if (coords) {
       setLocatingHub(true);
-      await applyHubCoords(coords.lat, coords.lng, trimmed);
+      await applyHubCoords(coords.lat, coords.lng, trimmed, target);
       setLocatingHub(false);
     }
   };
@@ -359,10 +380,13 @@ export default function HubManagement() {
     return null;
   };
 
-  const applyHubCoords = async (lat, lng, customLink = '') => {
+  const applyHubCoords = async (lat, lng, customLink = '', target = 'add') => {
     const mapsLink = customLink || `https://www.google.com/maps?q=${Number(lat).toFixed(6)},${Number(lng).toFixed(6)}`;
-    setHubLocationLink(mapsLink);
-    setNewHub(prev => ({
+    const setHubState = target === 'edit' ? setEditingHub : setNewHub;
+    if (target === 'edit') setEditHubLocationLink(mapsLink);
+    else setHubLocationLink(mapsLink);
+
+    setHubState(prev => ({
       ...prev,
       lat: Number(lat).toFixed(6),
       lng: Number(lng).toFixed(6)
@@ -370,7 +394,7 @@ export default function HubManagement() {
     try {
       const loc = await reverseGeocode(lat, lng);
       if (loc) {
-        setNewHub(prev => ({
+        setHubState(prev => ({
           ...prev,
           addressLine1: loc.formattedAddress || prev.addressLine1 || `${Number(lat).toFixed(5)}, ${Number(lng).toFixed(5)}`,
           city: loc.city || prev.city,
@@ -385,7 +409,7 @@ export default function HubManagement() {
     }
   };
 
-  const handleLocateHub = () => {
+  const handleLocateHub = (target = 'add') => {
     if (!navigator.geolocation) {
       alert('GPS location is not supported in this browser.');
       return;
@@ -393,7 +417,7 @@ export default function HubManagement() {
     setLocatingHub(true);
     navigator.geolocation.getCurrentPosition(
       async (pos) => {
-        await applyHubCoords(pos.coords.latitude, pos.coords.longitude);
+        await applyHubCoords(pos.coords.latitude, pos.coords.longitude, '', target);
         setLocatingHub(false);
       },
       () => {
@@ -404,8 +428,10 @@ export default function HubManagement() {
     );
   };
 
-  const handleHubLinkChange = async (rawValue) => {
-    setHubLocationLink(rawValue);
+  const handleHubLinkChange = async (rawValue, target = 'add') => {
+    if (target === 'edit') setEditHubLocationLink(rawValue);
+    else setHubLocationLink(rawValue);
+
     const trimmed = String(rawValue || '').trim();
     if (!trimmed) return;
 
@@ -422,7 +448,7 @@ export default function HubManagement() {
     }
     if (coords) {
       setLocatingHub(true);
-      await applyHubCoords(coords.lat, coords.lng, trimmed);
+      await applyHubCoords(coords.lat, coords.lng, trimmed, target);
       setLocatingHub(false);
     }
   };
@@ -799,16 +825,16 @@ export default function HubManagement() {
 
       {/* Edit Hub Modal */}
       {showEditModal && editingHub && isSuperOrOps && (
-        <div className="fixed inset-0 bg-slate-900/50 z-50 flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl shadow-xl w-full max-w-lg overflow-hidden animate-in fade-in zoom-in-95 duration-200">
-            <div className="flex justify-between items-center p-6 border-b border-slate-100">
+        <div className="fixed inset-0 bg-slate-900/50 z-[9999] flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl shadow-xl w-full max-w-lg max-h-[90vh] flex flex-col animate-in fade-in zoom-in-95 duration-200">
+            <div className="flex justify-between items-center p-6 border-b border-slate-100 flex-shrink-0">
               <h2 className="text-xl font-bold text-slate-900">Edit Hub Details</h2>
               <button onClick={() => setShowEditModal(false)} className="text-slate-400 hover:text-slate-700">
                 <X size={24} />
               </button>
             </div>
-            <form onSubmit={handleEditHub} className="p-6 space-y-4">
-              <div>
+            <form onSubmit={handleEditHub} className="p-6 grid grid-cols-2 gap-4 overflow-y-auto">
+              <div className="col-span-2">
                 <label className="block text-xs font-bold text-slate-500 uppercase mb-2">Hub Name</label>
                 <input 
                   type="text" required
@@ -816,33 +842,96 @@ export default function HubManagement() {
                   className="w-full px-4 py-2.5 border border-slate-200 rounded-lg focus:border-[#006D77] outline-none text-sm font-medium" 
                 />
               </div>
-              <div className="mb-4">
-                  <label className="block text-xs font-bold text-slate-500 uppercase mb-2">City/Region</label>
-                  <input 
-                    type="text" required
-                    value={editingHub.city} onChange={e => setEditingHub({...editingHub, city: e.target.value})}
-                    className="w-full px-4 py-2.5 border border-slate-200 rounded-lg focus:border-[#006D77] outline-none text-sm font-medium" 
-                  />
-              </div>
-              <div className="grid grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-xs font-bold text-slate-500 uppercase mb-2">Max Capacity</label>
-                  <input 
-                    type="number" required min="100"
-                    value={editingHub.maxCapacity} onChange={e => setEditingHub({...editingHub, maxCapacity: e.target.value})}
-                    className="w-full px-4 py-2.5 border border-slate-200 rounded-lg focus:border-[#006D77] outline-none text-sm font-medium" 
-                  />
+              <div className="col-span-2 bg-slate-50 border border-slate-200 rounded-xl p-3.5 space-y-2.5">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[11px] font-black text-slate-600 uppercase tracking-wider flex items-center gap-1.5">
+                    <Link2 size={14} className="text-[#006D77]" />
+                    Update Location via GPS or Map Link
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => handleLocateHub('edit')}
+                    disabled={locatingHub}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#006D77] hover:bg-[#005860] text-white text-xs font-bold shadow-xs transition-all active:scale-95 cursor-pointer disabled:opacity-60"
+                  >
+                    {locatingHub ? <Loader2 size={13} className="animate-spin" /> : <Navigation size={13} />}
+                    <span>{locatingHub ? 'Locating...' : 'Locate Me'}</span>
+                  </button>
                 </div>
-                <div>
-                  <label className="block text-xs font-bold text-slate-500 uppercase mb-2">Manager Name</label>
-                  <input 
-                    type="text" required
-                    value={editingHub.managerName} onChange={e => setEditingHub({...editingHub, managerName: e.target.value})}
-                    className="w-full px-4 py-2.5 border border-slate-200 rounded-lg focus:border-[#006D77] outline-none text-sm font-medium" 
-                  />
-                </div>
+                <input
+                  type="text"
+                  value={editHubLocationLink}
+                  onChange={(e) => handleHubLinkChange(e.target.value, 'edit')}
+                  placeholder="Paste Google Maps link to shift hub location & autofill address"
+                  className="w-full px-3.5 py-2 bg-white border border-slate-200 rounded-lg focus:border-[#006D77] outline-none text-xs font-semibold text-slate-700 placeholder:text-slate-400"
+                />
               </div>
-              <div className="pt-4 border-t border-slate-100 flex justify-end gap-3">
+              <div className="col-span-2">
+                <label className="block text-xs font-bold text-slate-500 uppercase mb-2">Full Address</label>
+                <input 
+                  type="text" required
+                  value={editingHub.addressLine1} onChange={e => setEditingHub({...editingHub, addressLine1: e.target.value})}
+                  className="w-full px-4 py-2.5 border border-slate-200 rounded-lg focus:border-[#006D77] outline-none text-sm font-medium" 
+                  placeholder="Street Address or Locality"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-bold text-slate-500 uppercase mb-2">City/Region</label>
+                <input 
+                  type="text" required
+                  value={editingHub.city} onChange={e => setEditingHub({...editingHub, city: e.target.value})}
+                  className="w-full px-4 py-2.5 border border-slate-200 rounded-lg focus:border-[#006D77] outline-none text-sm font-medium" 
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-bold text-slate-500 uppercase mb-2">State</label>
+                <input 
+                  type="text" required
+                  value={editingHub.state} onChange={e => setEditingHub({...editingHub, state: e.target.value})}
+                  className="w-full px-4 py-2.5 border border-slate-200 rounded-lg focus:border-[#006D77] outline-none text-sm font-medium" 
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-bold text-slate-500 uppercase mb-2">Pincode</label>
+                <input 
+                  type="text" required
+                  value={editingHub.pincode} onChange={e => setEditingHub({...editingHub, pincode: e.target.value})}
+                  className="w-full px-4 py-2.5 border border-slate-200 rounded-lg focus:border-[#006D77] outline-none text-sm font-medium" 
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-bold text-slate-500 uppercase mb-2">Latitude</label>
+                <input 
+                  type="number" step="any"
+                  value={editingHub.lat} onChange={e => setEditingHub({...editingHub, lat: e.target.value})}
+                  className="w-full px-4 py-2.5 border border-slate-200 rounded-lg focus:border-[#006D77] outline-none text-sm font-medium" 
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-bold text-slate-500 uppercase mb-2">Longitude</label>
+                <input 
+                  type="number" step="any"
+                  value={editingHub.lng} onChange={e => setEditingHub({...editingHub, lng: e.target.value})}
+                  className="w-full px-4 py-2.5 border border-slate-200 rounded-lg focus:border-[#006D77] outline-none text-sm font-medium" 
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-bold text-slate-500 uppercase mb-2">Max Capacity</label>
+                <input 
+                  type="number" required min="100"
+                  value={editingHub.maxCapacity} onChange={e => setEditingHub({...editingHub, maxCapacity: e.target.value})}
+                  className="w-full px-4 py-2.5 border border-slate-200 rounded-lg focus:border-[#006D77] outline-none text-sm font-medium" 
+                />
+              </div>
+              <div className="col-span-2">
+                <label className="block text-xs font-bold text-slate-500 uppercase mb-2">Manager Name</label>
+                <input 
+                  type="text" required
+                  value={editingHub.managerName} onChange={e => setEditingHub({...editingHub, managerName: e.target.value})}
+                  className="w-full px-4 py-2.5 border border-slate-200 rounded-lg focus:border-[#006D77] outline-none text-sm font-medium" 
+                />
+              </div>
+              <div className="col-span-2 pt-4 border-t border-slate-100 flex justify-end gap-3 mt-2">
                 <button type="button" onClick={() => setShowEditModal(false)} className="px-5 py-2.5 text-sm font-bold text-slate-600 hover:bg-slate-100 rounded-lg transition">Cancel</button>
                 <button type="submit" className="px-5 py-2.5 text-sm font-bold text-white bg-[#006D77] hover:bg-[#00585f] rounded-lg transition shadow-md">Save Changes</button>
               </div>
