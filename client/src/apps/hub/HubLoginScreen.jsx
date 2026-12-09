@@ -16,7 +16,7 @@ import {
   CheckCircle2,
   AlertCircle,
   Loader2,
-  Headphones
+  ArrowLeft
 } from 'lucide-react';
 import api from '../../api';
 import { ZYPERGO_LOGO } from '../../assets/logoDataUri';
@@ -245,6 +245,15 @@ export default function HubLoginScreen({ onLoginSuccess }) {
         {/* Top Bar */}
         <div className="relative z-10 flex items-center justify-between">
           <div className="flex items-center gap-3 bg-white/95 px-3.5 py-2 rounded-2xl shadow-lg">
+            <button
+              type="button"
+              onClick={() => navigate('/')}
+              className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition-colors cursor-pointer"
+              title="Back to Home"
+            >
+              <ArrowLeft size={14} />
+              <span>Back</span>
+            </button>
             <img src={ZYPERGO_LOGO} alt="ZyperGo" loading="eager" decoding="sync" className="h-7 w-auto object-contain" />
             <span className="h-4 w-px bg-slate-300" />
             <span className="text-xs font-black tracking-wide text-[#006D77] uppercase">Hub Operations</span>

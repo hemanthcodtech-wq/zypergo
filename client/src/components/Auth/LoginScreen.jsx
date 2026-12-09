@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import {
   ShieldCheck, Phone, KeyRound, ArrowRight, Eye, EyeOff,
-  CheckCircle2, RefreshCw, Loader2, User, UserPlus, Mail, Headphones, Shield,
+  CheckCircle2, RefreshCw, Loader2, User, UserPlus, Mail, ArrowLeft, Shield,
   Zap, Star, Lock, Award, Compass, Truck, Package, Handshake,
   Bike, Users, Calendar, IndianRupee, Building2, MapPin, ChevronDown
 } from 'lucide-react';
@@ -964,6 +964,15 @@ export default function LoginScreen({ role = 'Customer', partnerMode = null, onL
           {/* Desktop Top Navbar */}
           <header className="w-full bg-white/90 backdrop-blur-md border-b border-slate-200/80 px-8 py-3.5 flex items-center justify-between sticky top-0 z-30">
             <div className="flex items-center gap-3">
+              <button
+                type="button"
+                onClick={() => navigate('/')}
+                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-bold transition-colors cursor-pointer"
+                title="Back to Home"
+              >
+                <ArrowLeft size={14} />
+                <span>Back</span>
+              </button>
               <img src={ZYPERGO_LOGO} alt="ZyperGo" loading="eager" decoding="sync" className="h-9 object-contain" />
               <span className="h-5 w-px bg-slate-200" />
               <span className="text-xs font-bold text-[#0044AA] tracking-wide uppercase">Captain &amp; Helper Fleet Portal</span>
@@ -1305,6 +1314,15 @@ export default function LoginScreen({ role = 'Customer', partnerMode = null, onL
           {/* Desktop Top Navbar */}
           <header className="w-full bg-white/90 backdrop-blur-md border-b border-slate-200/80 px-8 py-3.5 flex items-center justify-between sticky top-0 z-30">
             <div className="flex items-center gap-3">
+              <button
+                type="button"
+                onClick={() => navigate('/')}
+                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-bold transition-colors cursor-pointer"
+                title="Back to Home"
+              >
+                <ArrowLeft size={14} />
+                <span>Back</span>
+              </button>
               <img src={ZYPERGO_LOGO} alt="ZyperGo" loading="eager" decoding="sync" className="h-9 object-contain" />
               <span className="h-5 w-px bg-slate-200" />
               <span className="text-xs font-semibold text-slate-500 tracking-wide">Moving Beyond Boundaries</span>
