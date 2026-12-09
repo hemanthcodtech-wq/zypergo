@@ -42,6 +42,7 @@ exports.createHub = async (req, res) => {
     // Automatic Hub Manager Provisioning
     if (contactDetails && contactDetails.email && contactDetails.phone) {
       const existingUser = await User.findOne({ 
+        role: { $in: ['HubManager', 'HubOperator'] },
         $or: [{ email: contactDetails.email }, { phone: contactDetails.phone }] 
       });
 
@@ -93,6 +94,11 @@ exports.createHub = async (req, res) => {
     });
     
     await hub.save();
+
+    if (createdManager) {
+      createdManager.assignedHubForStaff = hub._id;
+      await createdManager.save();
+    }
 
     if (createdManager) {
       createdManager.assignedHubForStaff = hub._id;

@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Routes, Route, Navigate, useNavigate } from 'react-router-dom';
 import HubManagerDashboard from './hub/HubManagerDashboard';
-import LoginScreen from '../components/Auth/LoginScreen';
+import HubLoginScreen from './hub/HubLoginScreen';
 import SignupScreen from '../components/Auth/SignupScreen';
 import HubWelcome from './hub/HubWelcome';
 import { ProtectedRoute, PublicRoute } from '../components/Auth/RouteGuards';
@@ -40,12 +40,12 @@ export default function HubApp() {
       {/* Public Routes */}
       <Route path="/" element={
         <PublicRoute requiredRole="HubManager">
-          <LoginScreen role="HubManager" onLoginSuccess={handleLoginSuccess} hideSwitchRole={true} />
+          <HubLoginScreen onLoginSuccess={handleLoginSuccess} />
         </PublicRoute>
       } />
       <Route path="/hub" element={
         <PublicRoute requiredRole="HubManager">
-          <LoginScreen role="HubManager" onLoginSuccess={handleLoginSuccess} hideSwitchRole={true} />
+          <HubLoginScreen onLoginSuccess={handleLoginSuccess} />
         </PublicRoute>
       } />
       <Route path="/hub/welcome" element={
@@ -56,22 +56,22 @@ export default function HubApp() {
       
       <Route path="/login" element={
         <PublicRoute requiredRole="HubManager">
-          <LoginScreen role="HubManager" onLoginSuccess={handleLoginSuccess} hideSwitchRole={true} />
+          <HubLoginScreen onLoginSuccess={handleLoginSuccess} />
         </PublicRoute>
       } />
       <Route path="/hub/login" element={
         <PublicRoute requiredRole="HubManager">
-          <LoginScreen role="HubManager" onLoginSuccess={handleLoginSuccess} hideSwitchRole={true} />
+          <HubLoginScreen onLoginSuccess={handleLoginSuccess} />
         </PublicRoute>
       } />
       <Route path="/hub-login" element={
         <PublicRoute requiredRole="HubManager">
-          <LoginScreen role="HubManager" onLoginSuccess={handleLoginSuccess} hideSwitchRole={true} />
+          <HubLoginScreen onLoginSuccess={handleLoginSuccess} />
         </PublicRoute>
       } />
       <Route path="/hublogin" element={
         <PublicRoute requiredRole="HubManager">
-          <LoginScreen role="HubManager" onLoginSuccess={handleLoginSuccess} hideSwitchRole={true} />
+          <HubLoginScreen onLoginSuccess={handleLoginSuccess} />
         </PublicRoute>
       } />
 
