@@ -5,6 +5,7 @@ import LiveMapPage from '../pages/admin/LiveMapPage';
 import RiderManagementPage from '../pages/admin/RiderManagementPage';
 import UserManagementPage from '../pages/admin/UserManagementPage';
 import TeamManagementPage from '../pages/admin/TeamManagementPage';
+import HubApprovalRequestsPage from '../pages/admin/HubApprovalRequestsPage';
 import WithdrawalRequestsPage from '../pages/admin/WithdrawalRequestsPage';
 import AdminDashboard from './admin/AdminDashboard';
 import BookingManagement from './admin/BookingManagement';
@@ -43,6 +44,7 @@ function AdminApp() {
       <Route index element={<AdminDashboard />} />
       <Route path="bookings" element={<BookingManagement />} />
       <Route path="users" element={<UserManagementPage />} />
+      <Route path="hub-approvals" element={<HubApprovalRequestsPage />} />
       <Route path="hubs" element={<HubManagement />} />
       <Route path="scanning" element={<ScanningManifest />} />
       <Route path="dispatch" element={<DispatchRouting />} />

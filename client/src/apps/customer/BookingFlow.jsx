@@ -832,9 +832,9 @@ export default function BookingFlow() {
         },
         metadata: {
           vehicleType: formData.vehicle,
-          deliveryType: isOutstationLargeTruck ? 'Direct Dedicated Intercity' : (formData.serviceType === 'Outstation' ? 'Intercity Hub-and-Spoke' : 'Within City')
+          deliveryType: formData.serviceType === 'Outstation' ? 'Intercity Hub-and-Spoke' : 'Within City'
         },
-        deliveryMode: isOutstationLargeTruck ? 'DIRECT_DEDICATED' : (formData.serviceType === 'Outstation' ? 'HUB_RELAY' : 'DIRECT_INTRACITY'),
+        deliveryMode: formData.serviceType === 'Outstation' ? 'HUB_RELAY' : 'DIRECT_INTRACITY',
         helpers: {
           needed: Boolean(formData.helpersNeeded),
           count: formData.helpersNeeded ? (Number(formData.helperCount) || 1) : 0,
@@ -1642,7 +1642,7 @@ export default function BookingFlow() {
                     <div className="flex items-center gap-1.5">
                       <span className="text-xs font-black">
                         {['Tata Ace', 'Pickup 8ft', 'Pickup 9ft', '14ft Truck', '17ft Truck'].includes(selectedVehicle.displayName)
-                          ? '🚚 Direct Dedicated Highway Delivery'
+                          ? '🏢 Hub Relay Delivery (Via Nearest Hub)'
                           : '📦 Hub-and-Spoke Relay Transit'}
                       </span>
                     </div>
@@ -2288,7 +2288,7 @@ export default function BookingFlow() {
                            ? 'bg-blue-100 text-[#0052CC]' 
                            : (isOutstation ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-200 text-slate-700')
                        }`}>
-                         {isOutstationLargeTruck ? '🚚 Direct Dedicated Transit' : (isOutstation ? '🏢 Hub Relay Delivery' : '⚡ Intracity Express')}
+                         {isOutstation ? '🏢 Hub Relay Delivery' : '⚡ Intracity Express'}
                        </span>
                      </div>
 
@@ -2962,7 +2962,7 @@ export default function BookingFlow() {
                       notes: {
                         vehicle: formData.vehicle || 'Scooter',
                         serviceType: formData.serviceType || 'Within City',
-                        deliveryMode: formData.serviceType === 'Outstation' ? (['Tata Ace', 'Pickup 8ft', 'Pickup 9ft', '14ft Truck', '17ft Truck'].includes(formData.vehicle) ? 'DIRECT_DEDICATED' : 'HUB_RELAY') : 'DIRECT_INTRACITY',
+                        deliveryMode: formData.serviceType === 'Outstation' ? 'HUB_RELAY' : 'DIRECT_INTRACITY',
                         helpersNeeded: String(Boolean(formData.helpersNeeded)),
                         helperCount: String(formData.helpersNeeded ? (Number(formData.helperCount) || 1) : 0),
                         helperWorkType: formData.helpersNeeded ? formData.helperWorkType : 'None'

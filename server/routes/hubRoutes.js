@@ -4,10 +4,16 @@ const hubController = require('../controllers/hubController');
 const { protect, authorize } = require('../middleware/authMiddleware');
 const { logAction } = require('../middleware/auditMiddleware');
 
-// All hub routes must be authenticated
+// Public Hub Onboarding endpoint (Pending Admin Approval)
+router.post('/onboard', hubController.onboardHub);
+
+// All other hub routes must be authenticated
 router.use(protect);
 
 // --- HUB SETUP (SuperAdmin, OperationsAdmin) ---
+router.get('/requests', authorize('SuperAdmin', 'OperationsAdmin'), hubController.getHubRequests);
+router.put('/:id/approve', authorize('SuperAdmin', 'OperationsAdmin'), logAction('Hub'), hubController.approveHub);
+router.put('/:id/reject', authorize('SuperAdmin', 'OperationsAdmin'), logAction('Hub'), hubController.rejectHub);
 router.get('/', authorize('SuperAdmin', 'OperationsAdmin', 'HubManager', 'HubOperator'), hubController.getAllHubs);
 router.get('/destinations', authorize('SuperAdmin', 'OperationsAdmin', 'HubManager', 'HubOperator'), hubController.getDestinationHubs);
 router.post('/', authorize('SuperAdmin', 'OperationsAdmin'), logAction('Hub'), hubController.createHub);

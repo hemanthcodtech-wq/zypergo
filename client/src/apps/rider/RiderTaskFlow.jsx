@@ -176,8 +176,13 @@ export default function RiderTaskFlow({ activeJob, onCompleteJob }) {
   // Routing Algorithm: 
   // Deliver directly to the customer if they are in the same region (isSameRegion = true)
   // Drop at the Hub ONLY if they are different regions AND it's an Intercity delivery.
-  const isDirectDedicated = activeJob.deliveryMode === 'DIRECT_DEDICATED';
-  const isHubDrop = !isDirectDedicated && activeJob.metadata?.deliveryType === 'Intercity Hub-and-Spoke' && !isSameRegion;
+  const isHubDrop = activeJob.deliveryMode === 'HUB_RELAY' || (activeJob.metadata?.deliveryType === 'Intercity Hub-and-Spoke' && !isSameRegion);
+  const sHub = activeJob.metadata?.sourceHub;
+  const sourceHubLat = sHub?.address?.lat ?? sHub?.lat;
+  const sourceHubLng = sHub?.address?.lng ?? sHub?.lng;
+  const sourceHubCity = sHub?.address?.city ?? sHub?.city;
+  const sourceHubAddr = sHub?.address?.line1 || sHub?.addressLine1 || sHub?.name || 'ZyperGo Hub';
+  const sourceHubPhone = sHub?.contactDetails?.phone ?? sHub?.managerPhone;
 
   return (
     <div className="h-full bg-transparent font-sans flex flex-col relative rounded-[2rem]">
@@ -256,16 +261,19 @@ export default function RiderTaskFlow({ activeJob, onCompleteJob }) {
                   <MapPin size={16} className={isHubDrop ? "text-[#FFB703]" : "text-green-600"} />
                 </div>
                 <div>
-                  <p className="text-xs font-bold text-slate-400 uppercase">{isHubDrop ? 'Drop to Source Hub' : 'Delivery Location'}</p>
-                  <p className="font-bold text-slate-800">{isHubDrop ? (activeJob.metadata?.sourceHub?.name || 'Nearest ZyperGo Hub') + (activeJob.metadata?.sourceHub?.city ? `, ${activeJob.metadata.sourceHub.city}` : '') : activeJob.dropLocation?.address}</p>
-                  <p className="text-slate-500 flex items-center gap-1 mt-1"><Phone size={14}/> {isHubDrop ? (activeJob.metadata?.sourceHub?.managerPhone || 'Hub Manager') : activeJob.receiver?.phone}</p>
+                  <p className="text-xs font-bold text-slate-400 uppercase">{isHubDrop ? 'Drop to Source Hub (Hub Relay)' : 'Delivery Location'}</p>
+                  <p className="font-bold text-slate-800">{isHubDrop ? `${sHub?.name || 'Nearest ZyperGo Hub'}${sourceHubCity ? `, ${sourceHubCity}` : ''}` : activeJob.dropLocation?.address}</p>
+                  {isHubDrop && activeJob.dropLocation?.address && (
+                    <p className="text-[11px] font-semibold text-amber-700 mt-0.5">Final Dest (via Hub): {activeJob.dropLocation.address}</p>
+                  )}
+                  <p className="text-slate-500 flex items-center gap-1 mt-1"><Phone size={14}/> {isHubDrop ? (sourceHubPhone || 'Hub Manager') : activeJob.receiver?.phone}</p>
                   <p className="text-slate-500 flex items-center gap-1 mt-1 mb-2 text-xs font-bold"><CreditCard size={14}/> Pay Mode: {activeJob.payment?.mode}</p>
                   {taskStep >= 4 && (
                     <button 
                       onClick={() => openTurnByTurnNavigation({
-                        lat: isHubDrop ? activeJob.metadata?.sourceHub?.lat : activeJob.dropLocation?.lat,
-                        lng: isHubDrop ? activeJob.metadata?.sourceHub?.lng : activeJob.dropLocation?.lng,
-                        address: isHubDrop ? (activeJob.metadata?.sourceHub?.addressLine1 || activeJob.metadata?.sourceHub?.name || 'ZyperGo Hub') : (activeJob.dropLocation?.address || ''),
+                        lat: isHubDrop ? sourceHubLat : activeJob.dropLocation?.lat,
+                        lng: isHubDrop ? sourceHubLng : activeJob.dropLocation?.lng,
+                        address: isHubDrop ? sourceHubAddr : (activeJob.dropLocation?.address || ''),
                         orderId: activeJob._id,
                         orderNumber: activeJob.trackingId || activeJob._id?.slice(-6)?.toUpperCase(),
                         customerName: activeJob.receiver?.name || activeJob.customerName || 'Customer',
@@ -378,9 +386,9 @@ export default function RiderTaskFlow({ activeJob, onCompleteJob }) {
                   onClick={async () => {
                     await verifyOtp(3);
                     openTurnByTurnNavigation({
-                      lat: activeJob.dropLocation?.lat,
-                      lng: activeJob.dropLocation?.lng,
-                      address: activeJob.dropLocation?.address || '',
+                      lat: isHubDrop ? sourceHubLat : activeJob.dropLocation?.lat,
+                      lng: isHubDrop ? sourceHubLng : activeJob.dropLocation?.lng,
+                      address: isHubDrop ? sourceHubAddr : (activeJob.dropLocation?.address || ''),
                       orderId: activeJob._id,
                       orderNumber: activeJob.trackingId || activeJob._id?.slice(-6)?.toUpperCase(),
                       customerName: activeJob.receiver?.name || activeJob.customerName || 'Customer',
@@ -480,9 +488,9 @@ export default function RiderTaskFlow({ activeJob, onCompleteJob }) {
                   onClick={() => {
                     updateStatus('In Transit');
                     openTurnByTurnNavigation({
-                      lat: isHubDrop ? activeJob.metadata?.sourceHub?.lat : activeJob.dropLocation?.lat,
-                      lng: isHubDrop ? activeJob.metadata?.sourceHub?.lng : activeJob.dropLocation?.lng,
-                      address: isHubDrop ? (activeJob.metadata?.sourceHub?.addressLine1 || activeJob.metadata?.sourceHub?.name || 'ZyperGo Hub') : (activeJob.dropLocation?.address || ''),
+                      lat: isHubDrop ? sourceHubLat : activeJob.dropLocation?.lat,
+                      lng: isHubDrop ? sourceHubLng : activeJob.dropLocation?.lng,
+                      address: isHubDrop ? sourceHubAddr : (activeJob.dropLocation?.address || ''),
                       orderId: activeJob._id,
                       orderNumber: activeJob.trackingId || activeJob._id?.slice(-6)?.toUpperCase(),
                       customerName: activeJob.receiver?.name || activeJob.customerName || 'Customer',

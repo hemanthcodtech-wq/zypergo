@@ -8,7 +8,7 @@ const NotificationService = require('../services/notificationService');
 // --- HUB SETUP ---
 exports.getAllHubs = async (req, res) => {
   try {
-    let filter = {};
+    let filter = { approvalStatus: { $nin: ['Pending', 'Rejected'] } };
     if (['HubManager', 'HubOperator'].includes(req.user.role)) {
        const user = await User.findById(req.user.id);
        if (user && user.assignedHubForStaff) {
@@ -31,6 +31,149 @@ exports.getDestinationHubs = async (req, res) => {
     res.status(200).json({ success: true, data: hubs });
   } catch (error) {
     res.status(500).json({ success: false, error: 'Failed to fetch destination hubs' });
+  }
+};
+
+// Public: Hub Manager Self-Onboarding Application (Pending Admin Approval)
+exports.onboardHub = async (req, res) => {
+  try {
+    const { name, imageUrl, address, contactDetails, capacity } = req.body;
+    if (!name?.trim() || !contactDetails?.managerName?.trim() || !contactDetails?.phone?.trim()) {
+      return res.status(400).json({ success: false, error: 'Hub Name, Manager Name, and Mobile Number are required.' });
+    }
+
+    const cleanPhone = String(contactDetails.phone).replace(/\D/g, '').slice(-10);
+    const cleanEmail = (contactDetails.email || '').trim().toLowerCase();
+
+    const existingUser = await User.findOne({
+      role: { $in: ['HubManager', 'HubOperator'] },
+      $or: [
+        { phone: cleanPhone },
+        ...(cleanEmail ? [{ email: cleanEmail }] : [])
+      ]
+    });
+
+    if (existingUser) {
+      return res.status(400).json({ success: false, error: 'A Hub Manager account with this phone or email already exists.' });
+    }
+
+    const generatedPassword = `Hub-${Math.floor(100000 + Math.random() * 900000)}`;
+    const manager = new User({
+      name: contactDetails.managerName.trim(),
+      email: cleanEmail || undefined,
+      phone: cleanPhone,
+      password: generatedPassword,
+      role: 'HubManager',
+      isActive: false // Blocked until Admin approves
+    });
+    await manager.save();
+
+    const hub = new Hub({
+      name: name.trim(),
+      imageUrl: imageUrl || '',
+      address: {
+        line1: address?.line1 || '',
+        city: address?.city || '',
+        state: address?.state || '',
+        pincode: address?.pincode || '',
+        lat: address?.lat ? Number(address.lat) : undefined,
+        lng: address?.lng ? Number(address.lng) : undefined
+      },
+      contactDetails: {
+        managerName: contactDetails.managerName.trim(),
+        phone: cleanPhone,
+        email: cleanEmail
+      },
+      capacity: {
+        maxCapacity: Number(capacity?.maxCapacity) || 5000,
+        currentParcels: 0
+      },
+      managerId: manager._id,
+      approvalStatus: 'Pending',
+      isActive: false
+    });
+    await hub.save();
+
+    manager.assignedHubForStaff = hub._id;
+    await manager.save();
+
+    res.status(201).json({
+      success: true,
+      message: 'Hub onboarding application submitted! Please wait for Admin approval before logging in.',
+      data: { hubId: hub._id, approvalStatus: 'Pending' }
+    });
+  } catch (error) {
+    console.error('onboardHub error:', error);
+    res.status(500).json({ success: false, error: 'Failed to submit hub onboarding request.' });
+  }
+};
+
+// Admin: List Hub Approval Requests (Pending / Rejected)
+exports.getHubRequests = async (req, res) => {
+  try {
+    const hubs = await Hub.find({ approvalStatus: { $in: ['Pending', 'Rejected'] } })
+      .sort({ createdAt: -1 });
+    res.status(200).json({ success: true, data: hubs });
+  } catch (error) {
+    res.status(500).json({ success: false, error: 'Failed to fetch hub approval requests' });
+  }
+};
+
+// Admin: Approve Hub Request
+exports.approveHub = async (req, res) => {
+  try {
+    const hub = await Hub.findById(req.params.id);
+    if (!hub) return res.status(404).json({ success: false, error: 'Hub not found' });
+
+    hub.approvalStatus = 'Approved';
+    hub.isActive = true;
+    hub.rejectionReason = '';
+    await hub.save();
+
+    await User.updateMany(
+      { assignedHubForStaff: hub._id, role: { $in: ['HubManager', 'HubOperator'] } },
+      { $set: { isActive: true } }
+    );
+
+    if (hub.contactDetails?.email) {
+      const { getFrontendUrl } = require('../utils/urlHelper');
+      const hubUrl = getFrontendUrl('hub');
+      const htmlBody = NotificationService.generateEmailTemplate({
+        title: `Hub Approved: ${hub.name}`,
+        message: `Congratulations ${hub.contactDetails.managerName || 'Partner'}! Your Hub application for <b>${hub.name}</b> has been approved by Admin.<br><br>You can now log in to your Hub Operations Console using your mobile number or email.<br><br><b>Hub Login:</b> <a href="${hubUrl}">${hubUrl}</a>`,
+        buttonText: 'Login to Hub Portal',
+        buttonUrl: hubUrl
+      });
+      NotificationService.sendEmail(hub.contactDetails.email, 'ZyperGo Hub Approved — You Can Now Log In', htmlBody).catch(() => {});
+    }
+
+    res.status(200).json({ success: true, data: hub, message: 'Hub approved and activated.' });
+  } catch (error) {
+    console.error('approveHub error:', error);
+    res.status(500).json({ success: false, error: 'Failed to approve hub' });
+  }
+};
+
+// Admin: Reject Hub Request
+exports.rejectHub = async (req, res) => {
+  try {
+    const hub = await Hub.findById(req.params.id);
+    if (!hub) return res.status(404).json({ success: false, error: 'Hub not found' });
+
+    hub.approvalStatus = 'Rejected';
+    hub.isActive = false;
+    hub.rejectionReason = req.body?.reason || 'Application rejected by Admin';
+    await hub.save();
+
+    await User.updateMany(
+      { assignedHubForStaff: hub._id, role: { $in: ['HubManager', 'HubOperator'] } },
+      { $set: { isActive: false } }
+    );
+
+    res.status(200).json({ success: true, data: hub, message: 'Hub request rejected.' });
+  } catch (error) {
+    console.error('rejectHub error:', error);
+    res.status(500).json({ success: false, error: 'Failed to reject hub' });
   }
 };
 

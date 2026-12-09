@@ -357,14 +357,6 @@ export default function HubManagement() {
                 <button onClick={fetchHubs} className="p-2 text-slate-400 hover:text-[#006D77] transition bg-white border border-slate-200 rounded-lg">
                   <RefreshCcw size={18} className={loading ? 'animate-spin' : ''} />
                 </button>
-                {isSuperOrOps && (
-                  <button 
-                    onClick={() => setShowAddModal(true)}
-                    className="bg-[#006D77] hover:bg-[#00585f] text-white px-4 py-2 rounded-lg font-bold text-sm transition flex items-center gap-2 shadow-sm"
-                  >
-                    <Plus size={18} /> Add Hub
-                  </button>
-                )}
               </div>
             </div>
             

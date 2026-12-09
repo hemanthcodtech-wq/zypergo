@@ -35,6 +35,9 @@ const hubSchema = new mongoose.Schema({
   assignedRiders: [{ type: mongoose.Schema.Types.ObjectId, ref: 'User' }],
   assignedPartners: [{ type: mongoose.Schema.Types.ObjectId, ref: 'Partner' }],
   assignedRoutes: [{ type: String }], // Mocking Route as String for now
+  managerId: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
+  approvalStatus: { type: String, enum: ['Pending', 'Approved', 'Rejected'], default: 'Approved' },
+  rejectionReason: { type: String, default: '' },
   isActive: { type: Boolean, default: true }
 }, { timestamps: true });
 

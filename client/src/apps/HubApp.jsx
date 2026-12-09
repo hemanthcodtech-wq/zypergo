@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Routes, Route, Navigate, useNavigate } from 'react-router-dom';
 import HubManagerDashboard from './hub/HubManagerDashboard';
 import HubLoginScreen from './hub/HubLoginScreen';
+import HubOnboarding from './hub/HubOnboarding';
 import SignupScreen from '../components/Auth/SignupScreen';
 import HubWelcome from './hub/HubWelcome';
 import { ProtectedRoute, PublicRoute } from '../components/Auth/RouteGuards';
@@ -75,25 +76,25 @@ export default function HubApp() {
         </PublicRoute>
       } />
 
-      {/* Hub Signup Routes */}
+      {/* Hub Signup / Onboarding Routes */}
       <Route path="/hub/signup" element={
         <PublicRoute requiredRole="HubManager">
-          <SignupScreen role="HubManager" onLoginSuccess={handleLoginSuccess} />
+          <HubOnboarding />
         </PublicRoute>
       } />
       <Route path="/hub-signup" element={
         <PublicRoute requiredRole="HubManager">
-          <SignupScreen role="HubManager" onLoginSuccess={handleLoginSuccess} />
+          <HubOnboarding />
         </PublicRoute>
       } />
       <Route path="/hubsignup" element={
         <PublicRoute requiredRole="HubManager">
-          <SignupScreen role="HubManager" onLoginSuccess={handleLoginSuccess} />
+          <HubOnboarding />
         </PublicRoute>
       } />
       <Route path="/signup" element={
         <PublicRoute requiredRole="HubManager">
-          <SignupScreen role="HubManager" onLoginSuccess={handleLoginSuccess} />
+          <HubOnboarding />
         </PublicRoute>
       } />
 

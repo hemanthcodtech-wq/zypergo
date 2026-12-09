@@ -871,8 +871,7 @@ export default function RiderDashboard({ user, onLogout, onStatusChange }) {
           const ignoreList = ['india', 'andhra pradesh', 'telangana', 'karnataka', 'tamil nadu', 'maharashtra'];
           const commonLocalities = pickupParts.filter(part => dropParts.includes(part) && part.length > 3 && isNaN(part) && !ignoreList.includes(part));
           const isSameRegion = (job.pickupLocation?.pincode && job.dropLocation?.pincode && job.pickupLocation?.pincode === job.dropLocation?.pincode) || commonLocalities.length > 0;
-          const isDirectDedicated = job.deliveryMode === 'DIRECT_DEDICATED';
-          const isHubDrop = !isDirectDedicated && job.metadata?.deliveryType === 'Intercity Hub-and-Spoke' && !isSameRegion;
+          const isHubDrop = job.deliveryMode === 'HUB_RELAY' || (job.metadata?.deliveryType === 'Intercity Hub-and-Spoke' && !isSameRegion);
 
           return (
             <div className="fixed bottom-[70px] md:bottom-0 left-0 right-0 z-40 bg-white text-slate-900 rounded-t-3xl shadow-[0_-10px_40px_rgba(0,0,0,0.3)] border-t border-slate-200 p-6 pb-6 md:pb-10 max-w-lg mx-auto animate-in slide-in-from-bottom duration-300 ease-out">
@@ -884,9 +883,9 @@ export default function RiderDashboard({ user, onLogout, onStatusChange }) {
                     <span className="bg-[#FFB703] text-black px-2.5 py-0.5 rounded-md text-[10px] font-black tracking-widest uppercase shadow-sm animate-pulse">
                       New Mission
                     </span>
-                    {isDirectDedicated && (
+                    {isHubDrop && (
                       <span className="bg-blue-600 text-white px-2 py-0.5 rounded-md text-[10px] font-black tracking-wider uppercase">
-                        🚚 Direct Highway
+                        🏢 Hub Relay
                       </span>
                     )}
                     {job.helpers?.needed && (
@@ -919,9 +918,14 @@ export default function RiderDashboard({ user, onLogout, onStatusChange }) {
                     </div>
                     <div>
                       <p className="text-[10px] font-black text-slate-500 uppercase tracking-widest mb-0.5">
-                        {isDirectDedicated ? 'Direct Destination Drop (No Hubs)' : (isHubDrop ? 'Drop-off (Hub)' : 'Drop-off')}
+                        {isHubDrop ? 'Drop-off (Nearest Source Hub)' : 'Drop-off'}
                       </p>
-                      <p className="font-bold text-sm leading-tight text-slate-800 line-clamp-2">{isHubDrop ? (job.metadata?.sourceHub?.name || job.metadata?.sourceHub?.city || 'Nearest ZyperGo Hub') : job.dropLocation?.address}</p>
+                      <p className="font-bold text-sm leading-tight text-slate-800 line-clamp-2">
+                        {isHubDrop ? `${job.metadata?.sourceHub?.name || 'Nearest ZyperGo Hub'}${(job.metadata?.sourceHub?.address?.city || job.metadata?.sourceHub?.city) ? `, ${job.metadata?.sourceHub?.address?.city || job.metadata?.sourceHub?.city}` : ''}` : job.dropLocation?.address}
+                      </p>
+                      {isHubDrop && job.dropLocation?.address && (
+                        <p className="text-[10px] font-semibold text-amber-700 mt-0.5 line-clamp-1">Final Dest: {job.dropLocation.address}</p>
+                      )}
                     </div>
                   </div>
                 </div>

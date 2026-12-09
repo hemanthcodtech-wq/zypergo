@@ -86,35 +86,47 @@ exports.createBooking = async (req, res) => {
       vehicleType = clientVehicle;
     }
 
-    // Check deliveryMode & Direct Dedicated Intercity vs Hub Relay
-    const largeTruckList = ['tata ace', 'pickup 8ft', 'pickup 9ft', '14ft', '17ft', '14ft truck', '17ft truck'];
-    const isLargeTruck = largeTruckList.some(t => (vehicleType || '').toLowerCase().includes(t));
-
-    let deliveryMode = bookingData.deliveryMode;
-    if (!deliveryMode) {
-      if (isIntracity) {
-        deliveryMode = 'DIRECT_INTRACITY';
-      } else if (isLargeTruck) {
-        deliveryMode = 'DIRECT_DEDICATED';
-      } else {
-        deliveryMode = 'HUB_RELAY';
-      }
-    }
+    // Outside the city ALWAYS uses HUB_RELAY regardless of vehicle size
+    let deliveryMode = isIntracity ? 'DIRECT_INTRACITY' : 'HUB_RELAY';
     bookingData.deliveryMode = deliveryMode;
 
     let sourceHubId = null;
     let destHubId = null;
 
-    if (deliveryMode === 'DIRECT_DEDICATED') {
-      deliveryType = 'Direct Dedicated Intercity';
-      sourceHubId = null;
-      destHubId = null;
-    } else if (deliveryType === 'Intercity Hub-and-Spoke') {
+    if (deliveryMode === 'HUB_RELAY') {
+      deliveryType = 'Intercity Hub-and-Spoke';
       const hubs = await Hub.find({ isActive: true });
       if (hubs.length > 0) {
-        sourceHubId = hubs[0]._id;
-        destHubId = hubs.length > 1 ? hubs[1]._id : hubs[0]._id;
+        const calcDistKm = (lat1, lng1, lat2, lng2) => {
+          if (lat1 == null || lng1 == null || lat2 == null || lng2 == null) return Infinity;
+          const toRad = (v) => (v * Math.PI) / 180;
+          const R = 6371;
+          const dLat = toRad(lat2 - lat1);
+          const dLon = toRad(lng2 - lng1);
+          const a = Math.sin(dLat / 2) ** 2 + Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLon / 2) ** 2;
+          return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+        };
+        const findNearest = (lat, lng) => {
+          let best = hubs[0];
+          let bestDist = Infinity;
+          for (const h of hubs) {
+            const d = calcDistKm(lat, lng, h.address?.lat, h.address?.lng);
+            if (d < bestDist) {
+              bestDist = d;
+              best = h;
+            }
+          }
+          return best;
+        };
+        const pLat = Number(bookingData.pickupLocation?.lat);
+        const pLng = Number(bookingData.pickupLocation?.lng);
+        const dLat = Number(bookingData.dropLocation?.lat);
+        const dLng = Number(bookingData.dropLocation?.lng);
+        sourceHubId = findNearest(isNaN(pLat) ? null : pLat, isNaN(pLng) ? null : pLng)?._id || hubs[0]._id;
+        destHubId = findNearest(isNaN(dLat) ? null : dLat, isNaN(dLng) ? null : dLng)?._id || (hubs.length > 1 ? hubs[1]._id : hubs[0]._id);
       }
+    } else {
+      deliveryType = 'Within City';
     }
 
     bookingData.metadata = { 
