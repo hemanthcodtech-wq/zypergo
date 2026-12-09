@@ -1,7 +1,7 @@
 const express = require('express');
 const router = express.Router();
 const TeamMember = require('../models/TeamMember');
-const { protect, authorize } = require('../middleware/auth');
+const { protect, authorize } = require('../middleware/authMiddleware');
 
 const DEFAULT_LEADERS = [
   { name: 'Sarah Jenkins', title: 'CHIEF EXECUTIVE OFFICER', photoUrl: '/images/team_portrait.png', order: 1 },
