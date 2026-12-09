@@ -38,12 +38,12 @@ export default function AboutPage() {
   }, []);
 
   return (
-    <div className="w-full bg-[#f8f9fa] font-sans pb-16 md:pb-24 overflow-hidden">
+    <div className="w-full bg-[#f8f9fa] font-sans pb-10 md:pb-14 overflow-hidden">
       {/* Hero Section */}
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-28 md:pt-28 pb-12 md:pb-16">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-24 md:pt-28 pb-8 md:pb-10">
         <motion.div 
           initial="hidden" animate="visible" variants={staggerContainer}
-          className="flex flex-col lg:flex-row gap-10 lg:gap-14 items-center"
+          className="flex flex-col lg:flex-row gap-8 lg:gap-12 items-center"
         >
           
           <div className="lg:w-1/2">
@@ -86,10 +86,10 @@ export default function AboutPage() {
       </div>
 
       {/* Our Story Section */}
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 md:py-14">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 md:py-10">
         <motion.div initial="hidden" whileInView="visible" viewport={{ once: true, margin: "-50px" }} variants={fadeUp}>
-          <h2 className="text-2xl md:text-3xl font-bold text-slate-900 mb-2 tracking-tight">Our Story</h2>
-          <p className="text-sm md:text-base font-medium text-slate-500 mb-8">From a localized dispatch center to a global tech-logistics network.</p>
+          <h2 className="text-2xl md:text-3xl font-bold text-slate-900 mb-1.5 tracking-tight">Our Story</h2>
+          <p className="text-sm md:text-base font-medium text-slate-500 mb-6">From a localized dispatch center to a global tech-logistics network.</p>
         </motion.div>
         
         <motion.div 
@@ -140,10 +140,10 @@ export default function AboutPage() {
       </div>
 
       {/* Our Vision Section */}
-      <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-10 md:py-16">
+      <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-6 md:py-10">
         <motion.div 
           initial="hidden" whileInView="visible" viewport={{ once: true }} variants={fadeUp}
-          className="bg-white rounded-2xl border border-slate-200/80 p-6 sm:p-10 md:p-12 text-center shadow-lg relative overflow-hidden"
+          className="bg-white rounded-2xl border border-slate-200/80 p-5 sm:p-8 md:p-10 text-center shadow-md relative overflow-hidden"
         >
           <div className="absolute inset-0 bg-[#f1f5f9] opacity-40 pointer-events-none"></div>
           
@@ -179,8 +179,8 @@ export default function AboutPage() {
       </div>
 
       {/* Leadership Team Section */}
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 md:py-14">
-        <motion.div initial="hidden" whileInView="visible" viewport={{ once: true }} variants={fadeUp} className="mb-8">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 md:py-10">
+        <motion.div initial="hidden" whileInView="visible" viewport={{ once: true }} variants={fadeUp} className="mb-6">
           <h2 className="text-2xl md:text-3xl font-bold text-slate-900 mb-2 tracking-tight">Leadership Team</h2>
           <p className="text-sm md:text-base font-medium text-slate-500">The minds engineering our logistics network.</p>
         </motion.div>
