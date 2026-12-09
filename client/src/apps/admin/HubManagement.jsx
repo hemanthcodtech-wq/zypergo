@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
-import { Plus, Search, MapPin, Users, Package, AlertTriangle, MoreVertical, X, Settings, RefreshCcw, CheckCircle, ListPlus, Send, Edit, Power, Trash2 } from 'lucide-react';
+import { Plus, Search, MapPin, Users, Package, AlertTriangle, MoreVertical, X, Settings, RefreshCcw, CheckCircle, ListPlus, Send, Edit, Power, Trash2, Navigation, Link2, Loader2 } from 'lucide-react';
 import api from '../../api';
+import { reverseGeocode } from '../../utils/locationService';
 
 export default function HubManagement() {
   const [activeTab, setActiveTab] = useState('setup'); // 'setup' or 'operations'
@@ -12,6 +13,8 @@ export default function HubManagement() {
   const [showAddModal, setShowAddModal] = useState(false);
   const [showEditModal, setShowEditModal] = useState(false);
   const [newHub, setNewHub] = useState({ name: '', city: '', addressLine1: '', state: '', pincode: '', lat: '', lng: '', maxCapacity: 5000, managerName: '', managerEmail: '', managerPhone: '' });
+  const [hubLocationLink, setHubLocationLink] = useState('');
+  const [locatingHub, setLocatingHub] = useState(false);
   const [editingHub, setEditingHub] = useState(null);
   const [openMenuId, setOpenMenuId] = useState(null);
 
@@ -70,6 +73,7 @@ export default function HubManagement() {
       await api.post('/hub', payload);
       setShowAddModal(false);
       setNewHub({ name: '', city: '', addressLine1: '', state: '', pincode: '', lat: '', lng: '', maxCapacity: 5000, managerName: '', managerEmail: '', managerPhone: '' });
+      setHubLocationLink('');
       fetchHubs();
     } catch (error) {
       console.error('Failed to add hub', error);
@@ -167,6 +171,97 @@ export default function HubManagement() {
 
   const isSuperOrOps = ['SuperAdmin', 'OperationsAdmin'].includes(user.role);
 
+  const extractLatLngFromText = (text = '') => {
+    const s = String(text || '').trim();
+    if (!s) return null;
+    const patterns = [
+      /@(-?\d+\.\d+),(-?\d+\.\d+)/,
+      /[?&](?:q|query|ll)=(-?\d+\.\d+),(-?\d+\.\d+)/,
+      /!3d(-?\d+\.\d+)!4d(-?\d+\.\d+)/,
+      /geo:(-?\d+\.\d+),(-?\d+\.\d+)/i,
+      /^\s*(-?\d+\.\d+)\s*,\s*(-?\d+\.\d+)\s*$/
+    ];
+    for (const p of patterns) {
+      const m = s.match(p);
+      if (m) {
+        const lat = parseFloat(m[1]);
+        const lng = parseFloat(m[2]);
+        if (!Number.isNaN(lat) && !Number.isNaN(lng) && Math.abs(lat) <= 90 && Math.abs(lng) <= 180) {
+          return { lat, lng };
+        }
+      }
+    }
+    return null;
+  };
+
+  const applyHubCoords = async (lat, lng, customLink = '') => {
+    const mapsLink = customLink || `https://www.google.com/maps?q=${Number(lat).toFixed(6)},${Number(lng).toFixed(6)}`;
+    setHubLocationLink(mapsLink);
+    setNewHub(prev => ({
+      ...prev,
+      lat: Number(lat).toFixed(6),
+      lng: Number(lng).toFixed(6)
+    }));
+    try {
+      const loc = await reverseGeocode(lat, lng);
+      if (loc) {
+        setNewHub(prev => ({
+          ...prev,
+          addressLine1: loc.formattedAddress || prev.addressLine1 || `${Number(lat).toFixed(5)}, ${Number(lng).toFixed(5)}`,
+          city: loc.city || prev.city,
+          state: loc.state || prev.state,
+          pincode: loc.pincode || prev.pincode,
+          lat: Number(lat).toFixed(6),
+          lng: Number(lng).toFixed(6)
+        }));
+      }
+    } catch (e) {
+      console.warn('Hub reverseGeocode warning:', e);
+    }
+  };
+
+  const handleLocateHub = () => {
+    if (!navigator.geolocation) {
+      alert('GPS location is not supported in this browser.');
+      return;
+    }
+    setLocatingHub(true);
+    navigator.geolocation.getCurrentPosition(
+      async (pos) => {
+        await applyHubCoords(pos.coords.latitude, pos.coords.longitude);
+        setLocatingHub(false);
+      },
+      () => {
+        setLocatingHub(false);
+        alert('Unable to get current location. Please allow location permission.');
+      },
+      { enableHighAccuracy: true, timeout: 10000, maximumAge: 5000 }
+    );
+  };
+
+  const handleHubLinkChange = async (rawValue) => {
+    setHubLocationLink(rawValue);
+    const trimmed = String(rawValue || '').trim();
+    if (!trimmed) return;
+
+    let coords = extractLatLngFromText(trimmed);
+    if (!coords && /^https?:\/\//i.test(trimmed)) {
+      try {
+        setLocatingHub(true);
+        const res = await api.get(`/bookings/resolve-map-link?url=${encodeURIComponent(trimmed)}`);
+        if (res.data?.success && res.data.lat && res.data.lng) {
+          coords = { lat: Number(res.data.lat), lng: Number(res.data.lng) };
+        }
+      } catch (e) {}
+      setLocatingHub(false);
+    }
+    if (coords) {
+      setLocatingHub(true);
+      await applyHubCoords(coords.lat, coords.lng, trimmed);
+      setLocatingHub(false);
+    }
+  };
+
   return (
     <div className="space-y-6">
       <div className="flex justify-between items-end">
@@ -241,7 +336,98 @@ export default function HubManagement() {
                     const loadPercentage = (hub.capacity.currentParcels / hub.capacity.maxCapacity) * 100;
                     const isOverloaded = loadPercentage > (hub.capacity.capacityThresholdAlert || 90);
                     
-                    return (
+                    const extractLatLngFromText = (text = '') => {
+    const s = String(text || '').trim();
+    if (!s) return null;
+    const patterns = [
+      /@(-?\d+\.\d+),(-?\d+\.\d+)/,
+      /[?&](?:q|query|ll)=(-?\d+\.\d+),(-?\d+\.\d+)/,
+      /!3d(-?\d+\.\d+)!4d(-?\d+\.\d+)/,
+      /geo:(-?\d+\.\d+),(-?\d+\.\d+)/i,
+      /^\s*(-?\d+\.\d+)\s*,\s*(-?\d+\.\d+)\s*$/
+    ];
+    for (const p of patterns) {
+      const m = s.match(p);
+      if (m) {
+        const lat = parseFloat(m[1]);
+        const lng = parseFloat(m[2]);
+        if (!Number.isNaN(lat) && !Number.isNaN(lng) && Math.abs(lat) <= 90 && Math.abs(lng) <= 180) {
+          return { lat, lng };
+        }
+      }
+    }
+    return null;
+  };
+
+  const applyHubCoords = async (lat, lng, customLink = '') => {
+    const mapsLink = customLink || `https://www.google.com/maps?q=${Number(lat).toFixed(6)},${Number(lng).toFixed(6)}`;
+    setHubLocationLink(mapsLink);
+    setNewHub(prev => ({
+      ...prev,
+      lat: Number(lat).toFixed(6),
+      lng: Number(lng).toFixed(6)
+    }));
+    try {
+      const loc = await reverseGeocode(lat, lng);
+      if (loc) {
+        setNewHub(prev => ({
+          ...prev,
+          addressLine1: loc.formattedAddress || prev.addressLine1 || `${Number(lat).toFixed(5)}, ${Number(lng).toFixed(5)}`,
+          city: loc.city || prev.city,
+          state: loc.state || prev.state,
+          pincode: loc.pincode || prev.pincode,
+          lat: Number(lat).toFixed(6),
+          lng: Number(lng).toFixed(6)
+        }));
+      }
+    } catch (e) {
+      console.warn('Hub reverseGeocode warning:', e);
+    }
+  };
+
+  const handleLocateHub = () => {
+    if (!navigator.geolocation) {
+      alert('GPS location is not supported in this browser.');
+      return;
+    }
+    setLocatingHub(true);
+    navigator.geolocation.getCurrentPosition(
+      async (pos) => {
+        await applyHubCoords(pos.coords.latitude, pos.coords.longitude);
+        setLocatingHub(false);
+      },
+      () => {
+        setLocatingHub(false);
+        alert('Unable to get current location. Please allow location permission.');
+      },
+      { enableHighAccuracy: true, timeout: 10000, maximumAge: 5000 }
+    );
+  };
+
+  const handleHubLinkChange = async (rawValue) => {
+    setHubLocationLink(rawValue);
+    const trimmed = String(rawValue || '').trim();
+    if (!trimmed) return;
+
+    let coords = extractLatLngFromText(trimmed);
+    if (!coords && /^https?:\/\//i.test(trimmed)) {
+      try {
+        setLocatingHub(true);
+        const res = await api.get(`/bookings/resolve-map-link?url=${encodeURIComponent(trimmed)}`);
+        if (res.data?.success && res.data.lat && res.data.lng) {
+          coords = { lat: Number(res.data.lat), lng: Number(res.data.lng) };
+        }
+      } catch (e) {}
+      setLocatingHub(false);
+    }
+    if (coords) {
+      setLocatingHub(true);
+      await applyHubCoords(coords.lat, coords.lng, trimmed);
+      setLocatingHub(false);
+    }
+  };
+
+  return (
                       <tr key={hub._id} className="hover:bg-slate-50 transition relative">
                         <td className="p-4">
                           <div className="font-bold text-slate-900">{hub.name}</div>
@@ -486,6 +672,30 @@ export default function HubManagement() {
                   value={newHub.name} onChange={e => setNewHub({...newHub, name: e.target.value})}
                   className="w-full px-4 py-2.5 border border-slate-200 rounded-lg focus:border-[#006D77] outline-none text-sm font-medium" 
                   placeholder="e.g. Portland Sorting Center"
+                />
+              </div>
+              <div className="col-span-2 bg-slate-50 border border-slate-200 rounded-xl p-3.5 space-y-2.5">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[11px] font-black text-slate-600 uppercase tracking-wider flex items-center gap-1.5">
+                    <Link2 size={14} className="text-[#006D77]" />
+                    Auto-Fill Address from GPS or Map Link
+                  </span>
+                  <button
+                    type="button"
+                    onClick={handleLocateHub}
+                    disabled={locatingHub}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#006D77] hover:bg-[#005860] text-white text-xs font-bold shadow-xs transition-all active:scale-95 cursor-pointer disabled:opacity-60"
+                  >
+                    {locatingHub ? <Loader2 size={13} className="animate-spin" /> : <Navigation size={13} />}
+                    <span>{locatingHub ? 'Locating...' : 'Locate Me'}</span>
+                  </button>
+                </div>
+                <input
+                  type="text"
+                  value={hubLocationLink}
+                  onChange={(e) => handleHubLinkChange(e.target.value)}
+                  placeholder="Paste Google Maps link (or click Locate Me to autofill link & address)"
+                  className="w-full px-3.5 py-2 bg-white border border-slate-200 rounded-lg focus:border-[#006D77] outline-none text-xs font-semibold text-slate-700 placeholder:text-slate-400"
                 />
               </div>
               <div className="col-span-2">
