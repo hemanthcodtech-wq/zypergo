@@ -57,29 +57,45 @@ export default function SignupScreen({ role = 'Customer', initialMode = null, on
   const [otpCooldown, setOtpCooldown] = useState(0);
   const [otpFeedback, setOtpFeedback] = useState({ type: '', text: '' });
   const [profilePhoto, setProfilePhoto] = useState('');
+  const [address, setAddress] = useState('');
   const [hubName, setHubName] = useState('');
 
   // Rider Vehicle State
   const [vehicleType, setVehicleType] = useState('Scooter');
   const [customVehicleType, setCustomVehicleType] = useState('');
+  const [vehicleMake, setVehicleMake] = useState('');
+  const [vehicleModel, setVehicleModel] = useState('');
   const [vehicleNumber, setVehicleNumber] = useState('');
+  const [rcNumber, setRcNumber] = useState('');
   const [vehicleImageUrl, setVehicleImageUrl] = useState('');
   const [modeDropdownOpen, setModeDropdownOpen] = useState(false);
 
   // Rider Document State
   const [drivingLicenseUrl, setDrivingLicenseUrl] = useState('');
   const [aadhaarCardUrl, setAadhaarCardUrl] = useState('');
+  const [panCardUrl, setPanCardUrl] = useState('');
+  const [rcUrl, setRcUrl] = useState('');
+
+  // Rider Bank Details State (for manual payout requests)
+  const [accountHolderName, setAccountHolderName] = useState('');
+  const [bankName, setBankName] = useState('');
+  const [accountNumber, setAccountNumber] = useState('');
+  const [ifscCode, setIfscCode] = useState('');
+  const [upiId, setUpiId] = useState('');
 
   // UI Loading & Error
   const [loading, setLoading] = useState(false);
   const [uploadingField, setUploadingField] = useState(null);
   const [error, setError] = useState('');
+  const [pendingSubmitted, setPendingSubmitted] = useState(false);
 
   // Refs for file inputs
   const photoInputRef = useRef(null);
   const vehiclePhotoInputRef = useRef(null);
   const licenseInputRef = useRef(null);
   const aadhaarInputRef = useRef(null);
+  const panInputRef = useRef(null);
+  const rcInputRef = useRef(null);
 
   const isPrefixCustomer = window.location.pathname.startsWith('/customer');
   const isPrefixRider = window.location.pathname.startsWith('/rider');
@@ -125,13 +141,6 @@ export default function SignupScreen({ role = 'Customer', initialMode = null, on
     const file = e.target.files?.[0];
     if (!file) return;
 
-    // 1. Immediately create local preview so user sees their photo with zero delay
-    const localPreview = URL.createObjectURL(file);
-    if (field === 'profilePhoto') setProfilePhoto(localPreview);
-    if (field === 'vehicleImage') setVehicleImageUrl(localPreview);
-    if (field === 'drivingLicense') setDrivingLicenseUrl(localPreview);
-    if (field === 'aadhaarCard') setAadhaarCardUrl(localPreview);
-
     setUploadingField(field);
     const formData = new FormData();
     formData.append('file', file);
@@ -140,15 +149,17 @@ export default function SignupScreen({ role = 'Customer', initialMode = null, on
       const res = await api.post('/upload', formData);
 
       if (res.data?.success && res.data?.url) {
-        const resolved = getImageUrl(res.data.url);
+        const resolved = res.data.url;
         if (field === 'profilePhoto') setProfilePhoto(resolved);
         if (field === 'vehicleImage') setVehicleImageUrl(resolved);
         if (field === 'drivingLicense') setDrivingLicenseUrl(resolved);
         if (field === 'aadhaarCard') setAadhaarCardUrl(resolved);
+        if (field === 'panCard') setPanCardUrl(resolved);
+        if (field === 'rcBook') setRcUrl(resolved);
       }
     } catch (err) {
-      console.warn("Upload fallback to local preview:", err.message);
-      // Keep localPreview so user is never blocked
+      console.warn("Upload error:", err.message);
+      setError(`Failed to upload ${field}. Please try again.`);
     } finally {
       setUploadingField(null);
     }
@@ -266,14 +277,27 @@ export default function SignupScreen({ role = 'Customer', initialMode = null, on
               name,
               email,
               phone,
+              address: address.trim(),
               profilePhoto,
               partnerMode: 'Captain',
               vehicleType: finalVehicleType,
+              vehicleMake: vehicleMake.trim(),
+              vehicleModel: vehicleModel.trim(),
               vehicleNumber: vehicleNumber.toUpperCase().trim(),
               vehicleRegistration: vehicleNumber.toUpperCase().trim(),
+              rcNumber: rcNumber.toUpperCase().trim(),
               vehicleImageUrl,
               drivingLicenseUrl,
               aadhaarCardUrl,
+              panCardUrl,
+              rcUrl,
+              bankDetails: {
+                accountHolderName: accountHolderName.trim() || name.trim(),
+                bankName: bankName.trim(),
+                accountNumber: accountNumber.trim(),
+                ifscCode: ifscCode.toUpperCase().trim(),
+                upiId: upiId.trim()
+              },
               helpers: validHelpers.map((h) => ({
                 name: h.name.trim(),
                 phone: sanitizeDigits(h.phone, 10),
@@ -284,6 +308,10 @@ export default function SignupScreen({ role = 'Customer', initialMode = null, on
             });
 
         const data = res.data;
+        if (data.pendingApproval) {
+          setPendingSubmitted(true);
+          return;
+        }
         if (data.token) {
           localStorage.setItem('zypergo_token', data.token);
           const userData = partnerMode === 'Helper'
@@ -397,7 +425,28 @@ export default function SignupScreen({ role = 'Customer', initialMode = null, on
             </div>
           )}
 
-          <form onSubmit={handleSubmit} className="space-y-4">
+          {pendingSubmitted ? (
+          <div className="bg-amber-50 border border-amber-200 rounded-2xl p-6 text-center space-y-4 my-6 animate-in fade-in">
+            <div className="w-16 h-16 rounded-full bg-amber-100 text-amber-600 flex items-center justify-center mx-auto">
+              <CheckCircle2 size={34} />
+            </div>
+            <div>
+              <h2 className="text-lg font-black text-slate-900">Application Submitted!</h2>
+              <p className="text-xs font-bold text-amber-700 mt-1">Status: Pending Admin Approval</p>
+              <p className="text-xs text-slate-600 mt-2 leading-relaxed">
+                Your Captain profile, vehicle details, KYC documents, and bank details have been sent to Admin for verification. You can log in once Admin approves your account.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => navigate(loginUrl)}
+              className="w-full py-3 rounded-xl bg-slate-900 text-white font-black text-xs hover:bg-slate-800 transition-all cursor-pointer"
+            >
+              Back to Captain Login
+            </button>
+          </div>
+        ) : (
+        <form onSubmit={handleSubmit} className="space-y-4">
 
             {/* Select Mode In-Page Dropdown (Captain vs Helper) */}
             {role === 'Rider' && (
@@ -746,6 +795,149 @@ export default function SignupScreen({ role = 'Customer', initialMode = null, on
                       <span>{aadhaarCardUrl ? 'Change Aadhaar Document' : 'Upload Aadhaar Card'}</span>
                     </button>
                   </div>
+
+                  {/* PAN Card */}
+                  <div className="p-3 bg-slate-50 border border-slate-200 rounded-xl">
+                    <div className="flex items-center justify-between mb-2">
+                      <span className="text-xs font-bold text-slate-700 flex items-center gap-1.5">
+                        <FileText size={15} className="text-purple-600" /> PAN Card
+                      </span>
+                      {panCardUrl ? (
+                        <span className="inline-flex items-center gap-1 text-[10px] font-bold text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200">
+                          <CheckCircle2 size={12} /> Uploaded
+                        </span>
+                      ) : (
+                        <span className="text-[10px] font-semibold text-slate-400">Required</span>
+                      )}
+                    </div>
+                    <input
+                      type="file"
+                      ref={panInputRef}
+                      accept="image/*,.pdf"
+                      className="hidden"
+                      onChange={(e) => handleFileUpload(e, 'panCard')}
+                    />
+                    <button
+                      type="button"
+                      onClick={() => panInputRef.current?.click()}
+                      className="w-full py-2 bg-white hover:bg-slate-100 border border-slate-200 rounded-lg text-xs font-bold text-slate-700 flex items-center justify-center gap-1.5 transition-all active:scale-[0.98] cursor-pointer"
+                    >
+                      {uploadingField === 'panCard' ? (
+                        <Loader2 size={14} className="animate-spin text-purple-600" />
+                      ) : (
+                        <Upload size={14} className="text-slate-500" />
+                      )}
+                      <span>{panCardUrl ? 'Change PAN Card' : 'Upload PAN Card'}</span>
+                    </button>
+                  </div>
+
+                  {/* RC Book */}
+                  <div className="p-3 bg-slate-50 border border-slate-200 rounded-xl">
+                    <div className="flex items-center justify-between mb-2">
+                      <span className="text-xs font-bold text-slate-700 flex items-center gap-1.5">
+                        <FileText size={15} className="text-teal-600" /> RC Book
+                      </span>
+                      {rcUrl ? (
+                        <span className="inline-flex items-center gap-1 text-[10px] font-bold text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200">
+                          <CheckCircle2 size={12} /> Uploaded
+                        </span>
+                      ) : (
+                        <span className="text-[10px] font-semibold text-slate-400">Required</span>
+                      )}
+                    </div>
+                    <input
+                      type="file"
+                      ref={rcInputRef}
+                      accept="image/*,.pdf"
+                      className="hidden"
+                      onChange={(e) => handleFileUpload(e, 'rcBook')}
+                    />
+                    <button
+                      type="button"
+                      onClick={() => rcInputRef.current?.click()}
+                      className="w-full py-2 bg-white hover:bg-slate-100 border border-slate-200 rounded-lg text-xs font-bold text-slate-700 flex items-center justify-center gap-1.5 transition-all active:scale-[0.98] cursor-pointer"
+                    >
+                      {uploadingField === 'rcBook' ? (
+                        <Loader2 size={14} className="animate-spin text-teal-600" />
+                      ) : (
+                        <Upload size={14} className="text-slate-500" />
+                      )}
+                      <span>{rcUrl ? 'Change RC Book' : 'Upload RC Book'}</span>
+                    </button>
+                  </div>
+                </div>
+
+                {/* Bank Account Details for Payouts */}
+                <div className="pt-3 border-t border-slate-100 space-y-2.5">
+                  <span className="block text-xs font-black text-slate-800 uppercase tracking-wider">
+                    Bank Details (For Earnings Withdrawal)
+                  </span>
+                  <div>
+                    <label className="block text-[10px] font-black text-slate-500 uppercase tracking-wider mb-1">
+                      Account Holder Name
+                    </label>
+                    <input
+                      type="text"
+                      value={accountHolderName}
+                      onChange={(e) => setAccountHolderName(e.target.value)}
+                      placeholder="Full name as in bank passbook"
+                      className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:border-[#0052CC] outline-none font-semibold text-xs text-slate-900"
+                      required
+                    />
+                  </div>
+                  <div className="grid grid-cols-2 gap-2.5">
+                    <div>
+                      <label className="block text-[10px] font-black text-slate-500 uppercase tracking-wider mb-1">
+                        Bank Name
+                      </label>
+                      <input
+                        type="text"
+                        value={bankName}
+                        onChange={(e) => setBankName(e.target.value)}
+                        placeholder="e.g. SBI / HDFC"
+                        className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:border-[#0052CC] outline-none font-semibold text-xs text-slate-900"
+                        required
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[10px] font-black text-slate-500 uppercase tracking-wider mb-1">
+                        IFSC Code
+                      </label>
+                      <input
+                        type="text"
+                        value={ifscCode}
+                        onChange={(e) => setIfscCode(e.target.value.toUpperCase())}
+                        placeholder="e.g. SBIN0001234"
+                        className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:border-[#0052CC] outline-none font-black text-xs text-slate-900 uppercase"
+                        required
+                      />
+                    </div>
+                  </div>
+                  <div>
+                    <label className="block text-[10px] font-black text-slate-500 uppercase tracking-wider mb-1">
+                      Bank Account Number
+                    </label>
+                    <input
+                      type="text"
+                      value={accountNumber}
+                      onChange={(e) => setAccountNumber(e.target.value.replace(/\D/g, ''))}
+                      placeholder="Enter bank account number"
+                      className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:border-[#0052CC] outline-none font-black text-xs text-slate-900"
+                      required
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[10px] font-black text-slate-500 uppercase tracking-wider mb-1">
+                      UPI ID (Optional)
+                    </label>
+                    <input
+                      type="text"
+                      value={upiId}
+                      onChange={(e) => setUpiId(e.target.value)}
+                      placeholder="e.g. name@upi"
+                      className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:border-[#0052CC] outline-none font-semibold text-xs text-slate-900"
+                    />
+                  </div>
                 </div>
               </div>
             )}
@@ -814,6 +1006,49 @@ export default function SignupScreen({ role = 'Customer', initialMode = null, on
                 {/* Vehicle Number Input */}
                 <div>
                   <label className="block text-[11px] font-black text-slate-600 uppercase tracking-wider mb-1">
+                    Residential Address
+                  </label>
+                  <input
+                    type="text"
+                    value={address}
+                    onChange={(e) => setAddress(e.target.value)}
+                    placeholder="House/Flat No., Street, Area, City"
+                    className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:border-[#0052CC] outline-none font-semibold text-xs text-slate-900"
+                    required
+                  />
+                </div>
+
+                <div className="grid grid-cols-2 gap-2.5">
+                  <div>
+                    <label className="block text-[11px] font-black text-slate-600 uppercase tracking-wider mb-1">
+                      Vehicle Make
+                    </label>
+                    <input
+                      type="text"
+                      value={vehicleMake}
+                      onChange={(e) => setVehicleMake(e.target.value)}
+                      placeholder="e.g. Honda / Tata"
+                      className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:border-[#0052CC] outline-none font-semibold text-xs text-slate-900"
+                      required
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-black text-slate-600 uppercase tracking-wider mb-1">
+                      Vehicle Model
+                    </label>
+                    <input
+                      type="text"
+                      value={vehicleModel}
+                      onChange={(e) => setVehicleModel(e.target.value)}
+                      placeholder="e.g. Activa 6G / Ace"
+                      className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:border-[#0052CC] outline-none font-semibold text-xs text-slate-900"
+                      required
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block text-[11px] font-black text-slate-600 uppercase tracking-wider mb-1">
                     Vehicle Number / Registration Plate
                   </label>
                   <input 
@@ -827,6 +1062,20 @@ export default function SignupScreen({ role = 'Customer', initialMode = null, on
                   <p className="text-[10px] text-slate-400 font-medium mt-1">
                     Enter full registration number as shown on the vehicle RC.
                   </p>
+                </div>
+
+                <div>
+                  <label className="block text-[11px] font-black text-slate-600 uppercase tracking-wider mb-1">
+                    RC Number
+                  </label>
+                  <input
+                    type="text"
+                    value={rcNumber}
+                    onChange={(e) => setRcNumber(e.target.value.toUpperCase())}
+                    placeholder="Enter RC number"
+                    className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:border-[#0052CC] outline-none font-black text-xs tracking-wider text-slate-900 uppercase"
+                    required
+                  />
                 </div>
 
                 {/* Vehicle Image Upload */}
@@ -945,6 +1194,149 @@ export default function SignupScreen({ role = 'Customer', initialMode = null, on
                       )}
                       <span>{aadhaarCardUrl ? 'Change Aadhaar Document' : 'Upload Aadhaar Card'}</span>
                     </button>
+                  </div>
+
+                  {/* PAN Card */}
+                  <div className="p-3 bg-slate-50 border border-slate-200 rounded-xl">
+                    <div className="flex items-center justify-between mb-2">
+                      <span className="text-xs font-bold text-slate-700 flex items-center gap-1.5">
+                        <FileText size={15} className="text-purple-600" /> PAN Card
+                      </span>
+                      {panCardUrl ? (
+                        <span className="inline-flex items-center gap-1 text-[10px] font-bold text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200">
+                          <CheckCircle2 size={12} /> Uploaded
+                        </span>
+                      ) : (
+                        <span className="text-[10px] font-semibold text-slate-400">Required</span>
+                      )}
+                    </div>
+                    <input
+                      type="file"
+                      ref={panInputRef}
+                      accept="image/*,.pdf"
+                      className="hidden"
+                      onChange={(e) => handleFileUpload(e, 'panCard')}
+                    />
+                    <button
+                      type="button"
+                      onClick={() => panInputRef.current?.click()}
+                      className="w-full py-2 bg-white hover:bg-slate-100 border border-slate-200 rounded-lg text-xs font-bold text-slate-700 flex items-center justify-center gap-1.5 transition-all active:scale-[0.98] cursor-pointer"
+                    >
+                      {uploadingField === 'panCard' ? (
+                        <Loader2 size={14} className="animate-spin text-purple-600" />
+                      ) : (
+                        <Upload size={14} className="text-slate-500" />
+                      )}
+                      <span>{panCardUrl ? 'Change PAN Card' : 'Upload PAN Card'}</span>
+                    </button>
+                  </div>
+
+                  {/* RC Book */}
+                  <div className="p-3 bg-slate-50 border border-slate-200 rounded-xl">
+                    <div className="flex items-center justify-between mb-2">
+                      <span className="text-xs font-bold text-slate-700 flex items-center gap-1.5">
+                        <FileText size={15} className="text-teal-600" /> RC Book
+                      </span>
+                      {rcUrl ? (
+                        <span className="inline-flex items-center gap-1 text-[10px] font-bold text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200">
+                          <CheckCircle2 size={12} /> Uploaded
+                        </span>
+                      ) : (
+                        <span className="text-[10px] font-semibold text-slate-400">Required</span>
+                      )}
+                    </div>
+                    <input
+                      type="file"
+                      ref={rcInputRef}
+                      accept="image/*,.pdf"
+                      className="hidden"
+                      onChange={(e) => handleFileUpload(e, 'rcBook')}
+                    />
+                    <button
+                      type="button"
+                      onClick={() => rcInputRef.current?.click()}
+                      className="w-full py-2 bg-white hover:bg-slate-100 border border-slate-200 rounded-lg text-xs font-bold text-slate-700 flex items-center justify-center gap-1.5 transition-all active:scale-[0.98] cursor-pointer"
+                    >
+                      {uploadingField === 'rcBook' ? (
+                        <Loader2 size={14} className="animate-spin text-teal-600" />
+                      ) : (
+                        <Upload size={14} className="text-slate-500" />
+                      )}
+                      <span>{rcUrl ? 'Change RC Book' : 'Upload RC Book'}</span>
+                    </button>
+                  </div>
+                </div>
+
+                {/* Bank Account Details for Payouts */}
+                <div className="pt-3 border-t border-slate-100 space-y-2.5">
+                  <span className="block text-xs font-black text-slate-800 uppercase tracking-wider">
+                    Bank Details (For Earnings Withdrawal)
+                  </span>
+                  <div>
+                    <label className="block text-[10px] font-black text-slate-500 uppercase tracking-wider mb-1">
+                      Account Holder Name
+                    </label>
+                    <input
+                      type="text"
+                      value={accountHolderName}
+                      onChange={(e) => setAccountHolderName(e.target.value)}
+                      placeholder="Full name as in bank passbook"
+                      className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:border-[#0052CC] outline-none font-semibold text-xs text-slate-900"
+                      required
+                    />
+                  </div>
+                  <div className="grid grid-cols-2 gap-2.5">
+                    <div>
+                      <label className="block text-[10px] font-black text-slate-500 uppercase tracking-wider mb-1">
+                        Bank Name
+                      </label>
+                      <input
+                        type="text"
+                        value={bankName}
+                        onChange={(e) => setBankName(e.target.value)}
+                        placeholder="e.g. SBI / HDFC"
+                        className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:border-[#0052CC] outline-none font-semibold text-xs text-slate-900"
+                        required
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[10px] font-black text-slate-500 uppercase tracking-wider mb-1">
+                        IFSC Code
+                      </label>
+                      <input
+                        type="text"
+                        value={ifscCode}
+                        onChange={(e) => setIfscCode(e.target.value.toUpperCase())}
+                        placeholder="e.g. SBIN0001234"
+                        className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:border-[#0052CC] outline-none font-black text-xs text-slate-900 uppercase"
+                        required
+                      />
+                    </div>
+                  </div>
+                  <div>
+                    <label className="block text-[10px] font-black text-slate-500 uppercase tracking-wider mb-1">
+                      Bank Account Number
+                    </label>
+                    <input
+                      type="text"
+                      value={accountNumber}
+                      onChange={(e) => setAccountNumber(e.target.value.replace(/\D/g, ''))}
+                      placeholder="Enter bank account number"
+                      className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:border-[#0052CC] outline-none font-black text-xs text-slate-900"
+                      required
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[10px] font-black text-slate-500 uppercase tracking-wider mb-1">
+                      UPI ID (Optional)
+                    </label>
+                    <input
+                      type="text"
+                      value={upiId}
+                      onChange={(e) => setUpiId(e.target.value)}
+                      placeholder="e.g. name@upi"
+                      className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:border-[#0052CC] outline-none font-semibold text-xs text-slate-900"
+                    />
                   </div>
                 </div>
 
@@ -1099,6 +1491,7 @@ export default function SignupScreen({ role = 'Customer', initialMode = null, on
             </button>
 
           </form>
+        )}
 
           {/* Bottom Login Link */}
           <div className="mt-4 pt-3.5 border-t border-slate-100 text-center">

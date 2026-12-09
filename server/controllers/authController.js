@@ -174,6 +174,28 @@ exports.sendOtp = async (req, res) => {
       if (modeMismatchError) {
         return res.status(403).json({ success: false, error: modeMismatchError });
       }
+      if (user.role === 'Rider' && user.riderDetails?.partnerMode !== 'Helper') {
+        const status = user.riderDetails?.approvalStatus || 'Pending';
+        if (status === 'Pending') {
+          return res.status(403).json({
+            success: false,
+            approvalStatus: 'Pending',
+            error: 'Your Captain account is Pending Approval. Please wait for Admin verification.'
+          });
+        }
+        if (status === 'Rejected') {
+          return res.status(403).json({
+            success: false,
+            approvalStatus: 'Rejected',
+            error: user.riderDetails?.rejectionReason
+              ? `Your Captain application was rejected: ${user.riderDetails.rejectionReason}`
+              : 'Your Captain application was rejected by Admin.'
+          });
+        }
+        if (status !== 'Approved') {
+          return res.status(403).json({ success: false, error: 'Your Captain account is suspended or inactive.' });
+        }
+      }
     } else {
       // New user registration / customer quick login
       if (name && (email || cleanPhone)) {
@@ -198,11 +220,6 @@ exports.sendOtp = async (req, res) => {
       if (!user.riderDetails) user.riderDetails = {};
       if (riderDetails.vehicleType) user.riderDetails.vehicleType = riderDetails.vehicleType;
       if (riderDetails.partnerMode) user.riderDetails.partnerMode = riderDetails.partnerMode;
-      if (!user.riderDetails.approvalStatus || user.riderDetails.approvalStatus === 'Pending') {
-        user.riderDetails.approvalStatus = 'Approved'; // Instant activation
-      }
-      user.riderDetails.isOnline = true;
-      user.riderDetails.isOnShift = true;
     }
     
     await user.save();
@@ -316,6 +333,28 @@ exports.verifyOtp = async (req, res) => {
       if (modeMismatchError) {
         return res.status(403).json({ success: false, error: modeMismatchError });
       }
+      if (user.role === 'Rider' && user.riderDetails?.partnerMode !== 'Helper') {
+        const status = user.riderDetails?.approvalStatus || 'Pending';
+        if (status === 'Pending') {
+          return res.status(403).json({
+            success: false,
+            approvalStatus: 'Pending',
+            error: 'Your Captain account is Pending Approval. Please wait for Admin verification.'
+          });
+        }
+        if (status === 'Rejected') {
+          return res.status(403).json({
+            success: false,
+            approvalStatus: 'Rejected',
+            error: user.riderDetails?.rejectionReason
+              ? `Your Captain application was rejected: ${user.riderDetails.rejectionReason}`
+              : 'Your Captain application was rejected by Admin.'
+          });
+        }
+        if (status !== 'Approved') {
+          return res.status(403).json({ success: false, error: 'Your Captain account is suspended or inactive.' });
+        }
+      }
     }
 
     if (user.isActive === false) {
@@ -418,6 +457,28 @@ exports.loginWithPassword = async (req, res) => {
       if (modeMismatchError) {
         return res.status(403).json({ success: false, error: modeMismatchError });
       }
+      if (user.role === 'Rider' && user.riderDetails?.partnerMode !== 'Helper') {
+        const status = user.riderDetails?.approvalStatus || 'Pending';
+        if (status === 'Pending') {
+          return res.status(403).json({
+            success: false,
+            approvalStatus: 'Pending',
+            error: 'Your Captain account is Pending Approval. Please wait for Admin verification.'
+          });
+        }
+        if (status === 'Rejected') {
+          return res.status(403).json({
+            success: false,
+            approvalStatus: 'Rejected',
+            error: user.riderDetails?.rejectionReason
+              ? `Your Captain application was rejected: ${user.riderDetails.rejectionReason}`
+              : 'Your Captain application was rejected by Admin.'
+          });
+        }
+        if (status !== 'Approved') {
+          return res.status(403).json({ success: false, error: 'Your Captain account is suspended or inactive.' });
+        }
+      }
     }
 
     if (user.isActive === false) {
@@ -425,7 +486,21 @@ exports.loginWithPassword = async (req, res) => {
     }
 
     if (user.role === 'Rider' && user.riderDetails && user.riderDetails.approvalStatus !== 'Approved') {
-      return res.status(403).json({ success: false, error: 'Rider account is pending admin approval.' });
+      const status = user.riderDetails.approvalStatus || 'Pending';
+      if (status === 'Rejected') {
+        return res.status(403).json({
+          success: false,
+          approvalStatus: 'Rejected',
+          error: user.riderDetails.rejectionReason
+            ? `Your Captain application was rejected: ${user.riderDetails.rejectionReason}`
+            : 'Your Captain application was rejected by Admin.'
+        });
+      }
+      return res.status(403).json({
+        success: false,
+        approvalStatus: 'Pending',
+        error: 'Your Captain account is Pending Approval. Please wait for Admin verification.'
+      });
     }
 
     if (!user.password) {
@@ -638,13 +713,36 @@ exports.riderApply = async (req, res) => {
     }
 
     // Captain onboarding branch
+    const {
+      address,
+      vehicleMake,
+      vehicleModel,
+      rcNumber,
+      panCardUrl,
+      rcUrl,
+      bankDetails
+    } = req.body;
+
     const vehReg = vehicleNumber || vehicleRegistration || riderDetails?.vehicleRegistration || '';
     const vehType = vehicleType || riderDetails?.vehicleType || 'Bike';
     const vehImg = vehicleImageUrl || riderDetails?.vehicleImageUrl || riderDetails?.documents?.vehiclePicUrl || '';
+    const resolvedAddress = address || riderDetails?.address || '';
+    const resolvedMake = vehicleMake || riderDetails?.vehicleMake || '';
+    const resolvedModel = vehicleModel || riderDetails?.vehicleModel || '';
+    const resolvedRcNo = rcNumber || riderDetails?.rcNumber || '';
+    const resolvedBank = {
+      accountHolderName: bankDetails?.accountHolderName || riderDetails?.bankDetails?.accountHolderName || name || '',
+      bankName: bankDetails?.bankName || riderDetails?.bankDetails?.bankName || '',
+      accountNumber: bankDetails?.accountNumber || riderDetails?.bankDetails?.accountNumber || '',
+      ifscCode: (bankDetails?.ifscCode || riderDetails?.bankDetails?.ifscCode || '').toUpperCase(),
+      upiId: bankDetails?.upiId || riderDetails?.bankDetails?.upiId || ''
+    };
 
     const docs = {
       drivingLicenseUrl: drivingLicenseUrl || riderDetails?.documents?.drivingLicenseUrl || '',
       aadhaarUrl: aadhaarCardUrl || riderDetails?.documents?.aadhaarUrl || '',
+      panUrl: panCardUrl || riderDetails?.documents?.panUrl || '',
+      rcUrl: rcUrl || riderDetails?.documents?.rcUrl || '',
       vehiclePicUrl: vehImg || riderDetails?.documents?.vehiclePicUrl || '',
       profileImageUrl: profilePhoto || riderDetails?.documents?.profileImageUrl || ''
     };
@@ -656,16 +754,25 @@ exports.riderApply = async (req, res) => {
       if (profilePhoto) user.photoUrl = profilePhoto;
       if (!user.riderDetails) user.riderDetails = {};
       user.riderDetails.partnerMode = 'Captain';
+      user.riderDetails.address = resolvedAddress;
       user.riderDetails.vehicleType = vehType;
+      user.riderDetails.vehicleMake = resolvedMake;
+      user.riderDetails.vehicleModel = resolvedModel;
       user.riderDetails.vehicleRegistration = vehReg;
+      user.riderDetails.rcNumber = resolvedRcNo;
       user.riderDetails.vehicleImageUrl = vehImg;
+      user.riderDetails.bankDetails = resolvedBank;
       if (!user.riderDetails.documents) user.riderDetails.documents = {};
       if (docs.drivingLicenseUrl) user.riderDetails.documents.drivingLicenseUrl = docs.drivingLicenseUrl;
       if (docs.aadhaarUrl) user.riderDetails.documents.aadhaarUrl = docs.aadhaarUrl;
+      if (docs.panUrl) user.riderDetails.documents.panUrl = docs.panUrl;
+      if (docs.rcUrl) user.riderDetails.documents.rcUrl = docs.rcUrl;
       if (docs.vehiclePicUrl) user.riderDetails.documents.vehiclePicUrl = docs.vehiclePicUrl;
       if (docs.profileImageUrl) user.riderDetails.documents.profileImageUrl = docs.profileImageUrl;
-      user.riderDetails.approvalStatus = 'Approved';
-      user.riderDetails.isOnline = true;
+      user.riderDetails.approvalStatus = 'Pending';
+      user.riderDetails.rejectionReason = '';
+      user.riderDetails.isOnline = false;
+      user.riderDetails.isOnShift = false;
     } else {
       user = new User({
         name,
@@ -676,12 +783,17 @@ exports.riderApply = async (req, res) => {
         isActive: true,
         riderDetails: {
           partnerMode: 'Captain',
+          address: resolvedAddress,
           vehicleType: vehType,
+          vehicleMake: resolvedMake,
+          vehicleModel: resolvedModel,
           vehicleRegistration: vehReg,
+          rcNumber: resolvedRcNo,
           vehicleImageUrl: vehImg,
+          bankDetails: resolvedBank,
           documents: docs,
-          approvalStatus: 'Approved', // Auto-approved immediately!
-          isOnline: true,
+          approvalStatus: 'Pending',
+          isOnline: false,
           isOnShift: false
         }
       });
@@ -712,16 +824,9 @@ exports.riderApply = async (req, res) => {
       }
     }
 
-    // Generate JWT so newly registered rider is immediately logged in
-    const token = jwt.sign(
-      { id: user._id, role: user.role },
-      process.env.JWT_SECRET || 'fallback_secret',
-      { expiresIn: '7d' }
-    );
-
     res.status(201).json({ 
       success: true, 
-      token,
+      pendingApproval: true,
       data: {
         id: user._id,
         _id: user._id,
@@ -734,8 +839,8 @@ exports.riderApply = async (req, res) => {
         createdHelpers
       },
       message: createdHelpers.length
-        ? `Captain account & ${createdHelpers.length} helper(s) created and approved!`
-        : 'Captain account created and approved!'
+        ? `Captain application & ${createdHelpers.length} helper(s) submitted! Account is Pending Approval by Admin.`
+        : 'Application submitted! Your Captain account is Pending Approval by Admin.'
     });
   } catch (error) {
     console.error('Rider apply error:', error);
@@ -1115,6 +1220,28 @@ exports.googleLogin = async (req, res) => {
       const modeMismatchError = checkRiderLoginMode(user, role, loginMode);
       if (modeMismatchError) {
         return res.status(403).json({ success: false, error: modeMismatchError });
+      }
+      if (user.role === 'Rider' && user.riderDetails?.partnerMode !== 'Helper') {
+        const status = user.riderDetails?.approvalStatus || 'Pending';
+        if (status === 'Pending') {
+          return res.status(403).json({
+            success: false,
+            approvalStatus: 'Pending',
+            error: 'Your Captain account is Pending Approval. Please wait for Admin verification.'
+          });
+        }
+        if (status === 'Rejected') {
+          return res.status(403).json({
+            success: false,
+            approvalStatus: 'Rejected',
+            error: user.riderDetails?.rejectionReason
+              ? `Your Captain application was rejected: ${user.riderDetails.rejectionReason}`
+              : 'Your Captain application was rejected by Admin.'
+          });
+        }
+        if (status !== 'Approved') {
+          return res.status(403).json({ success: false, error: 'Your Captain account is suspended or inactive.' });
+        }
       }
       if (user.riderDetails?.assignedCaptain) {
         await user.populate('riderDetails.assignedCaptain', 'name phone photoUrl');

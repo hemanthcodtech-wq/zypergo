@@ -359,31 +359,39 @@ exports.approveRider = async (req, res) => {
     }
 
     user.riderDetails.approvalStatus = 'Approved';
+    user.riderDetails.rejectionReason = '';
     
-    // Generate secure random 8 character password
-    const generatedPassword = Math.random().toString(36).slice(-8);
-    user.password = generatedPassword; // Pre-save hook will hash it
+    // Generate secure random 8 character password if not already set
+    let generatedPassword = '';
+    if (!user.password) {
+      generatedPassword = Math.random().toString(36).slice(-8);
+      user.password = generatedPassword;
+    }
 
     await user.save();
 
     if (user.email) {
-       const { getFrontendUrl } = require('../utils/urlHelper');
-       const riderUrl = getFrontendUrl('rider');
+       try {
+         const { getFrontendUrl } = require('../utils/urlHelper');
+         const riderUrl = getFrontendUrl('rider');
 
-       const htmlBody = NotificationService.generateEmailTemplate({
-         title: 'You are Approved! 🎉',
-         message: `Hello ${user.name},<br><br>Your rider application has been <b>approved</b> by the admin team! You can now log in to the Rider App using your email address and the generated password below.`,
-         otpCode: generatedPassword,
-         buttonText: 'Login to Rider App',
-         buttonUrl: riderUrl,
-         footerNote: 'Please change this password immediately after your first login.'
-       });
+         const htmlBody = NotificationService.generateEmailTemplate({
+           title: 'You are Approved! 🎉',
+           message: `Hello ${user.name},<br><br>Your Captain application has been <b>approved</b> by the admin team! You can now log in to the ZyperGo Captain App and start receiving orders.`,
+           ...(generatedPassword ? { otpCode: generatedPassword } : {}),
+           buttonText: 'Login to ZyperGo Captain',
+           buttonUrl: riderUrl,
+           footerNote: 'Welcome to the ZyperGo Fleet!'
+         });
 
-       await NotificationService.sendEmail(
-         user.email,
-         'You are approved! Welcome to ZyperGo Riders',
-         htmlBody
-       );
+         await NotificationService.sendEmail(
+           user.email,
+           'You are approved! Welcome to ZyperGo Captains',
+           htmlBody
+         );
+       } catch (emailErr) {
+         console.warn('Approval email warning:', emailErr.message);
+       }
     }
 
     res.status(200).json({ success: true, data: user });
@@ -393,11 +401,133 @@ exports.approveRider = async (req, res) => {
   }
 };
 
+exports.rejectRider = async (req, res) => {
+  try {
+    const { id } = req.params;
+    const { reason } = req.body || {};
+    const user = await User.findById(id);
+    if (!user || user.role !== 'Rider') {
+      return res.status(404).json({ success: false, error: 'Rider not found' });
+    }
+
+    user.riderDetails.approvalStatus = 'Rejected';
+    user.riderDetails.rejectionReason = reason || 'Application did not meet verification requirements.';
+    user.riderDetails.isOnline = false;
+    user.riderDetails.isOnShift = false;
+    await user.save();
+
+    res.status(200).json({ success: true, data: user });
+  } catch (error) {
+    console.error('Error rejecting rider:', error);
+    res.status(500).json({ success: false, error: 'Failed to reject rider' });
+  }
+};
+
 exports.getRiders = async (req, res) => {
   try {
-    const riders = await User.find({ role: 'Rider' }).select('-password');
+    const riders = await User.find({ role: 'Rider' }).select('-password').sort({ createdAt: -1 });
     res.status(200).json({ success: true, data: riders });
   } catch (error) {
     res.status(500).json({ success: false, error: 'Failed to fetch riders' });
+  }
+};
+
+exports.getWithdrawalRequests = async (req, res) => {
+  try {
+    const WithdrawalRequest = require('../models/WithdrawalRequest');
+    const requests = await WithdrawalRequest.find()
+      .populate('rider', 'name phone email photoUrl riderDetails.bankDetails riderDetails.earnings')
+      .sort({ createdAt: -1 });
+    res.status(200).json({ success: true, data: requests });
+  } catch (error) {
+    console.error('getWithdrawalRequests error:', error);
+    res.status(500).json({ success: false, error: 'Failed to fetch withdrawal requests' });
+  }
+};
+
+exports.approveWithdrawalRequest = async (req, res) => {
+  try {
+    const WithdrawalRequest = require('../models/WithdrawalRequest');
+    const Settlement = require('../models/Settlement');
+    const { id } = req.params;
+    const { paymentProofUrl, transactionRef, adminNote } = req.body || {};
+
+    if (!paymentProofUrl) {
+      return res.status(400).json({ success: false, error: 'Payment proof screenshot/receipt is required before approving.' });
+    }
+
+    const requestDoc = await WithdrawalRequest.findById(id);
+    if (!requestDoc) {
+      return res.status(404).json({ success: false, error: 'Withdrawal request not found' });
+    }
+    if (requestDoc.status !== 'Pending') {
+      return res.status(400).json({ success: false, error: `Request is already ${requestDoc.status}` });
+    }
+
+    const updatedRider = await User.findOneAndUpdate(
+      { _id: requestDoc.rider, 'riderDetails.earnings.walletBalance': { $gte: requestDoc.amount } },
+      { $inc: { 'riderDetails.earnings.walletBalance': -requestDoc.amount } },
+      { new: true }
+    );
+
+    if (!updatedRider) {
+      return res.status(400).json({ success: false, error: 'Insufficient wallet balance on Captain account.' });
+    }
+
+    requestDoc.status = 'Approved';
+    requestDoc.paymentProofUrl = paymentProofUrl;
+    requestDoc.transactionRef = transactionRef || '';
+    requestDoc.adminNote = adminNote || '';
+    requestDoc.reviewedBy = req.user?.id || undefined;
+    requestDoc.reviewedAt = new Date();
+    await requestDoc.save();
+
+    await Settlement.create({
+      entityType: 'Rider',
+      entityId: requestDoc.rider,
+      entityTypeModel: 'User',
+      type: 'Payout',
+      amount: requestDoc.amount,
+      status: 'Settled',
+      notes: `Manual Payout Approved${transactionRef ? ` (Ref: ${transactionRef})` : ''}`,
+      processedBy: req.user?.id || requestDoc.rider
+    });
+
+    res.status(200).json({
+      success: true,
+      data: requestDoc,
+      newBalance: updatedRider.riderDetails?.earnings?.walletBalance ?? 0,
+      message: 'Withdrawal approved, payment proof attached, and wallet debited!'
+    });
+  } catch (error) {
+    console.error('approveWithdrawalRequest error:', error);
+    res.status(500).json({ success: false, error: 'Failed to approve withdrawal request' });
+  }
+};
+
+exports.rejectWithdrawalRequest = async (req, res) => {
+  try {
+    const WithdrawalRequest = require('../models/WithdrawalRequest');
+    const { id } = req.params;
+    const { adminNote } = req.body || {};
+
+    const requestDoc = await WithdrawalRequest.findById(id);
+    if (!requestDoc) {
+      return res.status(404).json({ success: false, error: 'Withdrawal request not found' });
+    }
+    if (requestDoc.status !== 'Pending') {
+      return res.status(400).json({ success: false, error: `Request is already ${requestDoc.status}` });
+    }
+
+    requestDoc.status = 'Rejected';
+    requestDoc.adminNote = adminNote || 'Rejected by Admin';
+    requestDoc.reviewedBy = req.user?.id || undefined;
+    requestDoc.reviewedAt = new Date();
+    await requestDoc.save();
+
+    res.status(200).json({ success: true, data: requestDoc, message: 'Withdrawal request rejected.' });
+  } catch (error) {
+    console.error('rejectWithdrawalRequest error:', error);
+    res.status(500).json({ success: false, error: 'Failed to reject withdrawal request' });
   }
 };

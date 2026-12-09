@@ -1,13 +1,18 @@
 import React, { useState, useEffect } from 'react';
 import { UserCheck, Clock, MapPin, Truck, CheckCircle2, XCircle, Search, ExternalLink, FileText, X, ShieldCheck } from 'lucide-react';
 import api from '../../api';
+import { getImageUrl } from '../../utils/imageUrl';
 
-export default function RiderManagementPage() {
+export default function RiderManagementPage({ defaultTab = 'Pending' }) {
   const [riders, setRiders] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [activeTab, setActiveTab] = useState('Pending');
+  const [activeTab, setActiveTab] = useState(defaultTab);
   const [search, setSearch] = useState('');
   const [selectedRider, setSelectedRider] = useState(null);
+
+  useEffect(() => {
+    setActiveTab(defaultTab);
+  }, [defaultTab]);
 
   const fetchRiders = async () => {
     setLoading(true);
@@ -42,11 +47,18 @@ export default function RiderManagementPage() {
   };
 
   const rejectRider = async (id) => {
-    // Dummy function for now since there's no backend endpoint for rejecting a rider yet.
-    alert("Rider application rejected.");
-    setRiders(riders.filter(r => r._id !== id));
-    if (selectedRider && selectedRider._id === id) {
-      setSelectedRider(null);
+    const reason = window.prompt('Enter rejection reason (optional):', 'Documents or details incomplete');
+    if (reason === null) return;
+    try {
+      const res = await api.put(`/admin/riders/${id}/reject`, { reason });
+      if (res.data.success) {
+        setRiders(riders.map(r => r._id === id ? { ...r, riderDetails: { ...r.riderDetails, approvalStatus: 'Rejected', rejectionReason: reason } } : r));
+      }
+      if (selectedRider && selectedRider._id === id) {
+        setSelectedRider(null);
+      }
+    } catch (err) {
+      alert(err.response?.data?.error || 'Failed to reject rider');
     }
   };
 
@@ -64,8 +76,9 @@ export default function RiderManagementPage() {
       <div className="bg-white rounded-xl shadow-sm border border-slate-200 flex-1 flex flex-col overflow-hidden">
         <div className="p-4 border-b border-slate-200 flex justify-between items-center bg-slate-50">
           <div className="flex space-x-4">
-            <button onClick={() => setActiveTab('Pending')} className={`pb-2 px-2 font-bold text-sm border-b-2 transition ${activeTab === 'Pending' ? 'border-[#006D77] text-[#006D77]' : 'border-transparent text-slate-500 hover:text-slate-800'}`}>Pending Approvals</button>
-            <button onClick={() => setActiveTab('Approved')} className={`pb-2 px-2 font-bold text-sm border-b-2 transition ${activeTab === 'Approved' ? 'border-[#006D77] text-[#006D77]' : 'border-transparent text-slate-500 hover:text-slate-800'}`}>Active Fleet</button>
+            <button onClick={() => setActiveTab('Pending')} className={`pb-2 px-2 font-bold text-sm border-b-2 transition cursor-pointer ${activeTab === 'Pending' ? 'border-[#006D77] text-[#006D77]' : 'border-transparent text-slate-500 hover:text-slate-800'}`}>Pending Approvals</button>
+            <button onClick={() => setActiveTab('Approved')} className={`pb-2 px-2 font-bold text-sm border-b-2 transition cursor-pointer ${activeTab === 'Approved' ? 'border-[#006D77] text-[#006D77]' : 'border-transparent text-slate-500 hover:text-slate-800'}`}>Active Fleet</button>
+            <button onClick={() => setActiveTab('Rejected')} className={`pb-2 px-2 font-bold text-sm border-b-2 transition cursor-pointer ${activeTab === 'Rejected' ? 'border-red-500 text-red-600' : 'border-transparent text-slate-500 hover:text-slate-800'}`}>Rejected</button>
           </div>
           <div className="relative w-64">
              <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
@@ -95,15 +108,18 @@ export default function RiderManagementPage() {
                    
                    {activeTab === 'Pending' ? (
                      <div className="mt-4 pt-4 border-t border-slate-100 flex gap-2">
-                       <button onClick={(e) => { e.stopPropagation(); approveRider(rider._id); }} className="flex-1 bg-black hover:bg-slate-900 text-[#FFB703] font-black uppercase tracking-wider text-sm py-2 rounded-lg transition flex items-center justify-center gap-2">
-                         <CheckCircle2 size={16}/> Approve
+                       <button onClick={(e) => { e.stopPropagation(); approveRider(rider._id); }} className="flex-1 bg-black hover:bg-slate-900 text-[#FFB703] font-black uppercase tracking-wider text-xs py-2.5 rounded-lg transition flex items-center justify-center gap-1.5 cursor-pointer">
+                         <CheckCircle2 size={15}/> Approve
+                       </button>
+                       <button onClick={(e) => { e.stopPropagation(); rejectRider(rider._id); }} className="flex-1 bg-red-50 hover:bg-red-100 text-red-600 border border-red-200 font-black uppercase tracking-wider text-xs py-2.5 rounded-lg transition flex items-center justify-center gap-1.5 cursor-pointer">
+                         <XCircle size={15}/> Reject
                        </button>
                      </div>
                    ) : (
                      <div className="mt-4 pt-4 border-t border-slate-100 grid grid-cols-3 gap-4">
                         <div>
                           <p className="text-[10px] uppercase font-bold text-slate-400">Total Earnings</p>
-                          <p className="font-bold text-slate-900">${rider.riderDetails?.earnings?.totalEarnings || 0}</p>
+                          <p className="font-bold text-slate-900">₹{rider.riderDetails?.earnings?.totalEarnings || 0}</p>
                         </div>
                         <div>
                           <p className="text-[10px] uppercase font-bold text-slate-400">Punctuality</p>
@@ -148,9 +164,9 @@ export default function RiderManagementPage() {
               {/* Top Section: Photo and Personal Details */}
               <div className="flex flex-col sm:flex-row gap-8 mb-10">
                  {/* Passport Photo Box */}
-                 <div className="w-32 h-40 border-4 border-slate-200 bg-slate-50 flex items-center justify-center shrink-0 relative">
-                   {selectedRider.riderDetails?.documents?.profileImageUrl ? (
-                     <img src={selectedRider.riderDetails.documents.profileImageUrl} alt="Applicant" className="w-full h-full object-cover" />
+                 <div className="w-32 h-40 border-4 border-slate-200 bg-slate-50 flex items-center justify-center shrink-0 relative overflow-hidden">
+                   {(selectedRider.riderDetails?.documents?.profileImageUrl || selectedRider.photoUrl) ? (
+                     <img src={getImageUrl(selectedRider.riderDetails?.documents?.profileImageUrl || selectedRider.photoUrl)} alt="Applicant" className="w-full h-full object-cover" />
                    ) : (
                      <span className="text-xs text-slate-400 uppercase font-bold text-center px-2">Affix Photo Here</span>
                    )}
@@ -209,6 +225,14 @@ export default function RiderManagementPage() {
                 </h3>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
                   <div className="border-b border-dashed border-slate-300 pb-1">
+                    <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Account Holder Name</span>
+                    <p className="text-sm font-bold font-sans">{selectedRider.riderDetails?.bankDetails?.accountHolderName || selectedRider.name || 'Not Provided'}</p>
+                  </div>
+                  <div className="border-b border-dashed border-slate-300 pb-1">
+                    <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Bank Name</span>
+                    <p className="text-sm font-bold font-sans">{selectedRider.riderDetails?.bankDetails?.bankName || 'Not Provided'}</p>
+                  </div>
+                  <div className="border-b border-dashed border-slate-300 pb-1">
                     <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Account Number</span>
                     <p className="text-sm font-bold font-sans tracking-wider">{selectedRider.riderDetails?.bankDetails?.accountNumber || 'Not Provided'}</p>
                   </div>
@@ -216,6 +240,12 @@ export default function RiderManagementPage() {
                     <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest">IFSC Code</span>
                     <p className="text-sm font-bold font-sans uppercase tracking-wider">{selectedRider.riderDetails?.bankDetails?.ifscCode || 'Not Provided'}</p>
                   </div>
+                  {selectedRider.riderDetails?.bankDetails?.upiId && (
+                    <div className="border-b border-dashed border-slate-300 pb-1 sm:col-span-2">
+                      <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest">UPI ID</span>
+                      <p className="text-sm font-bold font-sans">{selectedRider.riderDetails.bankDetails.upiId}</p>
+                    </div>
+                  )}
                 </div>
               </div>
 
@@ -232,19 +262,20 @@ export default function RiderManagementPage() {
                     { label: 'RC Book', url: selectedRider.riderDetails?.documents?.rcUrl },
                     { label: 'Vehicle Photo', url: selectedRider.riderDetails?.documents?.vehiclePicUrl }
                   ].map((doc, idx) => {
-                    const isPdf = doc.url && doc.url.toLowerCase().includes('.pdf');
+                    const resolvedDocUrl = doc.url ? getImageUrl(doc.url) : '';
+                    const isPdf = resolvedDocUrl && resolvedDocUrl.toLowerCase().includes('.pdf');
                     return (
                       <div key={idx} className="border border-slate-300 p-2 relative group flex flex-col">
                         <span className="text-[9px] font-black text-slate-900 uppercase tracking-widest mb-2 border-b border-slate-200 pb-1 block text-center bg-slate-50">{doc.label}</span>
-                        {doc.url ? (
-                          <a href={doc.url} target="_blank" rel="noreferrer" className="block w-full aspect-[4/3] bg-slate-100 relative flex items-center justify-center">
+                        {resolvedDocUrl ? (
+                          <a href={resolvedDocUrl} target="_blank" rel="noreferrer" className="block w-full aspect-[4/3] bg-slate-100 relative flex items-center justify-center">
                              {isPdf ? (
                                <div className="flex flex-col items-center justify-center text-slate-400 gap-2">
                                  <FileText size={32} />
                                  <span className="text-xs font-bold uppercase">PDF Document</span>
                                </div>
                              ) : (
-                               <img src={doc.url} alt={doc.label} className="w-full h-full object-cover border border-slate-200" />
+                               <img src={resolvedDocUrl} alt={doc.label} className="w-full h-full object-cover border border-slate-200" />
                              )}
                              <div className="absolute inset-0 bg-black/0 group-hover:bg-black/20 transition-colors flex items-center justify-center">
                                <Search size={20} className="text-white opacity-0 group-hover:opacity-100 drop-shadow-md" />

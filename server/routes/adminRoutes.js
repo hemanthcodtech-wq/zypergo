@@ -30,5 +30,11 @@ router.post('/broadcast', authorize('SuperAdmin', 'OperationsAdmin'), logAction(
 // Rider Approvals
 router.get('/riders', authorize('SuperAdmin', 'OperationsAdmin', 'OperationsStaff'), adminController.getRiders);
 router.put('/riders/:id/approve', authorize('SuperAdmin', 'OperationsAdmin', 'OperationsStaff'), adminController.approveRider);
+router.put('/riders/:id/reject', authorize('SuperAdmin', 'OperationsAdmin', 'OperationsStaff'), adminController.rejectRider);
+
+// Payment Withdrawal Requests (Manual Admin Payouts)
+router.get('/withdrawals', authorize('SuperAdmin', 'OperationsAdmin', 'FinanceManager'), adminController.getWithdrawalRequests);
+router.put('/withdrawals/:id/approve', authorize('SuperAdmin', 'OperationsAdmin', 'FinanceManager'), adminController.approveWithdrawalRequest);
+router.put('/withdrawals/:id/reject', authorize('SuperAdmin', 'OperationsAdmin', 'FinanceManager'), adminController.rejectWithdrawalRequest);
 
 module.exports = router;

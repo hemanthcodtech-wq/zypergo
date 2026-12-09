@@ -16,6 +16,7 @@ router.post('/shift', riderController.updateShift);
 router.post('/location', riderController.updateLocation);
 router.post('/onboard', riderController.onboardRider);
 router.post('/withdraw', riderController.withdrawEarnings);
+router.get('/withdrawals', riderController.getMyWithdrawals);
 router.post('/fcm-token', riderController.updateFcmToken);
 router.get('/helpers', riderController.getMyHelpers);
 router.post('/helpers', riderController.addHelper);

@@ -2,6 +2,7 @@ const Booking = require('../models/Booking');
 const User = require('../models/User');
 const ExceptionNDR = require('../models/ExceptionNDR');
 const Settlement = require('../models/Settlement');
+const WithdrawalRequest = require('../models/WithdrawalRequest');
 const NotificationService = require('../services/notificationService');
 const locationService = require('../services/locationService');
 const razorpayService = require('../services/razorpayService');
@@ -636,7 +637,7 @@ exports.updateShift = async (req, res) => {
 
 exports.withdrawEarnings = async (req, res) => {
   try {
-    const { userId, amount, vpa, accountNumber, ifscCode, accountHolderName } = req.body;
+    const { userId, amount, vpa, accountNumber, ifscCode, accountHolderName, bankName } = req.body;
     const withdrawAmount = Number(amount);
 
     if (!Number.isFinite(withdrawAmount) || withdrawAmount <= 0) {
@@ -646,86 +647,63 @@ exports.withdrawEarnings = async (req, res) => {
     const user = await User.findById(userId);
     if (!user) return res.status(404).json({ success: false, error: 'User not found' });
 
-    if ((user.riderDetails?.earnings?.walletBalance || 0) < withdrawAmount) {
-      return res.status(400).json({ success: false, error: 'Insufficient balance' });
+    const currentBalance = user.riderDetails?.earnings?.walletBalance || 0;
+    const pendingRequests = await WithdrawalRequest.find({ rider: userId, status: 'Pending' });
+    const pendingSum = pendingRequests.reduce((sum, r) => sum + (Number(r.amount) || 0), 0);
+
+    if (currentBalance - pendingSum < withdrawAmount) {
+      return res.status(400).json({
+        success: false,
+        error: pendingSum > 0
+          ? 'Insufficient available balance (some amount is already pending Admin approval).'
+          : 'Insufficient balance'
+      });
     }
 
-    const bankDetails = user.riderDetails?.bankDetails || {};
-    const targetAccountNumber = accountNumber || bankDetails.accountNumber;
-    const targetIfsc = ifscCode || bankDetails.ifscCode;
-
-    let payoutResult = {
-      status: 'Queued',
-      contactId: null,
-      fundAccountId: null,
-      payoutId: null
+    const savedBank = user.riderDetails?.bankDetails || {};
+    const targetBank = {
+      accountHolderName: accountHolderName || savedBank.accountHolderName || user.name || '',
+      bankName: bankName || savedBank.bankName || '',
+      accountNumber: accountNumber || savedBank.accountNumber || '',
+      ifscCode: (ifscCode || savedBank.ifscCode || '').toUpperCase(),
+      upiId: vpa || savedBank.upiId || ''
     };
 
-    try {
-      payoutResult = await razorpayService.createRazorpayXPayout({
-        name: accountHolderName || user.name || 'ZyperGo Captain',
-        phone: user.phone,
-        email: user.email,
-        accountNumber: targetAccountNumber,
-        ifscCode: targetIfsc,
-        vpa,
-        amountInRupees: withdrawAmount,
-        referenceId: `wd_${user._id}_${Date.now()}`,
-        narration: 'ZyperGo Captain Payout'
-      });
-    } catch (payoutErr) {
-      console.error('Razorpay X withdrawal error:', payoutErr.message);
-      return res.status(payoutErr.statusCode || 502).json({
+    if (!targetBank.upiId && (!targetBank.accountNumber || !targetBank.ifscCode)) {
+      return res.status(400).json({
         success: false,
-        error: payoutErr.message || 'Razorpay X payout failed'
+        error: 'Bank account details (Account Number & IFSC) or UPI ID are required to withdraw.'
       });
     }
 
-    const updatedUser = await User.findOneAndUpdate(
-      { _id: userId, 'riderDetails.earnings.walletBalance': { $gte: withdrawAmount } },
-      {
-        $inc: {
-          'riderDetails.earnings.walletBalance': -withdrawAmount
-        }
-      },
-      { new: true }
-    );
-
-    if (!updatedUser) {
-      return res.status(400).json({ success: false, error: 'Insufficient balance' });
-    }
-
-    await Settlement.create({
-      entityType: 'Rider',
-      entityId: user._id,
-      entityTypeModel: 'User',
-      type: 'Payout',
+    const requestDoc = await WithdrawalRequest.create({
+      rider: user._id,
       amount: withdrawAmount,
-      status: payoutResult.payoutId ? 'Settled' : 'Pending',
-      notes: [
-        payoutResult.payoutId ? `RazorpayX Payout: ${payoutResult.payoutId}` : 'RazorpayX Payout Queued',
-        payoutResult.contactId ? `Contact: ${payoutResult.contactId}` : null,
-        payoutResult.fundAccountId ? `FundAcct: ${payoutResult.fundAccountId}` : null
-      ].filter(Boolean).join(' | '),
-      processedBy: req.user?.id || user._id
+      status: 'Pending',
+      bankDetails: targetBank
     });
 
-    res.status(200).json({
+    res.status(201).json({
       success: true,
-      data: {
-        payoutId: payoutResult.payoutId,
-        contactId: payoutResult.contactId,
-        fundAccountId: payoutResult.fundAccountId,
-        status: payoutResult.status,
-        newBalance: updatedUser.riderDetails?.earnings?.walletBalance ?? 0
-      },
-      message: `Successfully initiated ₹${withdrawAmount} withdrawal via Razorpay X${payoutResult.payoutId ? ` (Ref: ${payoutResult.payoutId})` : ''}.`
+      data: requestDoc,
+      message: 'Withdrawal request of Rs.' + withdrawAmount + ' submitted! Admin will transfer and upload payment proof.'
     });
   } catch (error) {
-    res.status(500).json({ success: false, error: 'Failed to process withdrawal' });
+    console.error('withdrawEarnings error:', error);
+    res.status(500).json({ success: false, error: 'Failed to submit withdrawal request' });
   }
 };
 
+exports.getMyWithdrawals = async (req, res) => {
+  try {
+    const { userId } = req.query;
+    if (!userId) return res.status(400).json({ success: false, error: 'User ID is required' });
+    const list = await WithdrawalRequest.find({ rider: userId }).sort({ createdAt: -1 });
+    res.status(200).json({ success: true, data: list });
+  } catch (error) {
+    res.status(500).json({ success: false, error: 'Failed to fetch withdrawal requests' });
+  }
+};
 exports.getHistory = async (req, res) => {
   try {
     const { userId } = req.query;

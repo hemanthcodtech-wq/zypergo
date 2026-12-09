@@ -87,6 +87,7 @@ const userSchema = new mongoose.Schema({
       enum: ['Pending', 'Approved', 'Rejected', 'Suspended'],
       default: 'Pending'
     },
+    rejectionReason: String,
     isOnline: {
       type: Boolean,
       default: false
@@ -114,10 +115,7 @@ const userSchema = new mongoose.Schema({
       profileImageUrl: String,
       idProofUrl: String // Legacy
     },
-    bankDetails: {
-      accountNumber: String,
-      ifscCode: String
-    },
+    bankDetails: { accountHolderName: String, bankName: String, accountNumber: String, ifscCode: String, upiId: String },
     emergencyContact: {
       name: String,
       phone: String

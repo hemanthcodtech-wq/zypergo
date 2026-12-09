@@ -9,9 +9,11 @@ import {
   RefreshCw, 
   ChevronLeft, 
   ArrowUpRight, 
+  ArrowDownLeft,
   CreditCard,
   Building2,
-  Bell
+  Bell,
+  ExternalLink
 } from 'lucide-react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import api from '../../api';
@@ -49,17 +51,44 @@ export default function RiderEarnings({ user, onLogout }) {
   const [amount, setAmount] = useState('');
   const [vpa, setVpa] = useState('');
   const [localBalance, setLocalBalance] = useState(null);
+  const [liveEarnings, setLiveEarnings] = useState(null);
   const [payoutNotice, setPayoutNotice] = useState(null);
   const [history, setHistory] = useState([]);
+  const [withdrawals, setWithdrawals] = useState([]);
   const navigate = useNavigate();
   const location = useLocation();
 
   const isPrefix = location.pathname.startsWith('/rider');
   const base = isPrefix ? '/rider' : '';
   
-  const walletBalance = localBalance !== null ? localBalance : (user?.riderDetails?.earnings?.walletBalance ?? 0);
-  const totalEarnings = user?.riderDetails?.earnings?.totalEarnings ?? 0;
-  const cashCollected = user?.riderDetails?.earnings?.cashCollected ?? 0;
+  const walletBalance = localBalance !== null ? localBalance : (liveEarnings?.walletBalance ?? user?.riderDetails?.earnings?.walletBalance ?? 0);
+  const totalEarnings = liveEarnings?.totalEarnings ?? user?.riderDetails?.earnings?.totalEarnings ?? 0;
+  const cashCollected = liveEarnings?.cashCollected ?? user?.riderDetails?.earnings?.cashCollected ?? 0;
+  const savedBank = user?.riderDetails?.bankDetails || {};
+
+  const fetchWalletData = async () => {
+    const uid = user?._id || user?.id;
+    if (!uid) return;
+    try {
+      const [meRes, histRes, wdRes] = await Promise.allSettled([
+        api.get(`/rider/me?userId=${uid}`),
+        api.get(`/rider/history?userId=${uid}`),
+        api.get(`/rider/withdrawals?userId=${uid}`)
+      ]);
+      if (meRes.status === 'fulfilled' && meRes.value?.data?.success && meRes.value.data.data?.riderDetails?.earnings) {
+        setLiveEarnings(meRes.value.data.data.riderDetails.earnings);
+        setLocalBalance(meRes.value.data.data.riderDetails.earnings.walletBalance ?? 0);
+      }
+      if (histRes.status === 'fulfilled' && histRes.value?.data?.success && Array.isArray(histRes.value.data.data)) {
+        setHistory(histRes.value.data.data);
+      }
+      if (wdRes.status === 'fulfilled' && wdRes.value?.data?.success && Array.isArray(wdRes.value.data.data)) {
+        setWithdrawals(wdRes.value.data.data);
+      }
+    } catch (err) {
+      console.error('Failed to fetch wallet data', err);
+    }
+  };
 
   const handleWithdraw = async () => {
     const withdrawAmt = Number(amount);
@@ -81,27 +110,25 @@ export default function RiderEarnings({ user, onLogout }) {
         ...(vpa.trim() ? { vpa: vpa.trim() } : {})
       });
       if (res.data.success) {
-        const nextBal = res.data.data?.newBalance ?? Math.max(0, walletBalance - withdrawAmt);
-        setLocalBalance(nextBal);
         setAmount('');
-        const successMsg = res.data.message || `Withdrawal of ₹${withdrawAmt} initiated via Razorpay X.`;
+        const successMsg = res.data.message || `Withdrawal request of ₹${withdrawAmt} sent to Admin.`;
         setPayoutNotice({
           type: 'success',
           text: successMsg
         });
 
-        // Trigger in-app notification & native status bar alert
         addRiderNotification({
-          title: `🏦 ₹${withdrawAmt} Withdrawal Initiated`,
+          title: `🏦 ₹${withdrawAmt} Withdrawal Requested`,
           message: successMsg,
           type: 'wallet_debit',
           amount: withdrawAmt
         });
+        fetchWalletData();
       }
     } catch (err) {
       setPayoutNotice({
         type: 'error',
-        text: err.response?.data?.error || 'Failed to initiate Razorpay X withdrawal.'
+        text: err.response?.data?.error || 'Failed to submit withdrawal request.'
       });
     } finally {
       setLoading(false);
@@ -109,16 +136,8 @@ export default function RiderEarnings({ user, onLogout }) {
   };
 
   useEffect(() => {
-    if (user?._id) {
-      api.get(`/rider/history?userId=${user._id}`)
-        .then(res => {
-          if (res.data.success && Array.isArray(res.data.data)) {
-            setHistory(res.data.data);
-          }
-        })
-        .catch(err => console.error("Failed to fetch history", err));
-    }
-  }, [user?._id]);
+    fetchWalletData();
+  }, [user?._id, user?.id]);
 
   return (
     <div className="min-h-full bg-[#F8FAFC] pb-24 font-sans text-slate-900">
@@ -242,20 +261,90 @@ export default function RiderEarnings({ user, onLogout }) {
           </div>
         </div>
 
-        {/* Payout Info Banner */}
-        <div className="bg-blue-50/80 border border-blue-100 rounded-2xl p-3 flex items-center gap-2.5 text-xs text-blue-900">
-          <Building2 size={18} className="text-[#0052CC] shrink-0" />
+        {/* Registered Bank Details Banner */}
+        <div className="bg-blue-50/80 border border-blue-100 rounded-2xl p-3 flex items-start gap-2.5 text-xs text-blue-900">
+          <Building2 size={18} className="text-[#0052CC] shrink-0 mt-0.5" />
           <div className="flex-1 min-w-0">
-            <p className="font-black text-[11px] leading-tight">Automatic Daily Bank Settlement</p>
-            <p className="text-[10px] text-blue-700 font-medium">Earnings are credited daily at 11:59 PM to your registered bank account.</p>
+            <p className="font-black text-[11px] leading-tight">Registered Bank Payout Account</p>
+            {savedBank.accountNumber ? (
+              <p className="text-[10px] text-blue-800 font-semibold mt-0.5 leading-snug">
+                {savedBank.accountHolderName || user?.name} • {savedBank.bankName || 'Bank'} ({savedBank.accountNumber}) • IFSC: {savedBank.ifscCode}
+              </p>
+            ) : (
+              <p className="text-[10px] text-blue-700 font-medium mt-0.5">
+                Withdrawals are verified &amp; transferred manually by Admin with payment proof.
+              </p>
+            )}
           </div>
         </div>
 
-        {/* Transaction History Section */}
+        {/* Withdrawal Requests & Proofs (Debited) */}
+        {withdrawals.length > 0 && (
+          <div className="pt-1">
+            <h3 className="text-xs font-black text-slate-900 uppercase tracking-wider mb-2.5 flex items-center gap-1.5">
+              <ArrowUpRight size={14} className="text-amber-600" />
+              <span>Withdrawal Requests &amp; Payout Proofs</span>
+            </h3>
+            <div className="bg-white rounded-2xl border border-slate-100 shadow-xs overflow-hidden divide-y divide-slate-100">
+              {withdrawals.map((wd) => (
+                <div key={wd._id} className="p-3 space-y-2 hover:bg-slate-50 transition-colors">
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-2.5">
+                      <div className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 ${
+                        wd.status === 'Approved'
+                          ? 'bg-red-50 text-red-600'
+                          : wd.status === 'Rejected'
+                          ? 'bg-slate-100 text-slate-500'
+                          : 'bg-amber-50 text-amber-600'
+                      }`}>
+                        <ArrowUpRight size={16} />
+                      </div>
+                      <div>
+                        <h4 className="text-xs font-black text-slate-900">
+                          {wd.status === 'Approved' ? 'Bank Transfer Completed' : wd.status === 'Rejected' ? 'Withdrawal Rejected' : 'Pending Admin Verification'}
+                        </h4>
+                        <p className="text-[10px] text-slate-400 font-medium">
+                          {new Date(wd.createdAt).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}
+                          {wd.transactionRef ? ` • Ref: ${wd.transactionRef}` : ''}
+                        </p>
+                      </div>
+                    </div>
+                    <div className="text-right">
+                      <span className={`font-black text-xs ${
+                        wd.status === 'Approved' ? 'text-red-600' : wd.status === 'Rejected' ? 'text-slate-400 line-through' : 'text-amber-600'
+                      }`}>
+                        {wd.status === 'Approved' ? `-₹${wd.amount}` : `₹${wd.amount}`}
+                      </span>
+                      <p className={`text-[9px] font-black uppercase ${
+                        wd.status === 'Approved' ? 'text-red-500' : wd.status === 'Rejected' ? 'text-slate-400' : 'text-amber-600'
+                      }`}>
+                        {wd.status === 'Approved' ? 'Debited' : wd.status}
+                      </p>
+                    </div>
+                  </div>
+                  {wd.status === 'Approved' && wd.paymentProofUrl && (
+                    <div className="pl-10 flex items-center justify-between">
+                      <a
+                        href={getImageUrl(wd.paymentProofUrl)}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-700 text-[11px] font-black hover:bg-emerald-100 transition-colors"
+                      >
+                        <ExternalLink size={12} /> View Payment Proof
+                      </a>
+                    </div>
+                  )}
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {/* Transaction History Section (Credited) */}
         <div className="pt-1">
           <h3 className="text-xs font-black text-slate-900 uppercase tracking-wider mb-2.5 flex items-center gap-1.5">
-            <History size={14} className="text-slate-400" />
-            <span>Recent Completed Deliveries</span>
+            <ArrowDownLeft size={14} className="text-emerald-600" />
+            <span>Trip Earnings (Credited)</span>
           </h3>
           
           <div className="bg-white rounded-2xl border border-slate-100 shadow-xs overflow-hidden divide-y divide-slate-100">
