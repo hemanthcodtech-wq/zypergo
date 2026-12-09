@@ -2,6 +2,7 @@ const mongoose = require('mongoose');
 
 const hubSchema = new mongoose.Schema({
   name: { type: String, required: true },
+  imageUrl: { type: String, default: '' },
   hubType: {
     type: String,
     default: 'City'
