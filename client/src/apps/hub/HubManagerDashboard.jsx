@@ -196,12 +196,6 @@ export default function HubManagerDashboard({ onLogout }) {
                 </span>
               </button>
             )}
-            <div className="hidden sm:flex items-center gap-2 pl-2 border-l border-slate-200">
-              <div className="w-8 h-8 rounded-full bg-[#006D77] flex items-center justify-center text-white text-xs font-bold">
-                {user?.name?.substring(0, 2).toUpperCase() || 'HM'}
-              </div>
-              <span className="text-xs font-bold text-slate-700 hidden lg:inline">{user?.name || 'Hub Manager'}</span>
-            </div>
           </div>
         </header>
 
