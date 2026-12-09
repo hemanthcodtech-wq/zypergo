@@ -376,9 +376,9 @@ export default function HubManagement() {
                         </td>
                         <td className="p-4">
                           {hub.isActive ? (
-                            <span className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold ${isOverloaded ? 'bg-amber-50 text-amber-700 border border-amber-200' : 'bg-green-50 text-green-700 border border-green-200'}`}>
-                              {isOverloaded ? <AlertTriangle size={12} /> : <div className="w-1.5 h-1.5 rounded-full bg-green-500"></div>}
-                              {isOverloaded ? 'High Load' : 'Active'}
+                            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold bg-green-50 text-green-700 border border-green-200">
+                              <div className="w-1.5 h-1.5 rounded-full bg-green-500"></div>
+                              Active
                             </span>
                           ) : (
                             <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold bg-slate-100 text-slate-500 border border-slate-200">
