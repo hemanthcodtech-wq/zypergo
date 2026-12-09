@@ -22,6 +22,8 @@ router.get('/partners', authorize('SuperAdmin', 'OperationsAdmin', 'PartnerManag
 router.post('/partners', authorize('SuperAdmin', 'OperationsAdmin', 'PartnerManager'), logAction('Partner'), adminController.createPartner);
 
 // Users
+router.get('/users', authorize('SuperAdmin', 'OperationsAdmin', 'OperationsStaff', 'SupportExecutive'), adminController.getUsers);
+router.put('/users/:id/toggle-status', authorize('SuperAdmin', 'OperationsAdmin'), logAction('User'), adminController.toggleUserStatus);
 router.post('/users', authorize('SuperAdmin'), logAction('User'), adminController.createUser);
 
 // Broadcast

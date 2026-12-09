@@ -42,11 +42,12 @@ export default function AdminLayout() {
   const allMenuItems = [
     { name: 'Control Tower', path: '/', icon: <Home size={18} />, roles: ['SuperAdmin', 'OperationsAdmin', 'OperationsStaff', 'HubManager', 'DispatchManager', 'FinanceManager'] },
     { name: 'Bookings', path: '/bookings', icon: <Package size={18} />, roles: ['SuperAdmin', 'OperationsAdmin', 'OperationsStaff', 'HubManager', 'HubOperator', 'DispatchManager', 'SupportExecutive', 'Auditor'] },
+    { name: 'User Management', path: '/users', icon: <Users size={18} />, roles: ['SuperAdmin', 'OperationsAdmin', 'OperationsStaff', 'SupportExecutive'] },
     { name: 'Hub Management', path: '/hubs', icon: <Network size={18} />, roles: ['SuperAdmin', 'OperationsAdmin', 'HubManager'] },
     { name: 'Scanning & Manifests', path: '/scanning', icon: <Scan size={18} />, roles: ['SuperAdmin', 'OperationsAdmin', 'OperationsStaff', 'HubManager', 'HubOperator', 'DispatchManager', 'Auditor'] },
     { name: 'Dispatch & Routing', path: '/dispatch', icon: <Truck size={18} />, roles: ['SuperAdmin', 'OperationsAdmin', 'OperationsStaff', 'DispatchManager'] },
     { name: 'Rider Approval Requests', path: '/rider-approvals', icon: <Users size={18} />, roles: ['SuperAdmin', 'OperationsAdmin', 'OperationsStaff'] },
-    { name: 'Rider Management', path: '/rider-management', icon: <Users size={18} />, roles: ['SuperAdmin', 'OperationsAdmin', 'OperationsStaff', 'HubManager', 'DispatchManager'] },
+    { name: 'Captain Management', path: '/rider-management', icon: <Users size={18} />, roles: ['SuperAdmin', 'OperationsAdmin', 'OperationsStaff', 'HubManager', 'DispatchManager'] },
     { name: 'Payment Withdrawal Requests', path: '/withdrawal-requests', icon: <Banknote size={18} />, roles: ['SuperAdmin', 'OperationsAdmin', 'FinanceManager'] },
     { name: 'Live Map', path: '/live-map', icon: <Map size={18} />, roles: ['SuperAdmin', 'OperationsAdmin', 'OperationsStaff', 'HubManager', 'DispatchManager'] },
     { name: 'Finance & Pricing', path: '/finance', icon: <DollarSign size={18} />, roles: ['SuperAdmin', 'FinanceManager', 'Auditor'] },

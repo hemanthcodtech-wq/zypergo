@@ -432,6 +432,66 @@ exports.getRiders = async (req, res) => {
   }
 };
 
+exports.getUsers = async (req, res) => {
+  try {
+    const { role } = req.query;
+    const filter = role && role !== 'all' ? { role } : {};
+
+    const [users, bookingStats] = await Promise.all([
+      User.find(filter)
+        .select('-password -otp -otpExpiry -resetPasswordToken -resetPasswordExpires')
+        .sort({ createdAt: -1 })
+        .lean(),
+      Booking.aggregate([
+        { $match: { customer: { $ne: null } } },
+        {
+          $group: {
+            _id: '$customer',
+            bookingCount: { $sum: 1 },
+            totalSpent: { $sum: { $ifNull: ['$pricing.totalAmount', 0] } },
+            lastBookingAt: { $max: '$createdAt' }
+          }
+        }
+      ])
+    ]);
+
+    const statsMap = new Map(
+      bookingStats.map(s => [String(s._id), s])
+    );
+
+    const enriched = users.map(u => {
+      const st = statsMap.get(String(u._id));
+      return {
+        ...u,
+        bookingCount: st?.bookingCount || 0,
+        totalSpent: st?.totalSpent || 0,
+        lastBookingAt: st?.lastBookingAt || null
+      };
+    });
+
+    res.status(200).json({ success: true, data: enriched });
+  } catch (error) {
+    console.error('getUsers error:', error);
+    res.status(500).json({ success: false, error: 'Failed to fetch users' });
+  }
+};
+
+exports.toggleUserStatus = async (req, res) => {
+  try {
+    const user = await User.findById(req.params.id);
+    if (!user) return res.status(404).json({ success: false, error: 'User not found' });
+    if (user.role === 'SuperAdmin') {
+      return res.status(403).json({ success: false, error: 'Cannot deactivate SuperAdmin account' });
+    }
+    user.isActive = !user.isActive;
+    await user.save();
+    res.status(200).json({ success: true, data: { _id: user._id, isActive: user.isActive } });
+  } catch (error) {
+    console.error('toggleUserStatus error:', error);
+    res.status(500).json({ success: false, error: 'Failed to update user status' });
+  }
+};
+
 exports.getWithdrawalRequests = async (req, res) => {
   try {
     const WithdrawalRequest = require('../models/WithdrawalRequest');

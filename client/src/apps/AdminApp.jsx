@@ -3,6 +3,7 @@ import { Routes, Route, useNavigate, Navigate } from 'react-router-dom';
 import AdminLayout from '../pages/admin/AdminLayout';
 import LiveMapPage from '../pages/admin/LiveMapPage';
 import RiderManagementPage from '../pages/admin/RiderManagementPage';
+import UserManagementPage from '../pages/admin/UserManagementPage';
 import WithdrawalRequestsPage from '../pages/admin/WithdrawalRequestsPage';
 import AdminDashboard from './admin/AdminDashboard';
 import BookingManagement from './admin/BookingManagement';
@@ -40,6 +41,7 @@ function AdminApp() {
     <>
       <Route index element={<AdminDashboard />} />
       <Route path="bookings" element={<BookingManagement />} />
+      <Route path="users" element={<UserManagementPage />} />
       <Route path="hubs" element={<HubManagement />} />
       <Route path="scanning" element={<ScanningManifest />} />
       <Route path="dispatch" element={<DispatchRouting />} />
