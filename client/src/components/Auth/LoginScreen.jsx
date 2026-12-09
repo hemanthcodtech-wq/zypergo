@@ -979,14 +979,6 @@ export default function LoginScreen({ role = 'Customer', partnerMode = null, onL
                   <span>Switch Portal</span>
                 </button>
               )}
-              <button
-                type="button"
-                onClick={() => navigate('/support')}
-                className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-bold transition-colors cursor-pointer"
-              >
-                <Headphones size={14} className="text-slate-500" />
-                <span>Help &amp; Support</span>
-              </button>
             </div>
           </header>
 
@@ -1328,14 +1320,6 @@ export default function LoginScreen({ role = 'Customer', partnerMode = null, onL
                   <span>Switch Portal</span>
                 </button>
               )}
-              <button
-                type="button"
-                onClick={() => navigate('/support')}
-                className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-bold transition-colors cursor-pointer"
-              >
-                <Headphones size={14} className="text-slate-500" />
-                <span>Help &amp; Support</span>
-              </button>
             </div>
           </header>
 
@@ -1432,14 +1416,6 @@ export default function LoginScreen({ role = 'Customer', partnerMode = null, onL
                 <span>Switch Role</span>
               </button>
             )}
-            <button
-              type="button"
-              onClick={() => navigate('/support')}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-full border border-slate-200 text-slate-700 hover:bg-slate-50 transition-colors shadow-xs"
-            >
-              <Headphones size={15} className="text-slate-600" />
-              <span className="text-xs font-bold">Help</span>
-            </button>
           </div>
         </div>
 

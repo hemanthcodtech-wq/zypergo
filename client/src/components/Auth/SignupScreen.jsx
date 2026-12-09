@@ -365,19 +365,6 @@ export default function SignupScreen({ role = 'Customer', initialMode = null, on
     <div className="w-full min-h-full flex justify-center font-sans antialiased text-slate-900">
       <div className="w-full max-w-md bg-white relative flex flex-col pt-3 pb-16 px-5">
         
-        {/* Top Header */}
-        <div className="flex items-center justify-between mb-3">
-          <div className="flex items-center gap-2" />
-          <button 
-            type="button"
-            onClick={() => navigate('/support')}
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-full border border-slate-200 text-slate-700 hover:bg-slate-50 transition-colors shadow-xs text-xs font-bold"
-          >
-            <Headphones size={14} className="text-slate-600" />
-            <span>Help</span>
-          </button>
-        </div>
-
         {/* Role Badge & Title */}
         <div className="mb-4">
           <div className={`inline-flex items-center gap-1.5 px-3 py-0.5 rounded-full border text-[11px] font-black tracking-wide mb-2 ${
