@@ -68,7 +68,7 @@ export default function RiderManagementPage({ defaultTab = 'Pending' }) {
     <div className="space-y-6 h-[calc(100vh-100px)] flex flex-col">
       <div className="flex justify-between items-center shrink-0">
         <div>
-          <h1 className="text-2xl font-extrabold text-slate-900">Rider Management</h1>
+          <h1 className="text-2xl font-extrabold text-slate-900">{defaultTab === 'Pending' ? 'Captain Approval Requests' : 'Captain Management'}</h1>
           <p className="text-slate-500 text-sm mt-1">Approve, monitor, and manage delivery partners.</p>
         </div>
       </div>
@@ -82,14 +82,14 @@ export default function RiderManagementPage({ defaultTab = 'Pending' }) {
           </div>
           <div className="relative w-64">
              <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
-             <input type="text" placeholder="Search riders..." className="w-full pl-9 pr-3 py-1.5 border border-slate-200 rounded-lg text-sm outline-none focus:border-[#006D77]" value={search} onChange={e => setSearch(e.target.value)}/>
+             <input type="text" placeholder="Search captains..." className="w-full pl-9 pr-3 py-1.5 border border-slate-200 rounded-lg text-sm outline-none focus:border-[#006D77]" value={search} onChange={e => setSearch(e.target.value)}/>
           </div>
         </div>
 
         <div className="flex-1 overflow-y-auto p-4 bg-slate-50">
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
             {filteredRiders.length === 0 ? (
-               <div className="col-span-2 text-center py-12 text-slate-500 font-bold">No riders found in this category.</div>
+               <div className="col-span-2 text-center py-12 text-slate-500 font-bold">No captains found in this category.</div>
             ) : (
                filteredRiders.map(rider => (
                  <div key={rider._id} onClick={() => setSelectedRider(rider)} className="bg-white p-4 rounded-xl border border-slate-200 shadow-sm flex flex-col justify-between cursor-pointer hover:border-slate-400 hover:shadow-md transition-all group">
