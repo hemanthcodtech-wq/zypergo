@@ -35,6 +35,24 @@ export default function PlatformConfig() {
   const [servicesSaving, setServicesSaving] = useState(false);
   const [servicesMsg, setServicesMsg] = useState('');
 
+  // Pickup Time Slots State
+  const [timeSlots, setTimeSlots] = useState(() => {
+    try {
+      const stored = localStorage.getItem('zypergo_pickup_time_slots');
+      if (stored) {
+        const parsed = JSON.parse(stored);
+        if (Array.isArray(parsed)) return parsed;
+      }
+    } catch {}
+    return [
+      { id: 1, label: '09:00 AM - 12:00 PM', from: '09:00', to: '12:00', isEnabled: true },
+      { id: 2, label: '12:00 PM - 03:00 PM', from: '12:00', to: '15:00', isEnabled: true },
+      { id: 3, label: '03:00 PM - 06:00 PM', from: '15:00', to: '18:00', isEnabled: true }
+    ];
+  });
+  const [slotsSaving, setSlotsSaving] = useState(false);
+  const [slotsMsg, setSlotsMsg] = useState('');
+
   useEffect(() => {
     api.get('/pricing/admin-additional-services')
       .then(res => {
