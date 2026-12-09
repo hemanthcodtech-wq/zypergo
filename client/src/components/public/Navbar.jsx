@@ -14,17 +14,17 @@ export default function Navbar() {
   }, []);
 
   return (
-    <header className={`fixed top-0 w-full z-50 transition-all duration-300 ${isScrolled ? 'bg-white/80 backdrop-blur-md shadow-sm py-3' : 'bg-transparent py-5'}`}>
+    <header className={`fixed top-0 w-full z-50 transition-all duration-300 ${isScrolled ? 'bg-white/95 backdrop-blur-md shadow-sm py-3' : 'bg-white/90 backdrop-blur-md border-b border-slate-100 py-3.5 md:py-4'}`}>
       <div className="container mx-auto px-4 md:px-8 flex items-center justify-between">
-        <div className="flex items-center gap-12">
-          <Link to="/" className="flex items-center gap-2 py-1">
+        <div className="flex items-center gap-10 lg:gap-14">
+          <Link to="/" className="flex items-center gap-2 py-0.5 shrink-0">
             <img 
               src="/images/logo.png" 
               alt="ZyperGo Logo" 
-              className="h-12 sm:h-14 md:h-16 w-auto max-w-[200px] object-contain transition-transform duration-200 hover:scale-105" 
+              className="h-10 sm:h-12 md:h-14 w-auto max-w-[180px] object-contain transition-transform duration-200 hover:scale-105" 
             />
           </Link>
-          <nav className="hidden md:flex gap-8 text-sm font-semibold text-slate-600">
+          <nav className="hidden md:flex items-center gap-7 lg:gap-9 text-base font-bold text-slate-700">
             {['Home', 'Track', 'About', 'Features', 'Contact'].map(item => {
               const path = item === 'Home' ? '/' : `/${item.toLowerCase()}`;
               const isActive = location.pathname === path;
@@ -32,19 +32,19 @@ export default function Navbar() {
                 <Link 
                   key={item} 
                   to={path}
-                  className={`transition-colors relative group ${isActive ? 'text-[#fb5c00]' : 'hover:text-[#fb5c00]'}`}
+                  className={`transition-colors relative group py-1 ${isActive ? 'text-[#fb5c00]' : 'hover:text-[#fb5c00]'}`}
                 >
                   {item}
-                  <span className={`absolute -bottom-1 left-0 h-0.5 transition-all ${isActive ? 'w-full bg-[#fb5c00]' : 'w-0 bg-[#fb5c00] group-hover:w-full'}`}></span>
+                  <span className={`absolute bottom-0 left-0 h-0.5 transition-all ${isActive ? 'w-full bg-[#fb5c00]' : 'w-0 bg-[#fb5c00] group-hover:w-full'}`}></span>
                 </Link>
               );
             })}
           </nav>
         </div>
         
-        <div className="hidden md:flex items-center gap-6">
-          <Link to="/login" className="text-sm font-bold text-slate-900 hover:text-[#fb5c00] transition-colors">Log In</Link>
-          <Link to="/signup" className="bg-slate-900 text-white px-6 py-2.5 rounded-full text-sm font-bold hover:bg-[#fb5c00] transition-all shadow-lg hover:shadow-[#fb5c00]/30">
+        <div className="hidden md:flex items-center gap-4">
+          <Link to="/login" className="text-base font-bold text-slate-800 hover:text-[#fb5c00] px-5 py-2.5 rounded-full border border-slate-300 hover:border-[#fb5c00] transition-colors">Log In</Link>
+          <Link to="/signup" className="bg-slate-900 text-white px-7 py-2.5 rounded-full text-base font-bold hover:bg-[#fb5c00] transition-all shadow-md hover:shadow-[#fb5c00]/30">
             Sign Up
           </Link>
         </div>

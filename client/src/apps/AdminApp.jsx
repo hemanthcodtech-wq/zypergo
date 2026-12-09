@@ -4,6 +4,7 @@ import AdminLayout from '../pages/admin/AdminLayout';
 import LiveMapPage from '../pages/admin/LiveMapPage';
 import RiderManagementPage from '../pages/admin/RiderManagementPage';
 import UserManagementPage from '../pages/admin/UserManagementPage';
+import TeamManagementPage from '../pages/admin/TeamManagementPage';
 import WithdrawalRequestsPage from '../pages/admin/WithdrawalRequestsPage';
 import AdminDashboard from './admin/AdminDashboard';
 import BookingManagement from './admin/BookingManagement';
@@ -57,6 +58,7 @@ function AdminApp() {
       <Route path="support" element={<SupportTickets />} />
       <Route path="reports" element={<AnalyticsDashboard />} />
       <Route path="marketing" element={<MarketingBroadcast />} />
+      <Route path="team" element={<TeamManagementPage />} />
       <Route path="settings" element={<PlatformConfig />} />
     </>
   );

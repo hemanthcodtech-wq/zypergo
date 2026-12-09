@@ -130,6 +130,9 @@ app.use('/api/enquiries', enquiryRoutes);
 const blogRoutes = require('./routes/blogRoutes');
 app.use('/api/blogs', blogRoutes);
 
+const teamRoutes = require('./routes/teamRoutes');
+app.use('/api/team', teamRoutes);
+
 const uploadRoutes = require('./routes/uploadRoutes');
 app.use('/api/upload', uploadRoutes);
 
