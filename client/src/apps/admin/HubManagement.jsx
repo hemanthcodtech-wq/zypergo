@@ -99,7 +99,9 @@ export default function HubManagement() {
       lat: lat !== '' ? String(lat) : '',
       lng: lng !== '' ? String(lng) : '',
       maxCapacity: hub.capacity?.maxCapacity || 5000,
-      managerName: hub.contactDetails?.managerName || ''
+      managerName: hub.contactDetails?.managerName || '',
+      managerEmail: hub.contactDetails?.email || '',
+      managerPhone: hub.contactDetails?.phone || ''
     });
     setEditHubLocationLink(
       lat && lng ? `https://www.google.com/maps?q=${Number(lat).toFixed(6)},${Number(lng).toFixed(6)}` : ''
@@ -121,7 +123,9 @@ export default function HubManagement() {
         ...(editingHub.lat !== '' ? { 'address.lat': Number(editingHub.lat) } : {}),
         ...(editingHub.lng !== '' ? { 'address.lng': Number(editingHub.lng) } : {}),
         'capacity.maxCapacity': Number(editingHub.maxCapacity),
-        'contactDetails.managerName': editingHub.managerName
+        'contactDetails.managerName': editingHub.managerName,
+        'contactDetails.email': editingHub.managerEmail,
+        'contactDetails.phone': editingHub.managerPhone
       };
       await api.put(`/hub/${editingHub._id}`, payload);
       setShowEditModal(false);
@@ -872,6 +876,24 @@ export default function HubManagement() {
                   type="text" required
                   value={editingHub.managerName} onChange={e => setEditingHub({...editingHub, managerName: e.target.value})}
                   className="w-full px-4 py-2.5 border border-slate-200 rounded-lg focus:border-[#006D77] outline-none text-sm font-medium" 
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-bold text-slate-500 uppercase mb-2">Manager Email</label>
+                <input 
+                  type="email" required
+                  value={editingHub.managerEmail} onChange={e => setEditingHub({...editingHub, managerEmail: e.target.value})}
+                  className="w-full px-4 py-2.5 border border-slate-200 rounded-lg focus:border-[#006D77] outline-none text-sm font-medium" 
+                  placeholder="manager@hub.com"
+                />
+              </div>
+              <div className="col-span-2">
+                <label className="block text-xs font-bold text-slate-500 uppercase mb-2">Manager Phone</label>
+                <input 
+                  type="tel" required
+                  value={editingHub.managerPhone} onChange={e => setEditingHub({...editingHub, managerPhone: e.target.value})}
+                  className="w-full px-4 py-2.5 border border-slate-200 rounded-lg focus:border-[#006D77] outline-none text-sm font-medium" 
+                  placeholder="9999999999"
                 />
               </div>
               <div className="col-span-2 pt-4 border-t border-slate-100 flex justify-end gap-3 mt-2">

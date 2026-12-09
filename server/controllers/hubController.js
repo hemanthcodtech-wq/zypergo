@@ -114,11 +114,36 @@ exports.createHub = async (req, res) => {
 
 exports.updateHub = async (req, res) => {
   try {
+    const existingHub = await Hub.findById(req.params.id);
+    if (!existingHub) return res.status(404).json({ success: false, error: 'Hub not found' });
+
+    const oldEmail = existingHub.contactDetails?.email;
+    const oldPhone = existingHub.contactDetails?.phone;
+
     const hub = await Hub.findByIdAndUpdate(req.params.id, req.body, { new: true });
-    if (!hub) return res.status(404).json({ success: false, error: 'Hub not found' });
+
+    // Sync linked HubManager user account if manager name, email, or phone changed
+    const nextName = hub.contactDetails?.managerName;
+    const nextEmail = hub.contactDetails?.email;
+    const nextPhone = hub.contactDetails?.phone;
+    if (nextName || nextEmail || nextPhone) {
+      const orClauses = [{ assignedHubForStaff: hub._id }];
+      if (oldEmail) orClauses.push({ email: oldEmail });
+      if (oldPhone) orClauses.push({ phone: oldPhone });
+      const managerUser = await User.findOne({ role: 'HubManager', $or: orClauses });
+      if (managerUser) {
+        if (nextName) managerUser.name = nextName;
+        if (nextEmail) managerUser.email = nextEmail;
+        if (nextPhone) managerUser.phone = nextPhone;
+        managerUser.assignedHubForStaff = hub._id;
+        await managerUser.save();
+      }
+    }
+
     res.status(200).json({ success: true, data: hub });
   } catch (error) {
-    res.status(500).json({ success: false, error: 'Failed to update hub' });
+    console.error('updateHub error:', error);
+    res.status(500).json({ success: false, error: error.message || 'Failed to update hub' });
   }
 };
 
