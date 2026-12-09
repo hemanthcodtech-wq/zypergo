@@ -178,15 +178,28 @@ exports.getScanHistory = async (req, res) => {
 // Parcels that haven't been scanned past "SourceHubReceive" within 24h of pickup
 exports.getUnscannedAlerts = async (req, res) => {
   try {
+    const { hubId } = req.query;
+    if (!hubId && req.user?.role === 'HubManager') {
+      return res.status(200).json({ success: true, data: [], count: 0 });
+    }
+
     const twentyFourHoursAgo = new Date(Date.now() - 24 * 60 * 60 * 1000);
+    const filter = {
+      status: { $in: ['Picked Up', 'Source Hub Received'] },
+      updatedAt: { $lte: twentyFourHoursAgo }
+    };
+
+    if (hubId) {
+      filter.$or = [
+        { 'metadata.sourceHub': hubId },
+        { 'metadata.destinationHub': hubId }
+      ];
+    }
 
     // Find bookings that are stuck at Picked Up or Source Hub Received for > 24 hours
-    const stuckBookings = await Booking.find({
-      status: { $in: ['Picked Up', 'Source Hub Received', 'Booking Confirmed'] },
-      updatedAt: { $lte: twentyFourHoursAgo }
-    })
-    .select('trackingId status updatedAt pickupLocation dropLocation receiver')
-    .limit(100);
+    const stuckBookings = await Booking.find(filter)
+      .select('trackingId status updatedAt pickupLocation dropLocation receiver')
+      .limit(100);
 
     res.status(200).json({ success: true, data: stuckBookings, count: stuckBookings.length });
   } catch (error) {

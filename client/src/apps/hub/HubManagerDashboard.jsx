@@ -27,8 +27,15 @@ export default function HubManagerDashboard({ onLogout }) {
     const saved = localStorage.getItem('zypergo_user');
     if (saved) setUser(JSON.parse(saved));
     fetchHubs();
-    fetchUnscannedAlerts();
   }, []);
+
+  useEffect(() => {
+    if (selectedHub?._id) {
+      fetchUnscannedAlerts(selectedHub._id);
+    } else {
+      setUnscannedAlerts([]);
+    }
+  }, [selectedHub?._id]);
 
   const fetchHubs = async () => {
     try {
@@ -39,9 +46,13 @@ export default function HubManagerDashboard({ onLogout }) {
     } catch {}
   };
 
-  const fetchUnscannedAlerts = async () => {
+  const fetchUnscannedAlerts = async (hubId = selectedHub?._id) => {
+    if (!hubId) {
+      setUnscannedAlerts([]);
+      return;
+    }
     try {
-      const r = await api.get('/scan/alerts/unscanned');
+      const r = await api.get(`/scan/alerts/unscanned?hubId=${hubId}`);
       setUnscannedAlerts(r.data.data || []);
     } catch {}
   };
