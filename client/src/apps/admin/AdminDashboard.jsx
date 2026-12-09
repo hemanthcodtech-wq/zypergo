@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Package, Truck, AlertCircle, IndianRupee, TrendingUp, TrendingDown, ArrowRight, RefreshCcw, Map as MapIcon, Users, Network, XCircle, CheckCircle } from 'lucide-react';
+import { Package, Truck, AlertCircle, IndianRupee, TrendingUp, TrendingDown, ArrowRight, RefreshCcw, Map as MapIcon, Users, Network, CheckCircle } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import api from '../../api';
 
@@ -133,51 +133,6 @@ export default function AdminDashboard() {
           </div>
         </div>
 
-      </div>
-
-      {/* Bottom Section: Alerts */}
-      <div className="grid grid-cols-1 gap-4">
-        {/* Alerts & Exceptions */}
-        <div className="bg-white rounded-xl shadow-xs border border-slate-200/80 p-4 flex flex-col">
-          <div className="flex justify-between items-center mb-3">
-            <h3 className="font-bold text-slate-900 text-sm">Alerts & Exceptions</h3>
-            <span className="bg-red-100 text-red-600 px-2 py-0.5 rounded text-[11px] font-bold">{stats.exceptions} Total</span>
-          </div>
-          
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-            <div className="p-3 bg-red-50 border border-red-100 rounded-lg flex items-start gap-2.5">
-              <AlertCircle size={16} className="text-red-600 shrink-0 mt-0.5" />
-              <div>
-                <p className="font-bold text-red-900 text-xs">Delayed Routes</p>
-                <p className="text-[11px] text-red-700 mt-0.5">{stats.alerts.delayedRoutes} routes behind ETA.</p>
-              </div>
-            </div>
-            
-            <div className="p-3 bg-amber-50 border border-amber-100 rounded-lg flex items-start gap-2.5">
-              <AlertCircle size={16} className="text-amber-600 shrink-0 mt-0.5" />
-              <div>
-                <p className="font-bold text-amber-900 text-xs">High-Risk Shipments</p>
-                <p className="text-[11px] text-amber-700 mt-0.5">{stats.alerts.highRisk} high-value flagged.</p>
-              </div>
-            </div>
-
-            <div className="p-3 bg-orange-50 border border-orange-100 rounded-lg flex items-start gap-2.5">
-              <XCircle size={16} className="text-orange-600 shrink-0 mt-0.5" />
-              <div>
-                <p className="font-bold text-orange-900 text-xs">Failed Deliveries</p>
-                <p className="text-[11px] text-orange-700 mt-0.5">{stats.failed} failed today.</p>
-              </div>
-            </div>
-
-            <div className="p-3 bg-slate-50 border border-slate-200 rounded-lg flex items-start gap-2.5">
-              <Package size={16} className="text-slate-600 shrink-0 mt-0.5" />
-              <div>
-                <p className="font-bold text-slate-800 text-xs">Unscanned Shipments</p>
-                <p className="text-[11px] text-slate-500 mt-0.5">{stats.alerts.unscanned} missed scans.</p>
-              </div>
-            </div>
-          </div>
-        </div>
       </div>
 
       {/* Operational Views */}
