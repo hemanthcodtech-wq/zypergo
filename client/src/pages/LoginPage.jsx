@@ -42,7 +42,7 @@ export default function LoginPage() {
   };
 
   return (
-    <div className="min-h-[calc(100vh-80px)] bg-[#F8F9FA] flex flex-col items-center justify-center font-sans overflow-hidden relative selection:bg-[#006D77] selection:text-white py-12">
+    <div className="min-h-[calc(100vh-80px)] bg-[#F8F9FA] flex flex-col items-center justify-center font-sans overflow-hidden relative selection:bg-[#006D77] selection:text-white pt-24 pb-24 md:py-12">
       
       {/* Dynamic Background Elements */}
       <div className="absolute inset-0 z-0 overflow-hidden pointer-events-none">
@@ -50,27 +50,27 @@ export default function LoginPage() {
         <div className="absolute bottom-0 left-0 w-[800px] h-[800px] bg-blue-100/40 rounded-full blur-[120px] translate-y-1/3 -translate-x-1/4" />
       </div>
 
-      <div className="relative z-10 w-full max-w-6xl px-4 flex flex-col items-center">
+      <div className="relative z-10 w-full max-w-5xl px-4 flex flex-col items-center">
         
         <motion.div 
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.6, ease: "easeOut" }}
-          className="text-center mb-16"
+          className="text-center mb-6 md:mb-10"
         >
-          <div className="inline-flex items-center justify-center px-4 py-2 bg-white rounded-full shadow-sm border border-slate-100 mb-6">
-            <Compass className="text-[#006D77] mr-2" size={20} />
-            <span className="text-slate-700 font-bold tracking-widest uppercase text-sm">Select Portal</span>
+          <div className="inline-flex items-center justify-center px-3.5 py-1.5 bg-white rounded-full shadow-xs border border-slate-100 mb-3 md:mb-4">
+            <Compass className="text-[#006D77] mr-1.5" size={16} />
+            <span className="text-slate-700 font-bold tracking-widest uppercase text-xs">Select Portal</span>
           </div>
-          <h1 className="text-4xl md:text-5xl font-black text-slate-900 mb-4 tracking-tight">
-            <img src="/images/logo.png" alt="ZyperGo Logo" className="h-12 mx-auto mb-4" />
+          <h1 className="text-2xl md:text-4xl font-black text-slate-900 mb-2 tracking-tight">
+            Choose Your Workspace
           </h1>
-          <p className="text-slate-500 text-lg md:text-xl max-w-2xl mx-auto font-medium">
+          <p className="text-slate-500 text-sm md:text-base max-w-xl mx-auto font-medium">
             Choose your role below to access your dedicated workspace.
           </p>
         </motion.div>
 
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-8 w-full max-w-5xl perspective-1000">
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4 md:gap-6 w-full max-w-5xl perspective-1000">
           {roles.map((role, index) => (
             <motion.div
               key={role.id}
@@ -80,42 +80,42 @@ export default function LoginPage() {
               onHoverStart={() => setHoveredCard(role.id)}
               onHoverEnd={() => setHoveredCard(null)}
               onClick={() => handleRoleSelect(role.id)}
-              className="relative group cursor-pointer h-[320px] rounded-3xl preserve-3d"
+              className="relative group cursor-pointer min-h-[168px] md:h-[245px] rounded-2xl preserve-3d"
             >
               {/* Card Container */}
               <motion.div 
-                className="absolute inset-0 bg-white rounded-3xl border border-slate-100 overflow-hidden flex flex-col justify-between p-8"
+                className="md:absolute md:inset-0 h-full bg-white rounded-2xl border border-slate-200/80 overflow-hidden flex flex-col justify-between p-5 md:p-6"
                 animate={{
-                  y: hoveredCard === role.id ? -10 : 0,
+                  y: hoveredCard === role.id ? -8 : 0,
                   boxShadow: hoveredCard === role.id 
-                    ? "0 25px 50px -12px rgba(0,0,0,0.1), 0 0 0 1px rgba(0,109,119,0.1)" 
-                    : "0 4px 6px -1px rgba(0,0,0,0.05), 0 2px 4px -1px rgba(0,0,0,0.03)"
+                    ? "0 20px 40px -12px rgba(0,0,0,0.1), 0 0 0 1px rgba(0,109,119,0.1)" 
+                    : "0 2px 6px -1px rgba(0,0,0,0.05)"
                 }}
                 transition={{ type: "spring", stiffness: 400, damping: 25 }}
               >
                 {/* Decorative Background Pattern */}
-                <div className={`absolute -right-12 -bottom-12 w-64 h-64 ${role.bgIcon} opacity-40 transform transition-transform duration-700 group-hover:scale-110 group-hover:-rotate-12`}>
-                  {React.cloneElement(role.icon, { size: 256 })}
+                <div className={`absolute -right-8 -bottom-8 w-40 h-40 md:w-48 md:h-48 ${role.bgIcon} opacity-35 transform transition-transform duration-700 group-hover:scale-110 group-hover:-rotate-12`}>
+                  {React.cloneElement(role.icon, { size: 170 })}
                 </div>
 
                 <div className="relative z-10">
-                  <div className={`w-14 h-14 rounded-2xl bg-gradient-to-br ${role.color} flex items-center justify-center text-white mb-6 ${role.shadow} transform transition-transform duration-500 group-hover:scale-110`}>
-                    {React.cloneElement(role.icon, { size: 28 })}
+                  <div className={`w-11 h-11 md:w-12 md:h-12 rounded-xl bg-gradient-to-br ${role.color} flex items-center justify-center text-white mb-3 md:mb-4 ${role.shadow} transform transition-transform duration-500 group-hover:scale-110`}>
+                    {React.cloneElement(role.icon, { size: 22 })}
                   </div>
                   
-                  <h3 className="text-2xl font-bold text-slate-800 mb-2 transition-colors">
+                  <h3 className="text-lg md:text-xl font-bold text-slate-800 mb-1 transition-colors">
                     {role.title}
                   </h3>
                   
-                  <p className="text-slate-500 text-sm leading-relaxed font-medium">
+                  <p className="text-slate-500 text-xs md:text-sm leading-relaxed font-medium">
                     {role.description}
                   </p>
                 </div>
 
-                <div className="relative z-10 flex items-center justify-between mt-6 pt-6 border-t border-slate-100">
-                  <span className="text-xs font-bold text-slate-400 uppercase tracking-wider group-hover:text-[#006D77] transition-colors">Log In</span>
+                <div className="relative z-10 flex items-center justify-between mt-4 pt-3 border-t border-slate-100">
+                  <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider group-hover:text-[#006D77] transition-colors">Log In</span>
                   <motion.div 
-                    className="w-10 h-10 rounded-full bg-slate-50 border border-slate-100 flex items-center justify-center text-slate-400"
+                    className="w-8 h-8 md:w-9 md:h-9 rounded-full bg-slate-50 border border-slate-100 flex items-center justify-center text-slate-400"
                     animate={{ 
                       x: hoveredCard === role.id ? 5 : 0,
                       backgroundColor: hoveredCard === role.id ? '#006D77' : '#F8F9FA',
