@@ -30,24 +30,24 @@ export default function HubRecords() {
 
   if (!selectedHub) {
     return (
-      <div className="bg-white/40 backdrop-blur-md rounded-3xl border border-white/80 p-8 text-center text-slate-400 font-bold mt-4">
+      <div className="bg-white rounded-xl border border-slate-200 p-6 text-center text-slate-400 font-semibold text-sm mt-4">
         No hub selected. Please select a hub from the header.
       </div>
     );
   }
 
   return (
-    <div className="max-w-7xl mx-auto space-y-6 animate-in fade-in duration-300">
-      <div className="bg-white/50 backdrop-blur-xl p-6 rounded-[2rem] border border-white/60 shadow-[0_8px_30px_rgba(0,0,0,0.04)] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+    <div className="max-w-6xl mx-auto space-y-4 animate-in fade-in duration-300">
+      <div className="bg-white px-5 py-4 rounded-xl border border-slate-200/80 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-black text-slate-900 tracking-tight">Hub Records</h1>
-          <p className="text-slate-500 text-sm mt-1 font-bold">Detailed log of all inbound and outbound parcels for this hub.</p>
+          <h1 className="text-lg font-bold text-slate-900 tracking-tight">Hub Records</h1>
+          <p className="text-slate-500 text-xs mt-0.5 font-medium">Detailed log of all inbound and outbound parcels for this hub.</p>
         </div>
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-2">
           <select
             value={recordFilter}
             onChange={(e) => setRecordFilter(e.target.value)}
-            className="bg-white/60 backdrop-blur-md text-slate-800 text-sm font-bold px-4 py-2.5 rounded-xl border border-slate-200 outline-none focus:border-[#006D77] shadow-sm hover:bg-white transition-colors"
+            className="bg-slate-50 text-slate-800 text-xs font-semibold px-3 py-2 rounded-lg border border-slate-200 outline-none focus:border-[#006D77]"
           >
             <option value="">All Records</option>
             <option value="Inbound From Rider">Inbound From Rider</option>
@@ -55,13 +55,13 @@ export default function HubRecords() {
             <option value="Inbound From Hub">Inbound From Hub</option>
             <option value="Outbound To Rider">Outbound To Rider</option>
           </select>
-          <button onClick={() => fetchRecords(selectedHub._id)} className="p-2.5 bg-white/60 backdrop-blur-md border border-slate-200 rounded-xl hover:bg-white transition-colors text-slate-600 shadow-sm">
-            <RefreshCcw size={18} className={recordsLoading ? 'animate-spin' : ''} />
+          <button onClick={() => fetchRecords(selectedHub._id)} className="p-2 bg-slate-50 border border-slate-200 rounded-lg hover:bg-slate-100 transition-colors text-slate-600">
+            <RefreshCcw size={16} className={recordsLoading ? 'animate-spin' : ''} />
           </button>
         </div>
       </div>
 
-      <div className="bg-white/50 backdrop-blur-xl rounded-[2rem] border border-white/60 shadow-[0_8px_30px_rgba(0,0,0,0.04)] overflow-hidden">
+      <div className="bg-white rounded-xl border border-slate-200/80 shadow-xs overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse">
             <thead>

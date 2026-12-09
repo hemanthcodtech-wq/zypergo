@@ -85,30 +85,30 @@ export default function HubManifests() {
   };
 
   return (
-    <div className="space-y-4 animate-in fade-in duration-300 max-w-7xl mx-auto">
-      <div className="flex justify-between items-center bg-white/50 backdrop-blur-xl p-5 rounded-[2rem] border border-white/60 shadow-[0_8px_30px_rgba(0,0,0,0.04)]">
-        <h1 className="text-xl font-black text-slate-900 flex items-center gap-2"><FileText size={22} className="text-[#006D77]" /> Manifests</h1>
-        <button onClick={() => setShowCreateManifest(true)} className="bg-[#006D77] hover:bg-[#005f6a] text-white px-4 py-2 rounded-xl font-bold text-sm flex items-center gap-2 shadow-sm transition-all">
-          <Plus size={16} /> Create
+    <div className="space-y-4 animate-in fade-in duration-300 max-w-6xl mx-auto">
+      <div className="flex justify-between items-center bg-white px-5 py-4 rounded-xl border border-slate-200/80 shadow-xs">
+        <h1 className="text-lg font-bold text-slate-900 flex items-center gap-2"><FileText size={18} className="text-[#006D77]" /> Manifests</h1>
+        <button onClick={() => setShowCreateManifest(true)} className="bg-[#006D77] hover:bg-[#005f6a] text-white px-3.5 py-2 rounded-lg font-bold text-xs flex items-center gap-1.5 shadow-xs transition-all">
+          <Plus size={15} /> Create
         </button>
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-5 gap-4">
         {/* List */}
-        <div className="lg:col-span-2 bg-white/60 backdrop-blur-md rounded-[2rem] border border-white/80 shadow-[0_8px_30px_rgba(0,0,0,0.04)] overflow-hidden">
-          <div className="px-5 py-4 border-b border-white/60 flex justify-between items-center">
-            <span className="text-xs font-black text-slate-500 uppercase tracking-widest">All Manifests</span>
-            <button onClick={fetchManifests} className="text-slate-400 hover:text-[#006D77]"><RefreshCcw size={16} className={manifestLoading ? 'animate-spin' : ''} /></button>
+        <div className="lg:col-span-2 bg-white rounded-xl border border-slate-200/80 shadow-xs overflow-hidden">
+          <div className="px-4 py-3 border-b border-slate-100 flex justify-between items-center bg-slate-50/50">
+            <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">All Manifests</span>
+            <button onClick={fetchManifests} className="text-slate-400 hover:text-[#006D77]"><RefreshCcw size={15} className={manifestLoading ? 'animate-spin' : ''} /></button>
           </div>
-          <div className="divide-y divide-white/60 max-h-[500px] overflow-y-auto custom-scrollbar">
-            {manifests.length === 0 && <p className="text-center text-slate-400 py-8 text-sm font-bold">No manifests yet</p>}
+          <div className="divide-y divide-slate-100 max-h-[500px] overflow-y-auto custom-scrollbar">
+            {manifests.length === 0 && <p className="text-center text-slate-400 py-6 text-xs font-medium">No manifests yet</p>}
             {manifests.map(m => (
-              <button key={m._id} onClick={() => fetchManifestDetail(m._id)} className={`w-full text-left p-5 hover:bg-white/80 transition-colors ${selectedManifest?._id === m._id ? 'bg-white shadow-sm' : ''}`}>
-                <div className="flex justify-between items-start mb-2">
-                  <div className="font-black text-[#006D77] text-sm">{m.manifestId}</div>
-                  <span className={`text-[10px] font-black uppercase tracking-widest px-2.5 py-1 rounded-full shadow-sm ${statusBadge(m.status)}`}>{m.status}</span>
+              <button key={m._id} onClick={() => fetchManifestDetail(m._id)} className={`w-full text-left p-4 hover:bg-slate-50 transition-colors ${selectedManifest?._id === m._id ? 'bg-slate-50' : ''}`}>
+                <div className="flex justify-between items-start mb-1.5">
+                  <div className="font-bold text-[#006D77] text-sm">{m.manifestId}</div>
+                  <span className={`text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full ${statusBadge(m.status)}`}>{m.status}</span>
                 </div>
-                <div className="text-[10px] font-bold text-slate-500 uppercase tracking-widest">{m.manifestType} • {m.parcelCount} parcels • {m.totalWeight?.toFixed(1)} kg</div>
+                <div className="text-[11px] font-medium text-slate-500 uppercase tracking-wider">{m.manifestType} • {m.parcelCount} parcels • {m.totalWeight?.toFixed(1)} kg</div>
               </button>
             ))}
           </div>
@@ -117,11 +117,11 @@ export default function HubManifests() {
         {/* Detail */}
         <div className="lg:col-span-3">
           {selectedManifest ? (
-            <div className="bg-white/60 backdrop-blur-md rounded-[2rem] border border-white/80 shadow-[0_8px_30px_rgba(0,0,0,0.04)] overflow-hidden animate-in fade-in zoom-in-95 duration-200">
-              <div className="p-6 border-b border-white/60 flex flex-wrap gap-4 justify-between items-center bg-white/40">
+            <div className="bg-white rounded-xl border border-slate-200/80 shadow-xs overflow-hidden animate-in fade-in zoom-in-95 duration-200">
+              <div className="p-4 border-b border-slate-100 flex flex-wrap gap-3 justify-between items-center bg-slate-50/50">
                 <div>
-                  <div className="font-black text-2xl text-slate-900 tracking-tight">{selectedManifest.manifestId}</div>
-                  <div className="text-[10px] font-bold text-slate-500 uppercase tracking-widest mt-1 bg-white px-3 py-1 rounded-full shadow-sm inline-block">{selectedManifest.manifestType} • {selectedManifest.type}</div>
+                  <div className="font-bold text-lg text-slate-900 tracking-tight">{selectedManifest.manifestId}</div>
+                  <div className="text-[10px] font-bold text-slate-500 uppercase tracking-wider mt-1 bg-white border border-slate-200 px-2.5 py-0.5 rounded-full inline-block">{selectedManifest.manifestType} • {selectedManifest.type}</div>
                 </div>
                 <div className="flex items-center gap-2 flex-wrap">
                   <button onClick={() => handlePrintManifest(selectedManifest._id)} className="flex items-center gap-2 px-4 py-2 text-xs font-black uppercase tracking-widest bg-white border border-slate-200 rounded-xl text-slate-600 hover:text-[#006D77] hover:border-[#006D77] transition-colors shadow-sm">
@@ -177,10 +177,10 @@ export default function HubManifests() {
               </div>
             </div>
           ) : (
-            <div className="bg-white/40 backdrop-blur-md rounded-[2rem] border border-white/80 shadow-[0_8px_30px_rgba(0,0,0,0.04)] flex flex-col items-center justify-center h-64">
+            <div className="bg-white rounded-xl border border-slate-200/80 shadow-xs flex flex-col items-center justify-center h-52">
               <div className="text-center text-slate-400">
-                <FileText size={48} className="mx-auto mb-4 opacity-20" />
-                <p className="text-sm font-bold">Select a manifest to view details</p>
+                <FileText size={36} className="mx-auto mb-3 opacity-25" />
+                <p className="text-xs font-semibold">Select a manifest to view details</p>
               </div>
             </div>
           )}
@@ -189,7 +189,7 @@ export default function HubManifests() {
 
       {showCreateManifest && (
         <div className="fixed inset-0 bg-slate-900/40 backdrop-blur-sm z-50 flex items-center justify-center p-4 animate-in fade-in">
-          <div className="bg-white rounded-3xl w-full max-w-lg shadow-2xl overflow-hidden animate-in zoom-in-95 duration-200">
+          <div className="bg-white rounded-2xl w-full max-w-lg shadow-xl overflow-hidden animate-in zoom-in-95 duration-200">
             <div className="px-6 py-4 border-b flex justify-between items-center bg-slate-50">
               <h3 className="font-black text-lg">Create Manifest</h3>
               <button onClick={() => setShowCreateManifest(false)} className="text-slate-400 hover:text-red-500 transition-colors"><X size={20}/></button>

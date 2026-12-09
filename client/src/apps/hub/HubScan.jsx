@@ -62,23 +62,23 @@ export default function HubScan() {
 
   if (!selectedHub) {
     return (
-      <div className="bg-white/40 backdrop-blur-md rounded-3xl border border-white/80 p-8 text-center text-slate-400 font-bold">
+      <div className="bg-white rounded-xl border border-slate-200 p-6 text-center text-slate-400 font-semibold text-sm">
         No hub selected. Please select a hub from the header.
       </div>
     );
   }
 
   return (
-    <div className="max-w-4xl mx-auto space-y-6 animate-in fade-in duration-300">
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <div className="bg-white/50 backdrop-blur-xl p-6 sm:p-8 rounded-[2rem] border border-white/60 shadow-[0_8px_30px_rgba(0,0,0,0.04)]">
-          <div className="flex items-center gap-3 mb-6">
-            <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-[#006D77] to-[#83C5BE] text-white flex items-center justify-center shadow-lg">
-              <Scan size={24} />
+    <div className="max-w-5xl mx-auto space-y-4 animate-in fade-in duration-300">
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        <div className="bg-white p-5 rounded-xl border border-slate-200/80 shadow-xs">
+          <div className="flex items-center gap-3 mb-4">
+            <div className="w-10 h-10 rounded-lg bg-gradient-to-br from-[#006D77] to-[#83C5BE] text-white flex items-center justify-center shadow-xs">
+              <Scan size={20} />
             </div>
             <div>
-              <h2 className="text-2xl font-black text-slate-900 tracking-tight">Scan Terminal</h2>
-              <p className="text-slate-500 text-sm font-bold">Process inbound & outbound items</p>
+              <h2 className="text-lg font-bold text-slate-900 tracking-tight">Scan Terminal</h2>
+              <p className="text-slate-500 text-xs font-medium">Process inbound & outbound items</p>
             </div>
           </div>
           <form onSubmit={handleScan} className="space-y-5">
@@ -145,11 +145,11 @@ export default function HubScan() {
         </div>
 
         {/* Recent Scans */}
-        <div className="bg-white/30 backdrop-blur-md p-6 rounded-[2rem] border border-white/50 shadow-sm flex flex-col h-full max-h-[600px]">
-          <h3 className="text-sm font-black text-slate-500 uppercase tracking-widest mb-4">Recent Scans</h3>
-          <div className="flex-1 overflow-y-auto space-y-3 pr-2 custom-scrollbar">
+        <div className="bg-white p-5 rounded-xl border border-slate-200/80 shadow-xs flex flex-col h-full max-h-[540px]">
+          <h3 className="text-xs font-bold text-slate-500 uppercase tracking-wider mb-3">Recent Scans</h3>
+          <div className="flex-1 overflow-y-auto space-y-2.5 pr-1 custom-scrollbar">
             {recentScans.length === 0 ? (
-              <div className="text-center text-slate-400 py-10 font-bold">No recent scans</div>
+              <div className="text-center text-slate-400 py-8 text-xs font-medium">No recent scans</div>
             ) : (
               recentScans.map((rs, i) => (
                 <div key={i} className="bg-white/60 border border-white/80 p-3 rounded-xl flex items-center justify-between">
