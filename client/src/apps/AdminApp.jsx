@@ -54,12 +54,7 @@ function AdminApp() {
       <Route path="live-map" element={<LiveMapPage />} />
       <Route path="finance" element={<FinancePricing />} />
       <Route path="settlements" element={<FinanceSettlements />} />
-      <Route path="serviceability" element={<ServiceabilityEngine />} />
-      <Route path="ndr" element={<NdrExceptions />} />
-      <Route path="returns" element={<ReverseLogistics />} />
-      <Route path="support" element={<SupportTickets />} />
       <Route path="reports" element={<AnalyticsDashboard />} />
-      <Route path="marketing" element={<MarketingBroadcast />} />
       <Route path="team" element={<TeamManagementPage />} />
       <Route path="settings" element={<PlatformConfig />} />
     </>
