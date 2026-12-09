@@ -343,7 +343,6 @@ export default function HubManagement() {
                   <tr className="bg-white text-slate-500 text-xs uppercase tracking-wider border-b border-slate-200">
                     <th className="p-4 font-bold">Hub Name & ID</th>
                     <th className="p-4 font-bold">Location</th>
-                    <th className="p-4 font-bold">Capacity Load</th>
                     <th className="p-4 font-bold">Hub Manager</th>
                     <th className="p-4 font-bold">Status</th>
                     <th className="p-4 font-bold text-right">Actions</th>
@@ -351,109 +350,10 @@ export default function HubManagement() {
                 </thead>
                 <tbody className="divide-y divide-slate-100">
                   {hubs.length === 0 && !loading && (
-                    <tr><td colSpan="6" className="p-8 text-center text-slate-400 font-medium">No hubs found.</td></tr>
+                    <tr><td colSpan="5" className="p-8 text-center text-slate-400 font-medium">No hubs found.</td></tr>
                   )}
                   {hubs.map((hub) => {
-                    const loadPercentage = (hub.capacity.currentParcels / hub.capacity.maxCapacity) * 100;
-                    const isOverloaded = loadPercentage > (hub.capacity.capacityThresholdAlert || 90);
-                    
-                    const extractLatLngFromText = (text = '') => {
-    const s = String(text || '').trim();
-    if (!s) return null;
-    const patterns = [
-      /@(-?\d+\.\d+),(-?\d+\.\d+)/,
-      /[?&](?:q|query|ll)=(-?\d+\.\d+),(-?\d+\.\d+)/,
-      /!3d(-?\d+\.\d+)!4d(-?\d+\.\d+)/,
-      /geo:(-?\d+\.\d+),(-?\d+\.\d+)/i,
-      /^\s*(-?\d+\.\d+)\s*,\s*(-?\d+\.\d+)\s*$/
-    ];
-    for (const p of patterns) {
-      const m = s.match(p);
-      if (m) {
-        const lat = parseFloat(m[1]);
-        const lng = parseFloat(m[2]);
-        if (!Number.isNaN(lat) && !Number.isNaN(lng) && Math.abs(lat) <= 90 && Math.abs(lng) <= 180) {
-          return { lat, lng };
-        }
-      }
-    }
-    return null;
-  };
-
-  const applyHubCoords = async (lat, lng, customLink = '', target = 'add') => {
-    const mapsLink = customLink || `https://www.google.com/maps?q=${Number(lat).toFixed(6)},${Number(lng).toFixed(6)}`;
-    const setHubState = target === 'edit' ? setEditingHub : setNewHub;
-    if (target === 'edit') setEditHubLocationLink(mapsLink);
-    else setHubLocationLink(mapsLink);
-
-    setHubState(prev => ({
-      ...prev,
-      lat: Number(lat).toFixed(6),
-      lng: Number(lng).toFixed(6)
-    }));
-    try {
-      const loc = await reverseGeocode(lat, lng);
-      if (loc) {
-        setHubState(prev => ({
-          ...prev,
-          addressLine1: loc.formattedAddress || prev.addressLine1 || `${Number(lat).toFixed(5)}, ${Number(lng).toFixed(5)}`,
-          city: loc.city || prev.city,
-          state: loc.state || prev.state,
-          pincode: loc.pincode || prev.pincode,
-          lat: Number(lat).toFixed(6),
-          lng: Number(lng).toFixed(6)
-        }));
-      }
-    } catch (e) {
-      console.warn('Hub reverseGeocode warning:', e);
-    }
-  };
-
-  const handleLocateHub = (target = 'add') => {
-    if (!navigator.geolocation) {
-      alert('GPS location is not supported in this browser.');
-      return;
-    }
-    setLocatingHub(true);
-    navigator.geolocation.getCurrentPosition(
-      async (pos) => {
-        await applyHubCoords(pos.coords.latitude, pos.coords.longitude, '', target);
-        setLocatingHub(false);
-      },
-      () => {
-        setLocatingHub(false);
-        alert('Unable to get current location. Please allow location permission.');
-      },
-      { enableHighAccuracy: true, timeout: 10000, maximumAge: 5000 }
-    );
-  };
-
-  const handleHubLinkChange = async (rawValue, target = 'add') => {
-    if (target === 'edit') setEditHubLocationLink(rawValue);
-    else setHubLocationLink(rawValue);
-
-    const trimmed = String(rawValue || '').trim();
-    if (!trimmed) return;
-
-    let coords = extractLatLngFromText(trimmed);
-    if (!coords && /^https?:\/\//i.test(trimmed)) {
-      try {
-        setLocatingHub(true);
-        const res = await api.get(`/bookings/resolve-map-link?url=${encodeURIComponent(trimmed)}`);
-        if (res.data?.success && res.data.lat && res.data.lng) {
-          coords = { lat: Number(res.data.lat), lng: Number(res.data.lng) };
-        }
-      } catch (e) {}
-      setLocatingHub(false);
-    }
-    if (coords) {
-      setLocatingHub(true);
-      await applyHubCoords(coords.lat, coords.lng, trimmed, target);
-      setLocatingHub(false);
-    }
-  };
-
-  return (
+                    return (
                       <tr key={hub._id} className="hover:bg-slate-50 transition relative">
                         <td className="p-4">
                           <div className="font-bold text-slate-900">{hub.name}</div>
@@ -464,20 +364,6 @@ export default function HubManagement() {
                         <td className="p-4">
                           <div className="flex items-center gap-1.5 text-sm font-medium text-slate-700">
                             <MapPin size={16} className="text-slate-400" /> {hub.address?.city || 'N/A'}
-                          </div>
-                        </td>
-                        <td className="p-4">
-                          <div className="w-full max-w-[150px]">
-                            <div className="flex justify-between text-xs mb-1">
-                              <span className="font-bold text-slate-700">{hub.capacity.currentParcels.toLocaleString()}</span>
-                              <span className="text-slate-400">/ {hub.capacity.maxCapacity.toLocaleString()}</span>
-                            </div>
-                            <div className="w-full h-2 bg-slate-100 rounded-full overflow-hidden">
-                              <div 
-                                className={`h-full rounded-full ${isOverloaded ? 'bg-red-500' : (loadPercentage > 80 ? 'bg-amber-500' : 'bg-[#006D77]')}`}
-                                style={{ width: `${Math.min(100, loadPercentage)}%` }}
-                              ></div>
-                            </div>
                           </div>
                         </td>
                         <td className="p-4">
@@ -779,15 +665,6 @@ export default function HubManagement() {
                 />
               </div>
               <div>
-                <label className="block text-xs font-bold text-slate-500 uppercase mb-2">Max Capacity</label>
-                <input 
-                  type="number" required min="100"
-                  value={newHub.maxCapacity} onChange={e => setNewHub({...newHub, maxCapacity: e.target.value})}
-                  className="w-full px-4 py-2.5 border border-slate-200 rounded-lg focus:border-[#006D77] outline-none text-sm font-medium" 
-                  placeholder="5000"
-                />
-              </div>
-              <div>
                 <label className="block text-xs font-bold text-slate-500 uppercase mb-2">Assign Manager</label>
                 <input 
                   type="text" required
@@ -916,14 +793,6 @@ export default function HubManagement() {
                 />
               </div>
               <div>
-                <label className="block text-xs font-bold text-slate-500 uppercase mb-2">Max Capacity</label>
-                <input 
-                  type="number" required min="100"
-                  value={editingHub.maxCapacity} onChange={e => setEditingHub({...editingHub, maxCapacity: e.target.value})}
-                  className="w-full px-4 py-2.5 border border-slate-200 rounded-lg focus:border-[#006D77] outline-none text-sm font-medium" 
-                />
-              </div>
-              <div className="col-span-2">
                 <label className="block text-xs font-bold text-slate-500 uppercase mb-2">Manager Name</label>
                 <input 
                   type="text" required
