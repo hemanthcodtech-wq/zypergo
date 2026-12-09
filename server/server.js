@@ -1,6 +1,7 @@
 const express = require('express');
 const mongoose = require('mongoose');
 const cors = require('cors');
+const path = require('path');
 require('dotenv').config();
 
 const app = express();
@@ -20,6 +21,7 @@ app.use(cors({
 
 app.use(express.json({ limit: '25mb' }));
 app.use(express.urlencoded({ extended: true, limit: '25mb' }));
+app.use('/uploads', express.static(path.join(__dirname, 'uploads')));
 
 // Database Connection
 mongoose.connect(process.env.MONGODB_URI, {
@@ -217,7 +219,6 @@ app.post('/api/orders/:id/location', async (req, res) => {
 });
 
 // Serve static files in production if SERVE_STATIC is true or client dist exists
-const path = require('path');
 const fs = require('fs');
 
 const clientDistPath = path.join(__dirname, '../client/dist');

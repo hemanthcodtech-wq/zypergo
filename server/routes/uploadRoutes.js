@@ -1,19 +1,44 @@
 const express = require('express');
 const router = express.Router();
-const { upload } = require('../config/cloudinary');
+const multer = require('multer');
+const path = require('path');
+const fs = require('fs');
 
-router.post('/', upload.single('file'), (req, res) => {
-  try {
+const uploadsDir = path.join(__dirname, '../uploads');
+if (!fs.existsSync(uploadsDir)) {
+  fs.mkdirSync(uploadsDir, { recursive: true });
+}
+
+const storage = multer.diskStorage({
+  destination: (req, file, cb) => {
+    cb(null, uploadsDir);
+  },
+  filename: (req, file, cb) => {
+    const ext = path.extname(file.originalname || '').toLowerCase() || '.jpg';
+    const uniqueSuffix = `${Date.now()}-${Math.round(Math.random() * 1e9)}`;
+    cb(null, `file-${uniqueSuffix}${ext}`);
+  }
+});
+
+const upload = multer({
+  storage,
+  limits: { fileSize: 15 * 1024 * 1024 } // 15MB max
+});
+
+router.post('/', (req, res) => {
+  upload.single('file')(req, res, (err) => {
+    if (err) {
+      console.error('Multer upload error:', err.message);
+      return res.status(400).json({ success: false, error: err.message || 'File upload failed' });
+    }
     if (!req.file) {
       return res.status(400).json({ success: false, error: 'No file provided' });
     }
-    
-    // req.file.path contains the Cloudinary URL
-    res.status(200).json({ success: true, url: req.file.path });
-  } catch (error) {
-    console.error('Error uploading to Cloudinary:', error);
-    res.status(500).json({ success: false, error: 'Failed to upload image' });
-  }
+    res.status(200).json({
+      success: true,
+      url: `/uploads/${req.file.filename}`
+    });
+  });
 });
 
 module.exports = router;
