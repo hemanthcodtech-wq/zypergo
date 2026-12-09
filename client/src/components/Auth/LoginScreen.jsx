@@ -1012,7 +1012,7 @@ export default function LoginScreen({ role = 'Customer', partnerMode = null, onL
                   <img
                     src="/images/captain_login_hero.jpg"
                     alt="ZyperGo Captain"
-                    className="w-full h-52 object-cover object-center"
+                    className="w-full h-auto block object-contain"
                   />
                 </div>
 
@@ -1364,7 +1364,7 @@ export default function LoginScreen({ role = 'Customer', partnerMode = null, onL
                   <img
                     src="/images/customer_login_hero.jpg"
                     alt="ZyperGo Delivery"
-                    className="w-full h-52 object-cover object-right"
+                    className="w-full h-auto block object-contain"
                   />
                 </div>
 
