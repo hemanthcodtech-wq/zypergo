@@ -943,10 +943,135 @@ export default function LoginScreen({ role = 'Customer', partnerMode = null, onL
     );
   }
 
-  // Dedicated Customer Login Screen (matches Customer reference screenshot)
+  // Dedicated Customer Login Screen (Desktop Full-Screen Website + Mobile App View)
   if (role === 'Customer') {
-    return (
-      <div className="w-full min-h-full flex justify-center font-sans antialiased text-slate-900 bg-white">
+    const isPortApp = window.location.port === '8081' || window.location.port === '8001' || navigator.userAgent.includes('ZyperGoCustomer');
+
+    const customerLoginCard = (
+      <div className="bg-white rounded-2xl border border-slate-200/90 shadow-sm md:shadow-xl p-4 md:p-7 relative z-10 w-full">
+        <h2 className="text-[17px] md:text-xl font-black text-[#0F172A]">Login to Your Account</h2>
+        <p className="text-[11.5px] md:text-xs text-slate-500 font-medium mt-0.5 mb-3.5 md:mb-5">
+          Enter your mobile number to get started.
+        </p>
+
+        {forgotSuccess && (
+          <div className="bg-emerald-50 text-emerald-700 p-3 rounded-xl text-xs font-bold text-center mb-3 border border-emerald-200 animate-in fade-in">
+            {forgotSuccess}
+          </div>
+        )}
+
+        {error && (
+          <div className="bg-red-50 text-red-600 p-3 rounded-xl text-xs font-bold text-center mb-3 border border-red-200 animate-in fade-in flex flex-col items-center">
+            <p>{error}</p>
+            {notRegisteredError && (
+              <button
+                type="button"
+                onClick={() => navigate(signupUrl)}
+                className="mt-2 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#FF6B00] text-white text-xs font-black shadow-xs hover:bg-[#e05e00] transition-colors cursor-pointer"
+              >
+                <span>Sign Up Now</span>
+                <ArrowRight size={13} />
+              </button>
+            )}
+          </div>
+        )}
+
+        {step === 'input' ? (
+          <div className="flex-1 flex flex-col justify-between">
+            <form onSubmit={handleSendOtp} className="space-y-3">
+              <div className="flex items-center gap-2">
+                <div className="flex items-center gap-1.5 px-2.5 py-2.5 rounded-xl border border-slate-200 bg-white text-xs font-bold text-slate-800 shrink-0">
+                  <span className="text-sm leading-none">🇮🇳</span>
+                  <span>+91</span>
+                  <ChevronDown size={13} className="text-slate-400" />
+                </div>
+                <div className="relative flex-1">
+                  <Phone size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+                  <input
+                    type="tel"
+                    maxLength={10}
+                    inputMode="numeric"
+                    value={identifier}
+                    onChange={(e) => setIdentifier(e.target.value.replace(/\D/g, '').slice(0, 10))}
+                    placeholder="Enter 10-digit mobile number"
+                    className="w-full pl-9 pr-3 py-2.5 bg-white border border-slate-200 rounded-xl focus:border-[#0044B8] focus:ring-2 focus:ring-[#0044B8]/15 outline-none font-semibold text-xs md:text-sm text-slate-900 placeholder:text-slate-400 transition-all"
+                    required
+                  />
+                </div>
+              </div>
+
+              <button
+                type="submit"
+                disabled={otpLoading || googleLoading || identifier.length < 10}
+                className="w-full py-3 px-4 rounded-xl bg-[#0044B8] hover:bg-[#003594] text-white font-bold text-xs md:text-sm shadow-md shadow-blue-900/20 active:scale-[0.98] transition-all disabled:opacity-50 flex items-center justify-center gap-2 cursor-pointer"
+              >
+                {otpLoading ? (
+                  <>
+                    <Loader2 size={15} className="animate-spin" />
+                    <span>Sending OTP...</span>
+                  </>
+                ) : (
+                  <>
+                    <span>Continue with Mobile Number</span>
+                    <ArrowRight size={16} strokeWidth={2.5} />
+                  </>
+                )}
+              </button>
+            </form>
+
+            {/* OR Divider */}
+            <div className="relative flex items-center justify-center my-4">
+              <div className="w-full border-t border-slate-200" />
+              <span className="bg-white px-3 text-[11px] font-bold text-slate-400 absolute">OR</span>
+            </div>
+
+            {/* Continue with Google */}
+            <button
+              type="button"
+              onClick={handleGoogleSignIn}
+              disabled={googleLoading || otpLoading}
+              className="flex items-center justify-center gap-2.5 w-full py-2.5 px-4 border border-slate-200 rounded-xl hover:bg-slate-50 transition-all bg-white shadow-xs font-bold text-xs md:text-sm text-slate-800 active:scale-[0.98] disabled:opacity-60 cursor-pointer"
+            >
+              {googleLoading ? (
+                <>
+                  <Loader2 size={15} className="animate-spin text-slate-600" />
+                  <span>Signing in with Google...</span>
+                </>
+              ) : (
+                <>
+                  {googleButtonIcon}
+                  <span>Continue with Google</span>
+                </>
+              )}
+            </button>
+
+            {/* New to ZyperGo? Card */}
+            <div
+              onClick={() => navigate(signupUrl)}
+              role="button"
+              tabIndex={0}
+              onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') navigate(signupUrl); }}
+              className="mt-3 bg-[#FFF4EB] hover:bg-[#FFECDC] border border-[#FFE2CC] rounded-xl px-4 py-3 flex items-center gap-3 cursor-pointer transition-colors"
+            >
+              <UserPlus size={20} className="text-[#EA580C] shrink-0" />
+              <div className="h-8 w-px bg-[#FFD5B5] shrink-0" />
+              <div>
+                <p className="text-[11px] font-medium text-slate-600 leading-tight">New to ZyperGo?</p>
+                <p className="text-xs font-black text-[#C25100] flex items-center gap-1 mt-0.5">
+                  <span>Create New Account</span>
+                  <ArrowRight size={13} />
+                </p>
+              </div>
+            </div>
+          </div>
+        ) : (
+          renderOtpAndForgotSteps()
+        )}
+      </div>
+    );
+
+    const mobileCustomerView = (
+      <div className={`${isPortApp ? 'w-full min-h-full flex justify-center' : 'md:hidden w-full min-h-full flex justify-center'} font-sans antialiased text-slate-900 bg-white`}>
         <div className="w-full max-w-md bg-white relative flex flex-col min-h-full overflow-x-hidden">
           {/* Top Brand Header */}
           <div className="px-4 pt-3.5 flex items-center justify-between relative z-20">
@@ -982,7 +1107,6 @@ export default function LoginScreen({ role = 'Customer', partnerMode = null, onL
                 Anything,<br />
                 Anywhere.
               </h1>
-              {/* Orange curved underline under Anywhere */}
               <svg className="w-28 h-2.5 mt-0.5" viewBox="0 0 120 10" fill="none">
                 <path d="M2 7.5C35 2 85 1.5 118 5.5" stroke="#FF8A00" strokeWidth="3" strokeLinecap="round" />
               </svg>
@@ -991,7 +1115,6 @@ export default function LoginScreen({ role = 'Customer', partnerMode = null, onL
               </p>
             </div>
 
-            {/* Right Hero Illustration */}
             <div className="absolute right-0 top-0 bottom-0 w-[58%] pointer-events-none">
               <img
                 src="/images/customer_login_hero.jpg"
@@ -1023,125 +1146,8 @@ export default function LoginScreen({ role = 'Customer', partnerMode = null, onL
           </div>
 
           {/* Main Login Card */}
-          <div className="mx-4 mt-3 bg-white rounded-2xl border border-slate-200/90 shadow-sm p-4 relative z-10">
-            <h2 className="text-[17px] font-black text-[#0F172A]">Login to Your Account</h2>
-            <p className="text-[11.5px] text-slate-500 font-medium mt-0.5 mb-3.5">
-              Enter your mobile number to get started.
-            </p>
-
-            {forgotSuccess && (
-            <div className="bg-emerald-50 text-emerald-700 p-3 rounded-xl text-xs font-bold text-center mb-3 border border-emerald-200 animate-in fade-in">
-              {forgotSuccess}
-            </div>
-          )}
-
-          {error && (
-              <div className="bg-red-50 text-red-600 p-3 rounded-xl text-xs font-bold text-center mb-3 border border-red-200 animate-in fade-in flex flex-col items-center">
-                <p>{error}</p>
-                {notRegisteredError && (
-                  <button
-                    type="button"
-                    onClick={() => navigate(signupUrl)}
-                    className="mt-2 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#FF6B00] text-white text-xs font-black shadow-xs hover:bg-[#e05e00] transition-colors cursor-pointer"
-                  >
-                    <span>Sign Up Now</span>
-                    <ArrowRight size={13} />
-                  </button>
-                )}
-              </div>
-            )}
-
-            {step === 'input' ? (
-              <div className="flex-1 flex flex-col justify-between">
-                <form onSubmit={handleSendOtp} className="space-y-3">
-                  <div className="flex items-center gap-2">
-                    <div className="flex items-center gap-1.5 px-2.5 py-2.5 rounded-xl border border-slate-200 bg-white text-xs font-bold text-slate-800 shrink-0">
-                      <span className="text-sm leading-none">🇮🇳</span>
-                      <span>+91</span>
-                      <ChevronDown size={13} className="text-slate-400" />
-                    </div>
-                    <div className="relative flex-1">
-                      <Phone size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
-                      <input
-                        type="tel"
-                        maxLength={10}
-                        inputMode="numeric"
-                        value={identifier}
-                        onChange={(e) => setIdentifier(e.target.value.replace(/\D/g, '').slice(0, 10))}
-                        placeholder="Enter 10-digit mobile number"
-                        className="w-full pl-9 pr-3 py-2.5 bg-white border border-slate-200 rounded-xl focus:border-[#0044B8] focus:ring-2 focus:ring-[#0044B8]/15 outline-none font-semibold text-xs text-slate-900 placeholder:text-slate-400 transition-all"
-                        required
-                      />
-                    </div>
-                  </div>
-
-                  <button
-                    type="submit"
-                    disabled={otpLoading || googleLoading || identifier.length < 10}
-                    className="w-full py-3 px-4 rounded-xl bg-[#0044B8] hover:bg-[#003594] text-white font-bold text-xs shadow-md shadow-blue-900/20 active:scale-[0.98] transition-all disabled:opacity-50 flex items-center justify-center gap-2 cursor-pointer"
-                  >
-                    {otpLoading ? (
-                      <>
-                        <Loader2 size={15} className="animate-spin" />
-                        <span>Sending OTP...</span>
-                      </>
-                    ) : (
-                      <>
-                        <span>Continue with Mobile Number</span>
-                        <ArrowRight size={16} strokeWidth={2.5} />
-                      </>
-                    )}
-                  </button>
-                </form>
-
-                {/* OR Divider */}
-                <div className="relative flex items-center justify-center my-4">
-                  <div className="w-full border-t border-slate-200" />
-                  <span className="bg-white px-3 text-[11px] font-bold text-slate-400 absolute">OR</span>
-                </div>
-
-                {/* Continue with Google */}
-                <button
-                  type="button"
-                  onClick={handleGoogleSignIn}
-                  disabled={googleLoading || otpLoading}
-                  className="flex items-center justify-center gap-2.5 w-full py-2.5 px-4 border border-slate-200 rounded-xl hover:bg-slate-50 transition-all bg-white shadow-xs font-bold text-xs text-slate-800 active:scale-[0.98] disabled:opacity-60 cursor-pointer"
-                >
-                  {googleLoading ? (
-                    <>
-                      <Loader2 size={15} className="animate-spin text-slate-600" />
-                      <span>Signing in with Google...</span>
-                    </>
-                  ) : (
-                    <>
-                      {googleButtonIcon}
-                      <span>Continue with Google</span>
-                    </>
-                  )}
-                </button>
-
-                {/* New to ZyperGo? Card */}
-                <div
-                  onClick={() => navigate(signupUrl)}
-                  role="button"
-                  tabIndex={0}
-                  onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') navigate(signupUrl); }}
-                  className="mt-3 bg-[#FFF4EB] hover:bg-[#FFECDC] border border-[#FFE2CC] rounded-xl px-4 py-3 flex items-center gap-3 cursor-pointer transition-colors"
-                >
-                  <UserPlus size={20} className="text-[#EA580C] shrink-0" />
-                  <div className="h-8 w-px bg-[#FFD5B5] shrink-0" />
-                  <div>
-                    <p className="text-[11px] font-medium text-slate-600 leading-tight">New to ZyperGo?</p>
-                    <p className="text-xs font-black text-[#C25100] flex items-center gap-1 mt-0.5">
-                      <span>Create New Account</span>
-                      <ArrowRight size={13} />
-                    </p>
-                  </div>
-                </div>
-              </div>
-            ) : (
-              renderOtpAndForgotSteps()
-            )}
+          <div className="mx-4 mt-3">
+            {customerLoginCard}
           </div>
 
           {/* Bottom Footer */}
@@ -1173,6 +1179,117 @@ export default function LoginScreen({ role = 'Customer', partnerMode = null, onL
           </div>
         </div>
       </div>
+    );
+
+    if (isPortApp) {
+      return mobileCustomerView;
+    }
+
+    return (
+      <>
+        {mobileCustomerView}
+
+        {/* Full-Screen Desktop Website View */}
+        <div className="hidden md:flex min-h-screen w-full flex-col justify-between bg-gradient-to-br from-slate-50 via-white to-blue-50/40 font-sans antialiased text-slate-900">
+          {/* Desktop Top Navbar */}
+          <header className="w-full bg-white/90 backdrop-blur-md border-b border-slate-200/80 px-8 py-3.5 flex items-center justify-between sticky top-0 z-30">
+            <div className="flex items-center gap-3">
+              <img src={ZYPERGO_LOGO} alt="ZyperGo" loading="eager" decoding="sync" className="h-9 object-contain" />
+              <span className="h-5 w-px bg-slate-200" />
+              <span className="text-xs font-semibold text-slate-500 tracking-wide">Moving Beyond Boundaries</span>
+            </div>
+            <div className="flex items-center gap-3">
+              {!shouldHideSwitchRole && (
+                <button
+                  type="button"
+                  onClick={handleSwitchRole}
+                  className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-bold transition-colors cursor-pointer"
+                >
+                  <Compass size={14} className="text-slate-500" />
+                  <span>Switch Portal</span>
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => navigate('/support')}
+                className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-bold transition-colors cursor-pointer"
+              >
+                <Headphones size={14} className="text-slate-500" />
+                <span>Help &amp; Support</span>
+              </button>
+            </div>
+          </header>
+
+          {/* Desktop Main Content */}
+          <main className="flex-1 flex items-center justify-center px-8 py-10">
+            <div className="max-w-6xl w-full grid grid-cols-12 gap-10 items-center">
+              {/* Left Hero Column */}
+              <div className="col-span-7 space-y-6">
+                <div>
+                  <span className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-blue-50 border border-blue-100 text-[#0052CC] text-xs font-bold mb-4">
+                    <span className="w-2 h-2 rounded-full bg-[#0052CC]" />
+                    ZyperGo Customer Portal
+                  </span>
+                  <h1 className="text-5xl leading-[1.08] font-black text-[#0B2253] tracking-tight">
+                    Deliver Anything,<br />Anywhere.
+                  </h1>
+                  <svg className="w-44 h-3 mt-1.5" viewBox="0 0 120 10" fill="none">
+                    <path d="M2 7.5C35 2 85 1.5 118 5.5" stroke="#FF8A00" strokeWidth="3" strokeLinecap="round" />
+                  </svg>
+                  <p className="text-base text-slate-600 font-medium mt-3 max-w-lg">
+                    Book pickups, send parcels across cities, and track every delivery live with ease.
+                  </p>
+                </div>
+
+                <div className="rounded-2xl overflow-hidden border border-slate-200/80 shadow-md bg-white max-w-lg">
+                  <img
+                    src="/images/customer_login_hero.jpg"
+                    alt="ZyperGo Delivery"
+                    className="w-full h-52 object-cover object-right"
+                  />
+                </div>
+
+                <div className="grid grid-cols-4 gap-3 max-w-lg">
+                  <div className="bg-white border border-slate-200/80 rounded-xl p-3 flex flex-col items-center text-center gap-1.5 shadow-xs">
+                    <Truck size={18} className="text-[#0052CC]" />
+                    <span className="text-[11px] font-bold text-slate-700 leading-tight">Parcel Delivery</span>
+                  </div>
+                  <div className="bg-white border border-slate-200/80 rounded-xl p-3 flex flex-col items-center text-center gap-1.5 shadow-xs">
+                    <Package size={18} className="text-[#EA580C]" />
+                    <span className="text-[11px] font-bold text-slate-700 leading-tight">Intercity Shipping</span>
+                  </div>
+                  <div className="bg-white border border-slate-200/80 rounded-xl p-3 flex flex-col items-center text-center gap-1.5 shadow-xs">
+                    <Building2 size={18} className="text-[#0052CC]" />
+                    <span className="text-[11px] font-bold text-slate-700 leading-tight">Hub &amp; Warehousing</span>
+                  </div>
+                  <div className="bg-white border border-slate-200/80 rounded-xl p-3 flex flex-col items-center text-center gap-1.5 shadow-xs">
+                    <MapPin size={18} className="text-[#DC2626]" />
+                    <span className="text-[11px] font-bold text-slate-700 leading-tight">Real-time Tracking</span>
+                  </div>
+                </div>
+              </div>
+
+              {/* Right Login Card */}
+              <div className="col-span-5">
+                {customerLoginCard}
+              </div>
+            </div>
+          </main>
+
+          {/* Desktop Footer */}
+          <footer className="w-full border-t border-slate-200/70 bg-white/80 py-4 px-8 flex items-center justify-between text-xs text-slate-500">
+            <span>© {new Date().getFullYear()} ZyperGo Logistics. All rights reserved.</span>
+            <div className="flex items-center gap-4 font-medium">
+              <button type="button" onClick={() => navigate('/terms')} className="hover:text-slate-900 cursor-pointer flex items-center gap-1">
+                <Shield size={13} /> Terms &amp; Conditions
+              </button>
+              <button type="button" onClick={() => navigate('/privacy')} className="hover:text-slate-900 cursor-pointer flex items-center gap-1">
+                <Lock size={13} /> Privacy Policy
+              </button>
+            </div>
+          </footer>
+        </div>
+      </>
     );
   }
 
