@@ -29,9 +29,6 @@ import TermsPage from '../pages/public/TermsPage';
 import RefundPolicyPage from '../pages/public/RefundPolicyPage';
 import ProhibitedItemsPage from '../pages/public/ProhibitedItemsPage';
 
-// Floating CTA
-import WhatsAppCTA from '../components/public/WhatsAppCTA';
-
 function PortalLayout({ children }) {
   const location = useLocation();
   const showSearch = location.pathname === '/contact';
@@ -45,8 +42,6 @@ function PortalLayout({ children }) {
       <main className="flex-1 flex flex-col w-full mx-auto">
         {children}
       </main>
-
-      <WhatsAppCTA />
 
       {/* Footer */}
       <footer className="bg-slate-50 text-slate-600 py-16 mt-auto border-t border-slate-200">

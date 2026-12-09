@@ -37,7 +37,7 @@ export default function Home() {
     <div className="flex flex-col w-full bg-[#f8f9fa] font-sans overflow-hidden">
       
       {/* Hero Section */}
-      <section className="relative pt-24 pb-48 w-full bg-cover bg-center bg-no-repeat" style={{ backgroundImage: "url('/images/hero_bg.png')" }}>
+      <section className="relative pt-28 md:pt-24 pb-20 md:pb-48 w-full bg-cover bg-center bg-no-repeat" style={{ backgroundImage: "url('/images/hero_bg.png')" }}>
         <div className="absolute inset-0 bg-gradient-to-r from-white/95 via-white/80 to-transparent"></div>
         <div className="absolute inset-0 bg-gradient-to-t from-[#f8f9fa] via-transparent to-transparent"></div>
         
@@ -46,32 +46,34 @@ export default function Home() {
             initial="hidden"
             animate="visible"
             variants={staggerContainer}
-            className="max-w-2xl space-y-6"
+            className="max-w-2xl space-y-4 md:space-y-6"
           >
-            <motion.div variants={fadeUp} className="inline-block px-3 py-1 bg-[#e0f2f1] text-[#006D77] text-xs font-bold uppercase tracking-widest rounded-sm mb-2 shadow-sm">
+            <motion.div variants={fadeUp} className="inline-block px-3 py-1 bg-[#e0f2f1] text-[#006D77] text-[11px] sm:text-xs font-bold uppercase tracking-widest rounded-sm mb-1 shadow-sm">
               Enterprise Logistics
             </motion.div>
             
-            <motion.h1 variants={fadeUp} className="text-4xl lg:text-5xl font-bold text-[#0f172a] leading-tight tracking-tight">
+            <motion.h1 variants={fadeUp} className="text-3xl sm:text-4xl lg:text-5xl font-bold text-[#0f172a] leading-tight tracking-tight">
               Logistics Reimagined: <br/><span className="text-[#006D77]">Local & Intercity</span> <br/>Delivery Made Simple.
             </motion.h1>
             
-            <motion.p variants={fadeUp} className="text-lg text-slate-500 max-w-md leading-relaxed mt-6 font-medium">
+            <motion.p variants={fadeUp} className="text-sm sm:text-lg text-slate-500 max-w-md leading-relaxed mt-3 md:mt-6 font-medium">
               High-performance tracking, unyielding reliability, and transparent pricing. Built for businesses that move fast.
             </motion.p>
             
-            <motion.form onSubmit={handleTrackSubmit} variants={fadeUp} className="mt-10 flex bg-white rounded-lg shadow-xl overflow-hidden max-w-lg border border-slate-100 focus-within:ring-4 focus-within:ring-[#006D77]/10 focus-within:border-[#006D77] transition-all">
-              <div className="flex items-center pl-5 pr-3 text-slate-400">
-                <Search size={20} strokeWidth={2.5} />
+            <motion.form onSubmit={handleTrackSubmit} variants={fadeUp} className="mt-6 md:mt-10 flex flex-col sm:flex-row bg-white rounded-xl sm:rounded-lg shadow-xl overflow-hidden max-w-lg border border-slate-100 focus-within:ring-4 focus-within:ring-[#006D77]/10 focus-within:border-[#006D77] transition-all">
+              <div className="flex items-center flex-1 min-w-0">
+                <div className="flex items-center pl-4 sm:pl-5 pr-2 sm:pr-3 text-slate-400 shrink-0">
+                  <Search size={18} strokeWidth={2.5} />
+                </div>
+                <input 
+                  type="text" 
+                  value={trackingId}
+                  onChange={(e) => setTrackingId(e.target.value)}
+                  placeholder="Enter Tracking ID (e.g. ZYP-84920)" 
+                  className="flex-1 min-w-0 py-3.5 sm:py-4 px-2 outline-none text-slate-700 placeholder-slate-400 text-xs sm:text-sm font-bold uppercase"
+                />
               </div>
-              <input 
-                type="text" 
-                value={trackingId}
-                onChange={(e) => setTrackingId(e.target.value)}
-                placeholder="Enter Tracking ID (e.g. ZYP-84920)" 
-                className="flex-1 py-4 px-2 outline-none text-slate-700 placeholder-slate-400 text-sm font-bold uppercase"
-              />
-              <button type="submit" className="bg-[#006D77] hover:bg-[#00585f] text-white px-8 font-extrabold text-sm transition-colors">
+              <button type="submit" className="bg-[#006D77] hover:bg-[#00585f] text-white py-3 sm:py-0 px-6 sm:px-8 font-extrabold text-xs sm:text-sm transition-colors shrink-0 whitespace-nowrap cursor-pointer">
                 Track Shipment
               </button>
             </motion.form>
