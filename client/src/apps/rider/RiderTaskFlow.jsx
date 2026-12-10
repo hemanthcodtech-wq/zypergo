@@ -198,9 +198,14 @@ export default function RiderTaskFlow({ activeJob, onCompleteJob }) {
   const isSameRegion = (pickupPincode && dropPincode && pickupPincode === dropPincode) || commonLocalities.length > 0;
   
   // Routing Algorithm: 
-  // Deliver directly to the customer if they are in the same region (isSameRegion = true)
-  // Drop at the Hub ONLY if they are different regions AND it's an Intercity delivery.
-  const isHubDrop = activeJob.deliveryMode === 'HUB_RELAY' || (activeJob.metadata?.deliveryType === 'Intercity Hub-and-Spoke' && !isSameRegion);
+  // 1st-mile Outstation Hub Relay drops at Nearest Origin Hub;
+  // Last-mile Destination Hub dispatch (Out for Delivery) delivers directly to Customer Final Drop Address.
+  const isLastMileDelivery = !!(
+    activeJob.metadata?.lastMileRequested ||
+    activeJob.status === 'Out for Delivery' ||
+    activeJob.trackingHistory?.some(h => h.status === 'Destination Hub Received')
+  );
+  const isHubDrop = !isLastMileDelivery && (activeJob.deliveryMode === 'HUB_RELAY' || (activeJob.metadata?.deliveryType === 'Intercity Hub-and-Spoke' && !isSameRegion));
   const sHub = activeJob.metadata?.sourceHub;
   const sourceHubLat = sHub?.address?.lat ?? sHub?.lat;
   const sourceHubLng = sHub?.address?.lng ?? sHub?.lng;
@@ -667,7 +672,7 @@ export default function RiderTaskFlow({ activeJob, onCompleteJob }) {
                   disabled={loading}
                   className="w-full bg-gradient-to-r from-emerald-500 to-green-600 text-white font-black py-4.5 rounded-2xl text-lg flex justify-center items-center gap-2 shadow-[0_8px_20px_-6px_rgba(16,185,129,0.5)] hover:shadow-[0_12px_25px_-6px_rgba(16,185,129,0.6)] hover:-translate-y-1 transition-all disabled:opacity-50 cursor-pointer"
                 >
-                  <span>{isHubDrop ? 'COMPLETE HUB HANDOVER' : 'DELIVERED PARCEL'}</span> <CheckCircle size={20}/>
+                  <span>{isHubDrop ? 'DELIVERED TO ORIGIN HUB' : 'DELIVERED PARCEL'}</span> <CheckCircle size={20}/>
                 </button>
               </div>
             )}

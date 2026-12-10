@@ -1,7 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
-import { ArrowLeft, MapPin, Package, Phone, MessageCircle, Truck, Info, CreditCard, Clock, ChevronRight, XCircle } from 'lucide-react';
+import { ArrowLeft, MapPin, Package, Phone, MessageCircle, Truck, Info, CreditCard, Clock, ChevronRight, XCircle, FileText } from 'lucide-react';
 import api from '../../api';
+import InvoiceModal from '../../components/common/InvoiceModal';
 
 export default function OrderDetails() {
   const { id } = useParams();
@@ -10,6 +11,7 @@ export default function OrderDetails() {
   const [loading, setLoading] = useState(true);
 
   const [cancelling, setCancelling] = useState(false);
+  const [showInvoice, setShowInvoice] = useState(false);
 
   const handleCancelOrder = async () => {
     if (!booking?._id) return;
@@ -96,7 +98,8 @@ export default function OrderDetails() {
         <div className="w-6"></div>
       </div>
 
-      <div className="max-w-md md:max-w-xl mx-auto w-full p-4 space-y-4">
+      {/* Main Content */}
+      <div className="max-w-md md:max-w-4xl mx-auto w-full p-4 space-y-4">
         
         {/* Order Header Card */}
         <div className="bg-white rounded-3xl p-5 border border-slate-100 shadow-xs flex justify-between items-center">
@@ -239,7 +242,19 @@ export default function OrderDetails() {
           </div>
         </div>
 
+        {/* Invoice Action Button */}
+        <button
+          type="button"
+          onClick={() => setShowInvoice(true)}
+          className="w-full bg-white hover:bg-blue-50/50 border-2 border-[#0052CC] text-[#0052CC] font-black py-3.5 rounded-2xl shadow-xs flex items-center justify-center gap-2 text-xs transition-all active:scale-[0.99] cursor-pointer"
+        >
+          <FileText size={16} />
+          <span>View / Print / Download Invoice</span>
+        </button>
+
       </div>
+
+      {showInvoice && <InvoiceModal booking={booking} onClose={() => setShowInvoice(false)} />}
     </div>
   );
 }

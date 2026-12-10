@@ -9,6 +9,7 @@ import api from '../../api';
 import { addCustomerNotification } from '../../utils/customerNotificationService';
 import { createLiveVehicleMarkerIcon, getVehicleConfig } from '../../utils/mapVehicleIcons';
 import SmoothVehicleMarker from '../../components/common/SmoothVehicleMarker';
+import InvoiceModal from '../../components/common/InvoiceModal';
 
 // Custom Leaflet Icons for Rapido-like Live Tracking
 const createCustomPinIcon = (label, bgHex) => L.divIcon({
@@ -125,6 +126,7 @@ export default function TrackingTimeline() {
   const [routeCoordinates, setRouteCoordinates] = useState([]);
   const [showArrivalBanner, setShowArrivalBanner] = useState(false);
   const [arrivalBannerText, setArrivalBannerText] = useState('Your ZyperGo Captain is waiting for you at pickup location.');
+  const [showInvoice, setShowInvoice] = useState(false);
   const [liveStatusText, setLiveStatusText] = useState('');
   const socketRef = useRef(null);
   const hasNotifiedArrivalRef = useRef(false);
@@ -750,8 +752,11 @@ export default function TrackingTimeline() {
         </div>
       )}
       
-      {/* Top Map View Area (Shown only after Captain clicks "Start to Pickup Location") */}
-      {isLiveTrackingStarted ? (
+      {/* Top Map View Area (Within City Live Map, or Final Last-Mile Out for Delivery; Outstation Hub Transit uses Amazon-Style Milestones) */}
+      {(() => {
+        const isOutstationOrder = booking.deliveryMode === 'HUB_RELAY' || booking.deliveryMode === 'DIRECT_OUTSTATION';
+        return isLiveTrackingStarted && (!isOutstationOrder || booking.status === 'Out for Delivery');
+      })() ? (
       <div className="relative h-[260px] md:h-[340px] w-full shrink-0">
         <MapContainer center={defaultCenter} zoom={13} scrollWheelZoom={false} className="w-full h-full z-0">
           <TileLayer
@@ -914,9 +919,15 @@ export default function TrackingTimeline() {
                 : 'Finding nearby ZyperGo Captain...'}
             </h3>
             <p className="text-[11px] text-blue-100/90 mt-1 leading-snug">
-              {booking.status === 'Rider Assigned'
-                ? 'Live GPS map tracking will appear as soon as your Captain starts towards pickup.'
-                : 'Live map & ETA will appear once your Captain starts heading to pickup.'}
+              {booking.deliveryMode === 'HUB_RELAY' || booking.deliveryMode === 'DIRECT_OUTSTATION'
+                ? (booking.status === 'Delivered'
+                    ? 'Your parcel has been delivered safely.'
+                    : ['Destination Hub Received', 'Relay Handoff Pending', 'Out for Delivery'].includes(booking.status)
+                      ? 'Arriving Today — Parcel reached destination city hub.'
+                      : 'In Transit via ZyperGo Hub Network — Live milestone updates below.')
+                : (booking.status === 'Rider Assigned'
+                    ? 'Live GPS map tracking will appear as soon as your Captain starts towards pickup.'
+                    : 'Live map & ETA will appear once your Captain starts heading to pickup.')}
             </p>
           </div>
         </div>
@@ -932,8 +943,82 @@ export default function TrackingTimeline() {
               <p className="text-[10px] font-black text-slate-400 uppercase tracking-wider">Tracking Number</p>
               <h2 className="text-base font-black text-slate-900 mt-0.5">#{booking.trackingId}</h2>
             </div>
-            {getStatusBadge(booking.status)}
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setShowInvoice(true)}
+                className="px-2.5 py-1 rounded-full bg-blue-50 hover:bg-blue-100 text-[#0052CC] border border-blue-200 text-[10px] font-black flex items-center gap-1 cursor-pointer"
+              >
+                <FileText size={12} />
+                <span>Invoice</span>
+              </button>
+              {getStatusBadge(booking.status)}
+            </div>
           </div>
+
+          {/* Amazon-Style 7-Step Outstation Hub Relay Milestone Tracker */}
+          {(booking.deliveryMode === 'HUB_RELAY' || booking.deliveryMode === 'DIRECT_OUTSTATION') && !isCancelledOrFailed && (() => {
+            const s = booking.status;
+            const reachedOrderConfirmed = ['Rider Assigned', 'Rider On the Way', 'Arrived at Pickup', 'Picked Up', 'Source Hub Received', 'Sorted', 'Partner Handover', 'In Transit', 'Destination Hub Received', 'Relay Handoff Pending', 'Out for Delivery', 'Delivered'].includes(s);
+            const reachedPickedUp = ['Picked Up', 'Source Hub Received', 'Sorted', 'Partner Handover', 'In Transit', 'Destination Hub Received', 'Relay Handoff Pending', 'Out for Delivery', 'Delivered'].includes(s);
+            const reachedOriginHub = ['Source Hub Received', 'Sorted', 'Partner Handover', 'In Transit', 'Destination Hub Received', 'Relay Handoff Pending', 'Out for Delivery', 'Delivered'].includes(s);
+            const reachedInTransit = ['In Transit', 'Destination Hub Received', 'Relay Handoff Pending', 'Out for Delivery', 'Delivered'].includes(s);
+            const reachedDestHub = ['Destination Hub Received', 'Relay Handoff Pending', 'Out for Delivery', 'Delivered'].includes(s);
+            const reachedOutForDelivery = ['Out for Delivery', 'Delivered'].includes(s);
+            const reachedDelivered = s === 'Delivered';
+
+            const milestones = [
+              { title: 'Order Confirmed', sub: 'Captain accepted booking', done: reachedOrderConfirmed },
+              { title: 'Picked Up', sub: 'Parcel collected with Pickup OTP', done: reachedPickedUp },
+              ...(booking.deliveryMode === 'HUB_RELAY' ? [
+                { title: 'Arrived at Origin Hub', sub: booking.metadata?.sourceHub?.name || 'Origin City Hub', done: reachedOriginHub },
+                { title: 'Dispatched / In Transit', sub: `Moving to ${booking.metadata?.destinationHub?.name || 'Destination Hub'}`, done: reachedInTransit },
+                { title: 'Arrived at Destination Hub', sub: booking.metadata?.destinationHub?.name || 'Destination City Hub', done: reachedDestHub }
+              ] : [
+                { title: 'In Transit (Direct Truck)', sub: 'Direct point-to-point outstation', done: reachedPickedUp }
+              ]),
+              { title: 'Out for Delivery', sub: 'Local Captain heading to receiver', done: reachedOutForDelivery },
+              { title: 'Delivered', sub: 'Handed over to receiver', done: reachedDelivered }
+            ];
+
+            const etaBanner = reachedDelivered
+              ? 'Delivered Successfully'
+              : reachedOutForDelivery
+                ? 'Out for Delivery — Arriving Today'
+                : reachedDestHub
+                  ? 'Arriving Today — At Destination Hub'
+                  : reachedInTransit
+                    ? 'Dispatched — In Transit to Destination Hub'
+                    : reachedOriginHub
+                      ? 'At Origin Hub — Preparing Dispatch'
+                      : 'Pickup in Progress';
+
+            return (
+              <div className="mb-3 bg-slate-50 border border-slate-200/80 rounded-2xl p-3.5 space-y-3">
+                <div className="flex items-center justify-between gap-2 pb-2 border-b border-slate-200/70">
+                  <span className="text-[11px] font-black text-[#0052CC] flex items-center gap-1.5">
+                    <Truck size={14} /> {etaBanner}
+                  </span>
+                  <span className="text-[10px] font-bold text-slate-500 uppercase">Outstation</span>
+                </div>
+                <div className="space-y-2">
+                  {milestones.map((m, idx) => (
+                    <div key={idx} className="flex items-start gap-2.5">
+                      <div className={`w-4 h-4 rounded-full flex items-center justify-center shrink-0 mt-0.5 ${
+                        m.done ? 'bg-emerald-500 text-white' : 'bg-slate-200 text-slate-400'
+                      }`}>
+                        <CheckCircle2 size={10} />
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <p className={`text-xs font-black leading-tight ${m.done ? 'text-slate-900' : 'text-slate-400'}`}>{m.title}</p>
+                        <p className="text-[10px] font-medium text-slate-500 truncate">{m.sub}</p>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            );
+          })()}
 
           {/* Dynamic Real-Time ETA & Live Distance Strip */}
           {isLiveTrackingStarted && distanceKm !== null && booking.status !== 'Delivered' && (
@@ -1165,6 +1250,7 @@ export default function TrackingTimeline() {
           </div>
         </div>
       )}
+      {showInvoice && <InvoiceModal booking={booking} onClose={() => setShowInvoice(false)} />}
     </div>
   );
 }

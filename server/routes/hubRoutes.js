@@ -23,6 +23,7 @@ router.post('/:id/riders', authorize('SuperAdmin', 'OperationsAdmin', 'HubManage
 
 // --- HUB INVENTORY ---
 router.get('/:id/inventory', authorize('SuperAdmin', 'OperationsAdmin', 'HubManager', 'HubOperator'), hubController.getHubInventory);
+router.get('/:id/orders', authorize('SuperAdmin', 'OperationsAdmin', 'HubManager', 'HubOperator'), hubController.getHubOrders);
 router.get('/:id/records', authorize('SuperAdmin', 'OperationsAdmin', 'HubManager', 'HubOperator'), hubController.getHubRecords);
 
 // --- HUB OPERATIONS (HubManager, HubOperator) ---
@@ -30,5 +31,8 @@ router.post('/receive', authorize('HubManager', 'HubOperator'), logAction('Booki
 router.post('/sort', authorize('HubManager', 'HubOperator'), logAction('Booking'), hubController.sortParcel);
 router.post('/manifest', authorize('HubManager', 'HubOperator'), logAction('Manifest'), hubController.createManifest);
 router.post('/last-mile', authorize('HubManager', 'HubOperator', 'DispatchManager'), logAction('Booking'), hubController.createLastMileRoute);
+router.post('/dispatch-to-hub', authorize('SuperAdmin', 'OperationsAdmin', 'HubManager', 'HubOperator'), logAction('Booking'), hubController.dispatchToHub);
+router.post('/arrive-destination', authorize('SuperAdmin', 'OperationsAdmin', 'HubManager', 'HubOperator'), logAction('Booking'), hubController.arriveAtDestinationHub);
+router.post('/book-last-mile', authorize('SuperAdmin', 'OperationsAdmin', 'HubManager', 'HubOperator', 'DispatchManager'), logAction('Booking'), hubController.bookLastMileRider);
 
 module.exports = router;

@@ -144,20 +144,44 @@ exports.acceptJob = async (req, res) => {
     const { id } = req.params;
     const riderId = req.user ? req.user._id : (req.body.userId || req.body.riderId);
 
+    const existingBooking = await Booking.findOne({
+      _id: id,
+      status: { $in: ['Pending', 'Booking Confirmed', 'Relay Handoff Pending', 'Searching', 'Finding Captain', 'Booked'] }
+    });
+
+    if (!existingBooking) {
+      return res.status(400).json({ success: false, error: 'Job already taken or invalid.' });
+    }
+
+    const isLastMileHubJob = !!(
+      existingBooking.metadata?.lastMileRequested ||
+      existingBooking.trackingHistory?.some(h => h.status === 'Destination Hub Received')
+    );
+
+    const nextStatus = isLastMileHubJob ? 'Out for Delivery' : 'Rider Assigned';
+    const updatePayload = {
+      status: nextStatus,
+      currentRider: riderId,
+      assignedRider: riderId,
+      $push: {
+        assignedRiders: { riderId, status: 'Active' },
+        trackingHistory: {
+          status: nextStatus,
+          description: isLastMileHubJob
+            ? 'Destination Captain accepted last-mile delivery and is Out for Delivery.'
+            : 'Captain has accepted the booking and is on the way to pickup.'
+        }
+      }
+    };
+
+    if (isLastMileHubJob) {
+      const generatedOtp = Math.floor(1000 + Math.random() * 9000).toString();
+      updatePayload['proofOfDelivery.otp'] = generatedOtp;
+    }
+
     const booking = await Booking.findOneAndUpdate(
       { _id: id, status: { $in: ['Pending', 'Booking Confirmed', 'Relay Handoff Pending', 'Searching', 'Finding Captain', 'Booked'] } },
-      { 
-        status: 'Rider Assigned',
-        currentRider: riderId,
-        assignedRider: riderId,
-        $push: {
-          assignedRiders: { riderId, status: 'Active' },
-          trackingHistory: {
-            status: 'Rider Assigned',
-            description: 'Captain has accepted the booking and is on the way to pickup.'
-          }
-        }
-      },
+      updatePayload,
       { new: true }
     ).populate('metadata.sourceHub').populate('metadata.destinationHub');
 
@@ -169,7 +193,17 @@ exports.acceptJob = async (req, res) => {
     const fullBooking = await Booking.findById(booking._id)
       .populate('currentRider', 'name phone photoUrl avatar riderDetails')
       .populate('assignedRider', 'name phone photoUrl avatar riderDetails')
-      .populate('sender', 'name phone email pickupOtp');
+      .populate('sender', 'name phone email pickupOtp')
+      .populate('metadata.sourceHub')
+      .populate('metadata.destinationHub');
+
+    if (isLastMileHubJob) {
+      try {
+        const receiverPhone = booking.receiver?.phone || '8888888888';
+        const receiverEmail = booking.receiver?.email;
+        NotificationService.notifyOutForDelivery(booking, receiverPhone, receiverEmail, booking.proofOfDelivery?.otp);
+      } catch (e) {}
+    }
 
     // Trigger Notification
     try {
@@ -184,14 +218,14 @@ exports.acceptJob = async (req, res) => {
       if (io) {
         io.to(`track_${booking.trackingId}`).emit('rider_assigned', {
           trackingId: booking.trackingId,
-          status: 'Rider Assigned',
+          status: nextStatus,
           rider: fullBooking?.currentRider || fullBooking?.assignedRider,
           currentRider: fullBooking?.currentRider || fullBooking?.assignedRider,
           booking: fullBooking
         });
         io.to(`track_${booking.trackingId}`).emit('order_status_update', {
           trackingId: booking.trackingId,
-          status: 'Rider Assigned',
+          status: nextStatus,
           booking: fullBooking
         });
         io.to('available_riders').emit('booking_accepted_by_other', {
@@ -312,10 +346,16 @@ exports.updateJobStatus = async (req, res) => {
 
     if (status === 'Delivered' || status === 'Source Hub Received') {
       booking.proofOfDelivery = {
+        ...(booking.proofOfDelivery || {}),
         signatureUrl: photoUrl,
         timestamp: new Date(),
         gpsLocation: gpsLocation
       };
+
+      if (status === 'Source Hub Received') {
+        booking.currentRider = null;
+        booking.assignedRider = null;
+      }
       
       // Calculate and credit earnings
       const estimatedPayout = Math.floor((booking.pricing?.total || 800) * 0.15);
@@ -336,7 +376,9 @@ exports.updateJobStatus = async (req, res) => {
       const io = socketService.getIO();
       const updatedBooking = await Booking.findById(booking._id)
         .populate('currentRider', 'name phone riderDetails')
-        .populate('sender', 'name phone email pickupOtp');
+        .populate('sender', 'name phone email pickupOtp')
+        .populate('metadata.sourceHub')
+        .populate('metadata.destinationHub');
       io.to(`track_${booking.trackingId}`).emit('order_status_update', {
         trackingId: booking.trackingId,
         status: status,

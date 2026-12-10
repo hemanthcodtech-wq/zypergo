@@ -131,7 +131,8 @@ const bookingSchema = new mongoose.Schema({
     sourceHub: { type: mongoose.Schema.Types.ObjectId, ref: 'Hub' },
     destinationHub: { type: mongoose.Schema.Types.ObjectId, ref: 'Hub' },
     assignedPartner: { type: mongoose.Schema.Types.ObjectId, ref: 'Partner' },
-    deliveryType: { type: String }
+    deliveryType: { type: String },
+    lastMileRequested: { type: Boolean, default: false }
   },
   assignedRiders: [{
     riderId: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },

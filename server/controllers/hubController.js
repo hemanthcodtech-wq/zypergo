@@ -590,3 +590,206 @@ exports.getHubRecords = async (req, res) => {
     res.status(500).json({ success: false, error: 'Failed to fetch hub records' });
   }
 };
+
+// --- HUB RELAY WORKFLOW ENDPOINTS ---
+exports.getHubOrders = async (req, res) => {
+  try {
+    const hubId = req.params.id;
+    const allHubs = await Hub.find({ isActive: true, approvalStatus: 'Approved' })
+      .select('name code address contactPerson contactPhone')
+      .lean();
+
+    const filter = hubId === 'all'
+      ? { deliveryMode: 'HUB_RELAY' }
+      : {
+          deliveryMode: 'HUB_RELAY',
+          $or: [
+            { 'metadata.sourceHub': hubId },
+            { 'metadata.destinationHub': hubId }
+          ]
+        };
+
+    const orders = await Booking.find(filter)
+      .populate('sender', 'name phone')
+      .populate('metadata.sourceHub', 'name code address contactPhone')
+      .populate('metadata.destinationHub', 'name code address contactPhone')
+      .sort({ createdAt: -1 })
+      .limit(100)
+      .lean();
+
+    res.status(200).json({
+      success: true,
+      data: { orders, hubs: allHubs }
+    });
+  } catch (error) {
+    console.error('Error fetching hub orders:', error);
+    res.status(500).json({ success: false, error: 'Failed to fetch hub orders' });
+  }
+};
+
+exports.dispatchToHub = async (req, res) => {
+  try {
+    const { bookingId, targetHubId, sourceHubId, carrierName, vehicleNumber } = req.body;
+    if (!bookingId || !targetHubId) {
+      return res.status(400).json({ success: false, error: 'bookingId and targetHubId are required' });
+    }
+
+    const targetHub = await Hub.findById(targetHubId);
+    if (!targetHub) {
+      return res.status(404).json({ success: false, error: 'Target destination hub not found' });
+    }
+
+    const booking = await Booking.findById(bookingId);
+    if (!booking) {
+      return res.status(404).json({ success: false, error: 'Booking not found' });
+    }
+
+    if (!booking.metadata) booking.metadata = {};
+    if (sourceHubId && !booking.metadata.sourceHub) {
+      booking.metadata.sourceHub = sourceHubId;
+    }
+    booking.metadata.destinationHub = targetHub._id;
+    booking.status = 'In Transit';
+    booking.currentRider = null;
+    booking.assignedRider = null;
+    booking.trackingHistory.push({
+      status: 'In Transit',
+      location: `${targetHub.name} (${targetHub.address?.city || ''})`,
+      description: `Dispatched from Origin Hub to ${targetHub.name}${targetHub.address?.city ? `, ${targetHub.address.city}` : ''}`,
+      timestamp: new Date()
+    });
+
+    if (carrierName || vehicleNumber) {
+      booking.intercityTransitLog.push({
+        carrierName: carrierName || 'ZyperGo Linehaul',
+        vehicleNumber: vehicleNumber || 'HUB-LINEHAUL',
+        dispatchTime: new Date(),
+        status: 'Dispatched'
+      });
+    }
+
+    await booking.save();
+
+    const populated = await Booking.findById(booking._id)
+      .populate('metadata.sourceHub', 'name code address')
+      .populate('metadata.destinationHub', 'name code address');
+
+    try {
+      const io = require('../socket').getIO();
+      if (io) {
+        io.to(`track_${booking.trackingId}`).emit('order_status_update', {
+          trackingId: booking.trackingId,
+          status: 'In Transit',
+          booking: populated
+        });
+      }
+    } catch (e) {}
+
+    res.status(200).json({ success: true, data: populated, message: `Dispatched to ${targetHub.name}` });
+  } catch (error) {
+    console.error('Error dispatching to hub:', error);
+    res.status(500).json({ success: false, error: 'Failed to dispatch order to destination hub' });
+  }
+};
+
+exports.arriveAtDestinationHub = async (req, res) => {
+  try {
+    const { bookingId, hubId } = req.body;
+    if (!bookingId) {
+      return res.status(400).json({ success: false, error: 'bookingId is required' });
+    }
+
+    const booking = await Booking.findById(bookingId);
+    if (!booking) {
+      return res.status(404).json({ success: false, error: 'Booking not found' });
+    }
+
+    const hub = hubId ? await Hub.findById(hubId) : (booking.metadata?.destinationHub ? await Hub.findById(booking.metadata.destinationHub) : null);
+    if (hub) {
+      if (!booking.metadata) booking.metadata = {};
+      booking.metadata.destinationHub = hub._id;
+    }
+
+    booking.status = 'Destination Hub Received';
+    booking.currentRider = null;
+    booking.assignedRider = null;
+    booking.trackingHistory.push({
+      status: 'Destination Hub Received',
+      location: hub ? `${hub.name} (${hub.address?.city || ''})` : 'Destination Hub',
+      description: `Arrived at Destination Hub${hub ? `: ${hub.name}` : ''}. Ready for last-mile delivery.`,
+      timestamp: new Date()
+    });
+
+    await booking.save();
+
+    const populated = await Booking.findById(booking._id)
+      .populate('metadata.sourceHub', 'name code address')
+      .populate('metadata.destinationHub', 'name code address');
+
+    try {
+      const io = require('../socket').getIO();
+      if (io) {
+        io.to(`track_${booking.trackingId}`).emit('order_status_update', {
+          trackingId: booking.trackingId,
+          status: 'Destination Hub Received',
+          booking: populated
+        });
+      }
+    } catch (e) {}
+
+    res.status(200).json({ success: true, data: populated, message: 'Marked as Arrived at Destination Hub' });
+  } catch (error) {
+    console.error('Error receiving at destination hub:', error);
+    res.status(500).json({ success: false, error: 'Failed to mark arrived at destination hub' });
+  }
+};
+
+exports.bookLastMileRider = async (req, res) => {
+  try {
+    const { bookingId, hubId } = req.body;
+    if (!bookingId) {
+      return res.status(400).json({ success: false, error: 'bookingId is required' });
+    }
+
+    const booking = await Booking.findById(bookingId);
+    if (!booking) {
+      return res.status(404).json({ success: false, error: 'Booking not found' });
+    }
+
+    const hub = hubId ? await Hub.findById(hubId) : (booking.metadata?.destinationHub ? await Hub.findById(booking.metadata.destinationHub) : null);
+    if (!booking.metadata) booking.metadata = {};
+    booking.metadata.lastMileRequested = true;
+    booking.status = 'Relay Handoff Pending';
+    booking.currentRider = null;
+    booking.assignedRider = null;
+    booking.trackingHistory.push({
+      status: 'Relay Handoff Pending',
+      location: hub ? `${hub.name} (${hub.address?.city || ''})` : 'Destination Hub',
+      description: 'Destination Hub requested a local Captain for final last-mile delivery.',
+      timestamp: new Date()
+    });
+
+    await booking.save();
+
+    const populated = await Booking.findById(booking._id)
+      .populate('metadata.sourceHub', 'name code address')
+      .populate('metadata.destinationHub', 'name code address');
+
+    try {
+      const io = require('../socket').getIO();
+      if (io) {
+        io.to('available_riders').emit('new_booking', populated);
+        io.to(`track_${booking.trackingId}`).emit('order_status_update', {
+          trackingId: booking.trackingId,
+          status: 'Relay Handoff Pending',
+          booking: populated
+        });
+      }
+    } catch (e) {}
+
+    res.status(200).json({ success: true, data: populated, message: 'Last-mile Captain alert sent to nearby riders!' });
+  } catch (error) {
+    console.error('Error booking last-mile rider:', error);
+    res.status(500).json({ success: false, error: 'Failed to broadcast last-mile rider request' });
+  }
+};

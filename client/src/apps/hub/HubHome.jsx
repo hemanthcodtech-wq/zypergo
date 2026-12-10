@@ -1,16 +1,107 @@
 import React, { useState, useEffect } from 'react';
-import { Package, Archive, FileText, AlertTriangle, Scan, ChevronRight, MapPin } from 'lucide-react';
+import { Package, Archive, FileText, AlertTriangle, Scan, ChevronRight, MapPin, Truck, Send, CheckCircle2, Navigation } from 'lucide-react';
 import { useOutletContext, useNavigate } from 'react-router-dom';
 import api from '../../api';
+
+function calcHubDistKm(lat1, lng1, lat2, lng2) {
+  if (lat1 == null || lng1 == null || lat2 == null || lng2 == null) return null;
+  const toRad = (v) => (v * Math.PI) / 180;
+  const R = 6371;
+  const dLat = toRad(lat2 - lat1);
+  const dLon = toRad(lng2 - lng1);
+  const a = Math.sin(dLat / 2) ** 2 + Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLon / 2) ** 2;
+  return Math.round(R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a)));
+}
 
 export default function HubHome() {
   const { user, selectedHub, setSelectedHub, hubs, unscannedAlerts } = useOutletContext();
   const navigate = useNavigate();
   const [manifests, setManifests] = useState([]);
+  const [relayOrders, setRelayOrders] = useState([]);
+  const [allActiveHubs, setAllActiveHubs] = useState([]);
+  const [relayTab, setRelayTab] = useState('origin'); // 'origin' | 'incoming' | 'destination'
+  const [targetHubSelection, setTargetHubSelection] = useState({});
+  const [actionBusyId, setActionBusyId] = useState(null);
+  const [relayNotice, setRelayNotice] = useState('');
 
   useEffect(() => {
     fetchManifests();
   }, []);
+
+  useEffect(() => {
+    if (selectedHub?._id) {
+      fetchHubRelayOrders(selectedHub._id);
+    }
+  }, [selectedHub?._id]);
+
+  const fetchHubRelayOrders = async (hubId = selectedHub?._id || 'all') => {
+    try {
+      const r = await api.get(`/hub/${hubId}/orders`);
+      if (r.data?.success && r.data?.data) {
+        setRelayOrders(r.data.data.orders || []);
+        setAllActiveHubs(r.data.data.hubs || []);
+      }
+    } catch {}
+  };
+
+  const handleDispatchToHub = async (order, targetHubId) => {
+    if (!targetHubId) return;
+    setActionBusyId(order._id);
+    setRelayNotice('');
+    try {
+      const r = await api.post('/hub/dispatch-to-hub', {
+        bookingId: order._id,
+        targetHubId,
+        sourceHubId: selectedHub?._id
+      });
+      if (r.data?.success) {
+        setRelayNotice(r.data.message || 'Dispatched to Destination Hub!');
+        fetchHubRelayOrders();
+      }
+    } catch (err) {
+      setRelayNotice(err.response?.data?.error || 'Failed to dispatch order');
+    } finally {
+      setActionBusyId(null);
+    }
+  };
+
+  const handleArriveDestination = async (order) => {
+    setActionBusyId(order._id);
+    setRelayNotice('');
+    try {
+      const r = await api.post('/hub/arrive-destination', {
+        bookingId: order._id,
+        hubId: selectedHub?._id
+      });
+      if (r.data?.success) {
+        setRelayNotice(r.data.message || 'Marked as Arrived at Destination Hub!');
+        fetchHubRelayOrders();
+      }
+    } catch (err) {
+      setRelayNotice(err.response?.data?.error || 'Failed to mark arrival');
+    } finally {
+      setActionBusyId(null);
+    }
+  };
+
+  const handleBookLastMile = async (order) => {
+    setActionBusyId(order._id);
+    setRelayNotice('');
+    try {
+      const r = await api.post('/hub/book-last-mile', {
+        bookingId: order._id,
+        hubId: selectedHub?._id
+      });
+      if (r.data?.success) {
+        setRelayNotice(r.data.message || 'Last-mile Captain alert sent!');
+        fetchHubRelayOrders();
+      }
+    } catch (err) {
+      setRelayNotice(err.response?.data?.error || 'Failed to request last-mile rider');
+    } finally {
+      setActionBusyId(null);
+    }
+  };
 
   const fetchManifests = async () => {
     try {
@@ -137,6 +228,194 @@ export default function HubHome() {
           </button>
         </div>
       </div>
+
+      {/* Hub Relay Orders & Dispatch Board */}
+      {selectedHub && (() => {
+        const originOrders = relayOrders.filter(o =>
+          o.status === 'Source Hub Received' &&
+          (!o.metadata?.sourceHub || String(o.metadata.sourceHub?._id || o.metadata.sourceHub) === String(selectedHub._id))
+        );
+        const incomingOrders = relayOrders.filter(o =>
+          o.status === 'In Transit' &&
+          String(o.metadata?.destinationHub?._id || o.metadata?.destinationHub) === String(selectedHub._id)
+        );
+        const destinationOrders = relayOrders.filter(o =>
+          ['Destination Hub Received', 'Relay Handoff Pending'].includes(o.status) &&
+          String(o.metadata?.destinationHub?._id || o.metadata?.destinationHub) === String(selectedHub._id)
+        );
+
+        const activeList = relayTab === 'origin' ? originOrders : relayTab === 'incoming' ? incomingOrders : destinationOrders;
+
+        return (
+          <div className="bg-white rounded-xl border border-slate-200/80 shadow-xs overflow-hidden">
+            <div className="px-4 py-3 border-b border-slate-100 flex flex-wrap items-center justify-between gap-2 bg-slate-50/70">
+              <div>
+                <h3 className="font-bold text-sm text-slate-900 tracking-tight flex items-center gap-2">
+                  <Truck size={16} className="text-[#006D77]" />
+                  <span>Hub Relay Orders &amp; Dispatch</span>
+                </h3>
+                <p className="text-[11px] text-slate-500 font-medium">Manage incoming parcels, dispatch to nearest destination hub, and assign last-mile riders.</p>
+              </div>
+              <div className="flex items-center gap-1.5 bg-white p-1 rounded-lg border border-slate-200">
+                <button
+                  type="button"
+                  onClick={() => setRelayTab('origin')}
+                  className={`px-2.5 py-1 rounded-md text-[11px] font-bold cursor-pointer transition ${
+                    relayTab === 'origin' ? 'bg-[#0052CC] text-white' : 'text-slate-600 hover:bg-slate-100'
+                  }`}
+                >
+                  Received ({originOrders.length})
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setRelayTab('incoming')}
+                  className={`px-2.5 py-1 rounded-md text-[11px] font-bold cursor-pointer transition ${
+                    relayTab === 'incoming' ? 'bg-[#006D77] text-white' : 'text-slate-600 hover:bg-slate-100'
+                  }`}
+                >
+                  Incoming Transit ({incomingOrders.length})
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setRelayTab('destination')}
+                  className={`px-2.5 py-1 rounded-md text-[11px] font-bold cursor-pointer transition ${
+                    relayTab === 'destination' ? 'bg-emerald-600 text-white' : 'text-slate-600 hover:bg-slate-100'
+                  }`}
+                >
+                  Last-Mile ({destinationOrders.length})
+                </button>
+              </div>
+            </div>
+
+            {relayNotice && (
+              <div className="mx-4 mt-3 px-3 py-2 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-700 text-xs font-bold flex items-center gap-1.5">
+                <CheckCircle2 size={14} />
+                <span>{relayNotice}</span>
+              </div>
+            )}
+
+            <div className="divide-y divide-slate-100">
+              {activeList.length === 0 ? (
+                <p className="text-slate-400 font-medium text-center py-6 text-xs">
+                  No orders in this stage right now.
+                </p>
+              ) : (
+                activeList.map((order) => {
+                  const candidateHubs = allActiveHubs
+                    .filter(h => String(h._id) !== String(selectedHub._id))
+                    .map(h => ({
+                      ...h,
+                      distToDrop: calcHubDistKm(order.dropLocation?.lat, order.dropLocation?.lng, h.address?.lat, h.address?.lng)
+                    }))
+                    .sort((a, b) => (a.distToDrop ?? 99999) - (b.distToDrop ?? 99999));
+
+                  const defaultTargetId = targetHubSelection[order._id]
+                    || (order.metadata?.destinationHub?._id && String(order.metadata.destinationHub._id) !== String(selectedHub._id) ? order.metadata.destinationHub._id : '')
+                    || candidateHubs[0]?._id
+                    || '';
+
+                  return (
+                    <div key={order._id} className="p-4 space-y-3 hover:bg-slate-50/50 transition-colors">
+                      <div className="flex flex-wrap items-start justify-between gap-2">
+                        <div>
+                          <div className="flex items-center gap-2">
+                            <span className="font-black text-sm text-[#0052CC]">#{order.trackingId}</span>
+                            <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-200">
+                              {order.status}
+                            </span>
+                            <span className="text-[11px] font-bold text-slate-500">
+                              {order.packageDetails?.weight || 5} kg • {order.packageDetails?.category || 'Parcel'}
+                            </span>
+                          </div>
+                          <p className="text-xs text-slate-600 mt-1">
+                            <span className="font-bold text-slate-800">Pickup:</span> {order.pickupLocation?.address || 'Origin'}
+                          </p>
+                          <p className="text-xs text-slate-600">
+                            <span className="font-bold text-slate-800">Final Drop:</span> {order.dropLocation?.address || 'Destination'}
+                          </p>
+                        </div>
+                      </div>
+
+                      {relayTab === 'origin' && (
+                        <div className="bg-slate-50 border border-slate-200/80 rounded-xl p-3 space-y-2">
+                          <label className="block text-[10px] font-black text-slate-500 uppercase tracking-wider">
+                            Select Nearest Destination Hub (Sorted by distance to Drop Location)
+                          </label>
+                          <div className="flex flex-col sm:flex-row gap-2">
+                            <select
+                              value={defaultTargetId}
+                              onChange={(e) => setTargetHubSelection(prev => ({ ...prev, [order._id]: e.target.value }))}
+                              className="flex-1 bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs font-bold text-slate-800 outline-none focus:border-[#0052CC]"
+                            >
+                              {candidateHubs.length === 0 && <option value="">No other active hubs available</option>}
+                              {candidateHubs.map(h => (
+                                <option key={h._id} value={h._id}>
+                                  {h.name} — {h.address?.city || ''} {h.distToDrop != null ? `(${h.distToDrop} km from drop)` : ''} • {h.address?.line1 || ''}
+                                </option>
+                              ))}
+                            </select>
+                            <button
+                              type="button"
+                              disabled={!defaultTargetId || actionBusyId === order._id}
+                              onClick={() => handleDispatchToHub(order, defaultTargetId)}
+                              className="px-4 py-2 rounded-lg bg-[#0052CC] hover:bg-[#0047cc] text-white text-xs font-black flex items-center justify-center gap-1.5 disabled:opacity-50 cursor-pointer shrink-0"
+                            >
+                              <Send size={13} />
+                              <span>{actionBusyId === order._id ? 'Dispatching...' : 'Dispatch to This Hub'}</span>
+                            </button>
+                          </div>
+                        </div>
+                      )}
+
+                      {relayTab === 'incoming' && (
+                        <div className="flex items-center justify-between bg-teal-50/60 border border-teal-200 rounded-xl p-3">
+                          <div className="text-xs">
+                            <p className="font-bold text-teal-900">From: {order.metadata?.sourceHub?.name || 'Origin Hub'}</p>
+                            <p className="text-[11px] text-teal-700">Confirm when parcel physically reaches this hub.</p>
+                          </div>
+                          <button
+                            type="button"
+                            disabled={actionBusyId === order._id}
+                            onClick={() => handleArriveDestination(order)}
+                            className="px-4 py-2 rounded-lg bg-[#006D77] hover:bg-[#00565e] text-white text-xs font-black flex items-center gap-1.5 disabled:opacity-50 cursor-pointer shrink-0"
+                          >
+                            <CheckCircle2 size={14} />
+                            <span>{actionBusyId === order._id ? 'Updating...' : 'Arrived at Destination Hub'}</span>
+                          </button>
+                        </div>
+                      )}
+
+                      {relayTab === 'destination' && (
+                        <div className="flex items-center justify-between bg-emerald-50/60 border border-emerald-200 rounded-xl p-3">
+                          <div className="text-xs">
+                            <p className="font-bold text-emerald-900">
+                              {order.status === 'Relay Handoff Pending'
+                                ? 'Alert sent — Waiting for local Captain to accept'
+                                : 'Ready for final delivery to receiver'}
+                            </p>
+                            <p className="text-[11px] text-emerald-700">
+                              Receiver: {order.receiver?.name || 'Receiver'} ({order.receiver?.phone || ''})
+                            </p>
+                          </div>
+                          <button
+                            type="button"
+                            disabled={actionBusyId === order._id}
+                            onClick={() => handleBookLastMile(order)}
+                            className="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black flex items-center gap-1.5 disabled:opacity-50 cursor-pointer shrink-0"
+                          >
+                            <Navigation size={14} />
+                            <span>{actionBusyId === order._id ? 'Sending...' : order.status === 'Relay Handoff Pending' ? 'Re-send Rider Alert' : 'Book Last-Mile Rider'}</span>
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  );
+                })
+              )}
+            </div>
+          </div>
+        );
+      })()}
 
       {/* Recent Manifests */}
       <div className="bg-white rounded-xl border border-slate-200/80 shadow-xs overflow-hidden">
