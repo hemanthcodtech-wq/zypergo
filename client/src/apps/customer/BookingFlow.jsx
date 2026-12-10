@@ -1221,7 +1221,7 @@ export default function BookingFlow() {
             <div className="space-y-3.5 mb-2">
               <button 
                 type="button"
-                onClick={() => { setFormData(prev => ({...prev, serviceType: 'Within City'})); setStep(1); }}
+                onClick={() => { setFormData(prev => ({...prev, serviceType: 'Within City', pickupMode: 'instant', pickupDate: 'Today', pickupTimeSlot: 'Instant (Now)'})); setStep(1); }}
                 className="w-full bg-white border border-slate-200/80 hover:border-blue-200 hover:shadow-md rounded-2xl p-3.5 flex items-center justify-between transition-all group active:scale-[0.98] cursor-pointer"
               >
                 <div className="flex items-center gap-4">
@@ -1235,7 +1235,7 @@ export default function BookingFlow() {
 
               <button 
                 type="button"
-                onClick={() => { setFormData(prev => ({...prev, serviceType: 'Outstation'})); setStep(1); }}
+                onClick={() => { setFormData(prev => ({...prev, serviceType: 'Outstation', pickupMode: 'scheduled', pickupDate: 'Tomorrow', pickupTimeSlot: '09:00 AM - 12:00 PM'})); setStep(1); }}
                 className="w-full bg-white border border-slate-200/80 hover:border-green-200 hover:shadow-md rounded-2xl p-3.5 flex items-center justify-between transition-all group active:scale-[0.98] cursor-pointer"
               >
                 <div className="flex items-center gap-4">
@@ -1438,7 +1438,7 @@ export default function BookingFlow() {
               <div className="flex-1">
                 {formData.serviceType === 'Outstation' ? (
                   <>
-                    <label className="block text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-1">Exact Weight (kg)</label>
+                    <label className="block text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-1">Approx. Weight (kg)</label>
                     <div className="relative border border-slate-200 rounded-xl px-4 py-3 shadow-sm bg-slate-50 flex items-center">
                       <input
                         type="number"
@@ -1499,8 +1499,8 @@ export default function BookingFlow() {
 
             {formData.serviceType === 'Outstation' && (
               <div className="mb-6 bg-slate-50 border border-slate-200/80 rounded-2xl p-3.5">
-                <div className="flex flex-wrap items-center justify-between gap-2 mb-2.5">
-                  <span className="text-[10px] font-bold text-slate-500 uppercase tracking-widest">Quick Weight</span>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="text-[10px] font-bold text-slate-500 uppercase tracking-widest">Quick Approx. Weight</span>
                   <div className="flex flex-wrap gap-1.5">
                     {['1', '5', '10', '20', '50'].map((kg) => (
                       <button
@@ -1516,46 +1516,6 @@ export default function BookingFlow() {
                         {kg} kg
                       </button>
                     ))}
-                  </div>
-                </div>
-
-                <div className="pt-2.5 border-t border-slate-200/70">
-                  <div className="flex items-center justify-between mb-1.5">
-                    <span className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">Box Dimensions (Optional — Volumetric Weight)</span>
-                    {(Number(formData.lengthCm) > 0 && Number(formData.widthCm) > 0 && Number(formData.heightCm) > 0) && (
-                      <span className="text-[11px] font-black text-[#0052CC]">
-                        Vol: {((Number(formData.lengthCm) * Number(formData.widthCm) * Number(formData.heightCm)) / 5000).toFixed(2)} kg
-                      </span>
-                    )}
-                  </div>
-                  <div className="grid grid-cols-3 gap-2">
-                    <input
-                      type="number"
-                      name="lengthCm"
-                      min="0"
-                      value={formData.lengthCm}
-                      onChange={handleChange}
-                      placeholder="L (cm)"
-                      className="bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold text-slate-800 outline-none focus:border-blue-400"
-                    />
-                    <input
-                      type="number"
-                      name="widthCm"
-                      min="0"
-                      value={formData.widthCm}
-                      onChange={handleChange}
-                      placeholder="W (cm)"
-                      className="bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold text-slate-800 outline-none focus:border-blue-400"
-                    />
-                    <input
-                      type="number"
-                      name="heightCm"
-                      min="0"
-                      value={formData.heightCm}
-                      onChange={handleChange}
-                      placeholder="H (cm)"
-                      className="bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold text-slate-800 outline-none focus:border-blue-400"
-                    />
                   </div>
                 </div>
               </div>
@@ -2014,56 +1974,66 @@ export default function BookingFlow() {
                  <button onClick={() => setStep(1)} className="text-[#0052CC] font-bold text-xs uppercase tracking-wider hover:underline">Edit</button>
                </div>
 
-               {/* 2 Options: Instant Pickup vs Schedule for Later */}
+               {/* Outstation = Schedule Only; Within City = Instant Pickup + Schedule for Later */}
                 <div className="mb-5">
                   <label className="text-xs font-black text-slate-700 uppercase tracking-wider block mb-2.5">
                     Pickup Timing Option
                   </label>
-                  <div className="grid grid-cols-2 gap-2.5 p-1.5 bg-slate-100/90 rounded-2xl border border-slate-200">
-                    <button
-                      type="button"
-                      onClick={() => setFormData(prev => ({ 
-                        ...prev, 
-                        pickupMode: 'instant',
-                        pickupDate: 'Today',
-                        pickupTimeSlot: 'Instant (Now)'
-                      }))}
-                      className={`py-3 px-3 rounded-xl font-black text-xs flex items-center justify-center gap-2 transition-all cursor-pointer ${
-                        (formData.pickupMode || 'instant') === 'instant'
-                          ? 'bg-[#0052CC] text-white shadow-md'
-                          : 'text-slate-600 hover:text-slate-900 hover:bg-white/60'
-                      }`}
-                    >
-                      <Zap size={15} className={(formData.pickupMode || 'instant') === 'instant' ? 'text-amber-300' : 'text-amber-500'} />
-                      <span>Instant Pickup (Now)</span>
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => setFormData(prev => {
-                        const from12 = formatTime12h(prev.pickupFromTime || '09:00');
-                        const end12 = formatTime12h(prev.pickupEndTime || '12:00');
-                        return { 
+                  {formData.serviceType === 'Outstation' ? (
+                    <div className="p-2 bg-blue-50/70 rounded-2xl border border-blue-200 flex items-center justify-between px-4 py-3">
+                      <div className="flex items-center gap-2 text-[#0052CC] font-black text-xs">
+                        <CalendarIcon size={16} />
+                        <span>Scheduled Pickup (Outstation Hub Relay)</span>
+                      </div>
+                      <span className="text-[10px] font-bold bg-[#0052CC] text-white px-2.5 py-0.5 rounded-full">Schedule Only</span>
+                    </div>
+                  ) : (
+                    <div className="grid grid-cols-2 gap-2.5 p-1.5 bg-slate-100/90 rounded-2xl border border-slate-200">
+                      <button
+                        type="button"
+                        onClick={() => setFormData(prev => ({ 
                           ...prev, 
-                          pickupMode: 'scheduled',
-                          pickupDate: prev.pickupDate === 'Today' ? 'Today' : prev.pickupDate,
-                          pickupTimeSlot: from12 + ' - ' + end12
-                        };
-                      })}
-                      className={`py-3 px-3 rounded-xl font-black text-xs flex items-center justify-center gap-2 transition-all cursor-pointer ${
-                        formData.pickupMode === 'scheduled'
-                          ? 'bg-[#0052CC] text-white shadow-md'
-                          : 'text-slate-600 hover:text-slate-900 hover:bg-white/60'
-                      }`}
-                    >
-                      <CalendarIcon size={15} />
-                      <span>Schedule for Later</span>
-                    </button>
-                  </div>
+                          pickupMode: 'instant',
+                          pickupDate: 'Today',
+                          pickupTimeSlot: 'Instant (Now)'
+                        }))}
+                        className={`py-3 px-3 rounded-xl font-black text-xs flex items-center justify-center gap-2 transition-all cursor-pointer ${
+                          (formData.pickupMode || 'instant') === 'instant'
+                            ? 'bg-[#0052CC] text-white shadow-md'
+                            : 'text-slate-600 hover:text-slate-900 hover:bg-white/60'
+                        }`}
+                      >
+                        <Zap size={15} className={(formData.pickupMode || 'instant') === 'instant' ? 'text-amber-300' : 'text-amber-500'} />
+                        <span>Instant Pickup (Now)</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => setFormData(prev => {
+                          const from12 = formatTime12h(prev.pickupFromTime || '09:00');
+                          const end12 = formatTime12h(prev.pickupEndTime || '12:00');
+                          return { 
+                            ...prev, 
+                            pickupMode: 'scheduled',
+                            pickupDate: prev.pickupDate === 'Today' ? 'Today' : prev.pickupDate,
+                            pickupTimeSlot: from12 + ' - ' + end12
+                          };
+                        })}
+                        className={`py-3 px-3 rounded-xl font-black text-xs flex items-center justify-center gap-2 transition-all cursor-pointer ${
+                          formData.pickupMode === 'scheduled'
+                            ? 'bg-[#0052CC] text-white shadow-md'
+                            : 'text-slate-600 hover:text-slate-900 hover:bg-white/60'
+                        }`}
+                      >
+                        <CalendarIcon size={15} />
+                        <span>Schedule for Later</span>
+                      </button>
+                    </div>
+                  )}
                 </div>
 
-                {/* Instant Pickup Banner */}
-                {(formData.pickupMode || 'instant') === 'instant' && (
+                {/* Instant Pickup Banner (Within City only) */}
+                {formData.serviceType !== 'Outstation' && (formData.pickupMode || 'instant') === 'instant' && (
                   <div className="bg-gradient-to-r from-emerald-50 via-teal-50 to-emerald-50 border-2 border-emerald-200 rounded-2xl p-4 mb-4 flex items-center gap-3.5 shadow-2xs animate-in fade-in">
                     <div className="w-11 h-11 rounded-2xl bg-emerald-500 text-white flex items-center justify-center shrink-0 shadow-xs">
                       <Zap size={22} className="text-amber-300" />
@@ -3137,11 +3107,18 @@ export default function BookingFlow() {
               </div>
 
               {formData.serviceType === 'Outstation' && (() => {
-                const pCharge = intercityQuote?.pickupCharge ?? Math.max(totalBookingAmount >= 100 ? 40 : 0, Math.round(totalBookingAmount * 0.25));
-                const lmCharge = intercityQuote?.lastMileCharge ?? Math.max(totalBookingAmount >= 100 ? 40 : 0, Math.round(totalBookingAmount * 0.20));
-                const sCharge = intercityQuote?.shipmentCharge ?? Math.max(0, totalBookingAmount - pCharge - lmCharge);
+                const addonsTotal = calculatedHelperFee + calculatedFragileFee + calculatedPackagingFee;
+                const walletDiscount = (useWallet && walletInfo.balance > 0)
+                  ? Math.min(walletInfo.balance, walletInfo.maxPerOrder, totalBookingAmount)
+                  : 0;
+                const pCharge = intercityQuote?.pickupCharge ?? Math.max(estimatedFare >= 100 ? 40 : 0, Math.round(estimatedFare * 0.25));
+                const rawLm = intercityQuote?.lastMileCharge ?? Math.max(estimatedFare >= 100 ? 40 : 0, Math.round(estimatedFare * 0.20));
+                const lmCharge = hubCollectionOnly ? 0 : rawLm;
+                const sCharge = intercityQuote?.shipmentCharge ?? Math.max(0, estimatedFare - pCharge - rawLm);
                 const isToPay = formData.paymentFlowMode === 'TO_PAY';
-                const senderPays = isToPay ? pCharge : (pCharge + sCharge);
+                const senderPays = isToPay
+                  ? Math.max(0, pCharge + addonsTotal - walletDiscount)
+                  : Math.max(0, pCharge + sCharge + addonsTotal - walletDiscount);
                 const receiverPays = isToPay ? (sCharge + lmCharge) : lmCharge;
                 return (
                   <div className="space-y-2.5">
@@ -3222,11 +3199,16 @@ export default function BookingFlow() {
                  </p>
                  <h3 className="text-3xl font-black text-[#0052CC]">
                    ₹{(() => {
-                     if (formData.serviceType !== 'Outstation') return totalBookingAmount;
-                     const pCharge = intercityQuote?.pickupCharge ?? Math.max(totalBookingAmount >= 100 ? 40 : 0, Math.round(totalBookingAmount * 0.25));
-                     const lmCharge = intercityQuote?.lastMileCharge ?? Math.max(totalBookingAmount >= 100 ? 40 : 0, Math.round(totalBookingAmount * 0.20));
-                     const sCharge = intercityQuote?.shipmentCharge ?? Math.max(0, totalBookingAmount - pCharge - lmCharge);
-                     return formData.paymentFlowMode === 'TO_PAY' ? pCharge : (pCharge + sCharge);
+                     const walletDiscount = (useWallet && walletInfo.balance > 0)
+                       ? Math.min(walletInfo.balance, walletInfo.maxPerOrder, totalBookingAmount)
+                       : 0;
+                     if (formData.serviceType !== 'Outstation') return Math.max(0, totalBookingAmount - walletDiscount);
+                     const addonsTotal = calculatedHelperFee + calculatedFragileFee + calculatedPackagingFee;
+                     const pCharge = intercityQuote?.pickupCharge ?? Math.max(estimatedFare >= 100 ? 40 : 0, Math.round(estimatedFare * 0.25));
+                     const rawLm = intercityQuote?.lastMileCharge ?? Math.max(estimatedFare >= 100 ? 40 : 0, Math.round(estimatedFare * 0.20));
+                     const sCharge = intercityQuote?.shipmentCharge ?? Math.max(0, estimatedFare - pCharge - rawLm);
+                     const baseSender = formData.paymentFlowMode === 'TO_PAY' ? pCharge : (pCharge + sCharge);
+                     return Math.max(0, baseSender + addonsTotal - walletDiscount);
                    })()}
                  </h3>
                  <div className="flex flex-wrap items-center justify-center gap-1.5 mt-2">
