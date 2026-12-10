@@ -540,6 +540,7 @@ export default function BookingFlow() {
     
     // Step 2: Vehicle & Helpers
     vehicle: 'Scooter',
+    outstationDeliveryMode: '',
     helpersNeeded: false,
     helperWorkType: 'Both Load & Unload', // 'Load Only', 'Unload Only', 'Both Load & Unload'
     helperCount: 1,
@@ -862,9 +863,15 @@ export default function BookingFlow() {
         },
         metadata: {
           vehicleType: formData.vehicle,
-          deliveryType: formData.serviceType === 'Outstation' ? 'Intercity Hub-and-Spoke' : 'Within City'
+          deliveryType: formData.serviceType === 'Outstation'
+            ? ((formData.outstationDeliveryMode || (['Pickup 8ft', 'Pickup 9ft', '14ft', '17ft'].includes(formData.vehicle) ? 'DIRECT_OUTSTATION' : 'HUB_RELAY')) === 'DIRECT_OUTSTATION'
+              ? 'Direct Outstation Truck'
+              : 'Intercity Hub-and-Spoke')
+            : 'Within City'
         },
-        deliveryMode: formData.serviceType === 'Outstation' ? 'HUB_RELAY' : 'DIRECT_INTRACITY',
+        deliveryMode: formData.serviceType === 'Outstation'
+          ? (formData.outstationDeliveryMode || (['Pickup 8ft', 'Pickup 9ft', '14ft', '17ft'].includes(formData.vehicle) ? 'DIRECT_OUTSTATION' : 'HUB_RELAY'))
+          : 'DIRECT_INTRACITY',
         helpers: {
           needed: Boolean(formData.helpersNeeded),
           count: formData.helpersNeeded ? (Number(formData.helperCount) || 1) : 0,
@@ -1683,6 +1690,47 @@ export default function BookingFlow() {
                   Change
                 </button>
               </div>
+
+              {/* Outstation Heavy Truck Mode Selector: Direct Point-to-Point vs Hub Relay */}
+              {formData.serviceType === 'Outstation' && ['Pickup 8ft', 'Pickup 9ft', '14ft', '17ft'].includes(selectedVehicle?.id) && (() => {
+                const activeMode = formData.outstationDeliveryMode || 'DIRECT_OUTSTATION';
+                return (
+                  <div className="bg-white rounded-2xl border border-blue-200/80 p-3 shadow-2xs space-y-2">
+                    <div className="flex items-center justify-between">
+                      <span className="text-[10px] font-black text-slate-500 uppercase tracking-wider">Outstation Delivery Mode ({selectedVehicle.displayName})</span>
+                      <span className="text-[9px] font-bold text-[#0052CC] bg-blue-50 px-2 py-0.5 rounded-full">
+                        {activeMode === 'DIRECT_OUTSTATION' ? 'Direct Point-to-Point' : 'Hub-to-Hub'}
+                      </span>
+                    </div>
+                    <div className="grid grid-cols-2 gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setFormData(prev => ({ ...prev, outstationDeliveryMode: 'DIRECT_OUTSTATION' }))}
+                        className={`p-2.5 rounded-xl border text-left transition-all cursor-pointer ${
+                          activeMode === 'DIRECT_OUTSTATION'
+                            ? 'bg-blue-50 border-[#0052CC] text-[#0052CC]'
+                            : 'bg-slate-50 border-slate-200 text-slate-600 hover:bg-slate-100'
+                        }`}
+                      >
+                        <p className="text-xs font-black">Direct Truck</p>
+                        <p className="text-[10px] font-medium opacity-80">No hub stops • Pickup to Drop</p>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setFormData(prev => ({ ...prev, outstationDeliveryMode: 'HUB_RELAY' }))}
+                        className={`p-2.5 rounded-xl border text-left transition-all cursor-pointer ${
+                          activeMode === 'HUB_RELAY'
+                            ? 'bg-blue-50 border-[#0052CC] text-[#0052CC]'
+                            : 'bg-slate-50 border-slate-200 text-slate-600 hover:bg-slate-100'
+                        }`}
+                      >
+                        <p className="text-xs font-black">Hub-to-Hub Relay</p>
+                        <p className="text-[10px] font-medium opacity-80">Drop at Hub • Linehaul cargo</p>
+                      </button>
+                    </div>
+                  </div>
+                );
+              })()}
 
               {/* Parcel Details + Recommended Banner */}
               <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">

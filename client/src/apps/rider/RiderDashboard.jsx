@@ -29,9 +29,33 @@ export default function RiderDashboard({ user, onLogout, onStatusChange }) {
   const [riderDetails, setRiderDetails] = useState({
     isOnline: getInitialOnlineState(),
     isOnBreak: user?.riderDetails?.isOnBreak || false,
-    isOnShift: getInitialOnlineState()
+    isOnShift: getInitialOnlineState(),
+    localAndHubOnly: user?.riderDetails?.localAndHubOnly || false
   });
+  const [togglingTripPref, setTogglingTripPref] = useState(false);
   const navigate = useNavigate();
+
+  const handleToggleLocalHubOnly = async () => {
+    if (togglingTripPref) return;
+    const nextVal = !riderDetails.localAndHubOnly;
+    setTogglingTripPref(true);
+    try {
+      const uid = user?._id || user?.id;
+      if (uid) {
+        await api.post('/riders/shift', { userId: uid, localAndHubOnly: nextVal });
+      }
+      setRiderDetails(prev => ({ ...prev, localAndHubOnly: nextVal }));
+      if (onStatusChange) onStatusChange({ localAndHubOnly: nextVal });
+      if (nextVal) {
+        setAvailableJobs(prev => prev.filter(j => j.deliveryMode !== 'DIRECT_OUTSTATION'));
+      }
+      fetchJobs();
+    } catch (e) {
+      console.error('Failed to update trip preference:', e);
+    } finally {
+      setTogglingTripPref(false);
+    }
+  };
 
   useEffect(() => {
     if (user?.riderDetails) {
@@ -758,9 +782,9 @@ export default function RiderDashboard({ user, onLogout, onStatusChange }) {
              style={{ backgroundImage: 'radial-gradient(circle at center, #FFB703 1px, transparent 1px)', backgroundSize: '40px 40px' }}>
         </div>
 
-        {/* Mission Mode Tab Switcher (Instant vs Scheduled Advance) */}
+        {/* Mission Mode Tab Switcher + Local & Hub Only Preference */}
         {!activeJob && (
-          <div className="w-full max-w-sm mx-auto px-4 pt-3 pb-1 z-20">
+          <div className="w-full max-w-sm md:max-w-md mx-auto px-4 pt-3 pb-1 z-20 space-y-2">
             <div className="bg-white/90 backdrop-blur-md p-1 rounded-2xl border border-slate-200/80 shadow-xs flex items-center gap-1">
               <button
                 type="button"
@@ -786,6 +810,34 @@ export default function RiderDashboard({ user, onLogout, onStatusChange }) {
               >
                 <Calendar size={14} />
                 <span>Scheduled (Tomorrow)</span>
+              </button>
+            </div>
+
+            {/* Local & Hub Trips Only Toggle */}
+            <div className="bg-white/95 backdrop-blur-md px-3.5 py-2.5 rounded-2xl border border-slate-200/80 shadow-2xs flex items-center justify-between gap-3">
+              <div className="min-w-0">
+                <p className="text-xs font-black text-slate-800 leading-tight">Local & Hub Trips Only</p>
+                <p className="text-[10px] font-bold text-slate-500 truncate">
+                  {riderDetails.localAndHubOnly
+                    ? 'Only Local & Hub Relay orders (No long outstation)'
+                    : 'All orders (Long-distance Direct + Hub Relay + Local)'}
+                </p>
+              </div>
+              <button
+                type="button"
+                role="switch"
+                aria-checked={!!riderDetails.localAndHubOnly}
+                disabled={togglingTripPref}
+                onClick={handleToggleLocalHubOnly}
+                className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 focus:outline-none disabled:opacity-60 ${
+                  riderDetails.localAndHubOnly ? 'bg-[#0052CC]' : 'bg-slate-300'
+                }`}
+              >
+                <span
+                  className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow-sm transition duration-200 ${
+                    riderDetails.localAndHubOnly ? 'translate-x-5' : 'translate-x-0'
+                  }`}
+                />
               </button>
             </div>
           </div>

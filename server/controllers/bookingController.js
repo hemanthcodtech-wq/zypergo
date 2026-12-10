@@ -86,8 +86,17 @@ exports.createBooking = async (req, res) => {
       vehicleType = clientVehicle;
     }
 
-    // Outside the city ALWAYS uses HUB_RELAY regardless of vehicle size
-    let deliveryMode = isIntracity ? 'DIRECT_INTRACITY' : 'HUB_RELAY';
+    const HEAVY_TRUCK_VEHICLES = ['Pickup 8ft', 'Pickup 9ft', '14ft', '14ft Truck', '17ft', '17ft Truck'];
+    const requestedMode = bookingData.deliveryMode;
+    let deliveryMode = 'DIRECT_INTRACITY';
+    if (!isIntracity) {
+      if (requestedMode === 'DIRECT_OUTSTATION' || (HEAVY_TRUCK_VEHICLES.includes(vehicleType) && requestedMode !== 'HUB_RELAY')) {
+        deliveryMode = 'DIRECT_OUTSTATION';
+        deliveryType = 'Direct Outstation Truck';
+      } else {
+        deliveryMode = 'HUB_RELAY';
+      }
+    }
     bookingData.deliveryMode = deliveryMode;
 
     let sourceHubId = null;
@@ -265,7 +274,7 @@ exports.createBooking = async (req, res) => {
       weight: weightCharge,
       volumetric: volumetricWeight,
       helperFee: helperFee,
-      riderPayout: Math.round(finalTotal * 0.70),
+      riderPayout: Math.round(finalTotal * (deliveryMode === 'DIRECT_OUTSTATION' ? 0.80 : 0.70)),
       helperPayout: bookingData.helpers?.helperPayout || 0,
       total: finalTotal
     };

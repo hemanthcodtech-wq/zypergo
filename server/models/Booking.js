@@ -114,7 +114,7 @@ const bookingSchema = new mongoose.Schema({
   },
   deliveryMode: {
     type: String,
-    enum: ['DIRECT_INTRACITY', 'DIRECT_DEDICATED', 'HUB_RELAY'],
+    enum: ['DIRECT_INTRACITY', 'DIRECT_DEDICATED', 'DIRECT_OUTSTATION', 'HUB_RELAY'],
     default: 'DIRECT_INTRACITY'
   },
   assignedHelpers: [{

@@ -74,6 +74,11 @@ exports.getAvailableJobs = async (req, res) => {
           query['metadata.vehicleType'] = { $in: [vType, new RegExp(vType, 'i')] };
         }
       }
+
+      // If driver toggled "Local & Hub Trips Only", exclude long-distance Direct Outstation jobs
+      if (user.riderDetails?.localAndHubOnly) {
+        query.deliveryMode = { $ne: 'DIRECT_OUTSTATION' };
+      }
     }
     
     const availableJobs = await Booking.find(query)
@@ -611,7 +616,7 @@ exports.getMe = async (req, res) => {
 
 exports.updateShift = async (req, res) => {
   try {
-    const { userId, isOnline, isOnShift, isOnBreak, hubCheckIn } = req.body;
+    const { userId, isOnline, isOnShift, isOnBreak, hubCheckIn, localAndHubOnly } = req.body;
     
     const user = await User.findById(userId);
     if (!user) return res.status(404).json({ success: false, error: 'User not found' });
@@ -623,6 +628,7 @@ exports.updateShift = async (req, res) => {
     }
     if (isOnShift !== undefined) user.riderDetails.isOnShift = !!isOnShift;
     if (isOnBreak !== undefined) user.riderDetails.isOnBreak = !!isOnBreak;
+    if (localAndHubOnly !== undefined) user.riderDetails.localAndHubOnly = !!localAndHubOnly;
 
     await user.save();
     

@@ -88,6 +88,10 @@ const userSchema = new mongoose.Schema({
       default: 'Pending'
     },
     rejectionReason: String,
+    localAndHubOnly: {
+      type: Boolean,
+      default: false
+    },
     isOnline: {
       type: Boolean,
       default: false
