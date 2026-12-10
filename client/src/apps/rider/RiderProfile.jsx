@@ -42,11 +42,165 @@ import { getImageUrl } from '../../utils/imageUrl';
 import { sanitizeDigits, handleNumericKeyDown } from '../../utils/inputValidation';
 import { compressImage } from '../../utils/imageCompressor';
 import { VEHICLE_IMAGES } from '../../assets/vehicleImagesDataUri';
+import { reverseGeocode } from '../../utils/locationService';
+import { Home } from 'lucide-react';
 
 export default function RiderProfile({ user: initialUser, onLogout }) {
   const [user, setUser] = useState(initialUser || {});
   const [isEditing, setIsEditing] = useState(false);
   const [selectedPhotoPreview, setSelectedPhotoPreview] = useState(null);
+
+  const [localAndHubOnly, setLocalAndHubOnly] = useState(() => !!initialUser?.riderDetails?.localAndHubOnly);
+  const [onMyWayToHome, setOnMyWayToHome] = useState(() => !!initialUser?.riderDetails?.onMyWayToHome);
+  const [homeLocation, setHomeLocation] = useState(() => initialUser?.riderDetails?.homeLocation || null);
+  const [togglingPref, setTogglingPref] = useState(false);
+  const [savingHomeLoc, setSavingHomeLoc] = useState(false);
+  const [showHomeLinkInput, setShowHomeLinkInput] = useState(false);
+  const [homeMapLink, setHomeMapLink] = useState('');
+
+  const syncUserPrefsToStorage = (updates) => {
+    try {
+      const stored = JSON.parse(localStorage.getItem('zypergo_user') || '{}');
+      const nextUser = {
+        ...stored,
+        ...user,
+        riderDetails: {
+          ...(stored.riderDetails || {}),
+          ...(user.riderDetails || {}),
+          ...updates
+        }
+      };
+      localStorage.setItem('zypergo_user', JSON.stringify(nextUser));
+      setUser(nextUser);
+    } catch {}
+  };
+
+  const handleToggleLocalHubOnly = async () => {
+    if (togglingPref) return;
+    const nextVal = !localAndHubOnly;
+    setTogglingPref(true);
+    try {
+      const uid = user?._id || user?.id;
+      if (uid) {
+        await api.post('/rider/shift', { userId: uid, localAndHubOnly: nextVal });
+      }
+      setLocalAndHubOnly(nextVal);
+      syncUserPrefsToStorage({ localAndHubOnly: nextVal });
+    } catch (err) {
+      alert(err.response?.data?.error || 'Failed to update Local & Hub Only preference.');
+    } finally {
+      setTogglingPref(false);
+    }
+  };
+
+  const handleToggleOnMyWayToHome = async () => {
+    if (togglingPref) return;
+    if (!onMyWayToHome && (!homeLocation || homeLocation.lat == null)) {
+      setShowHomeLinkInput(true);
+      return;
+    }
+    const nextVal = !onMyWayToHome;
+    setTogglingPref(true);
+    try {
+      const uid = user?._id || user?.id;
+      if (uid) {
+        await api.post('/rider/shift', { userId: uid, onMyWayToHome: nextVal });
+      }
+      setOnMyWayToHome(nextVal);
+      syncUserPrefsToStorage({ onMyWayToHome: nextVal });
+    } catch (err) {
+      alert(err.response?.data?.error || 'Failed to toggle On My Way to Home.');
+    } finally {
+      setTogglingPref(false);
+    }
+  };
+
+  const handleSetHomeLocateMe = () => {
+    if (!navigator.geolocation) {
+      alert('GPS location is not supported on this device.');
+      return;
+    }
+    setSavingHomeLoc(true);
+    navigator.geolocation.getCurrentPosition(
+      async (pos) => {
+        try {
+          const lat = pos.coords.latitude;
+          const lng = pos.coords.longitude;
+          let addr = `${lat.toFixed(5)}, ${lng.toFixed(5)}`;
+          try {
+            const rev = await reverseGeocode(lat, lng);
+            if (rev?.formattedAddress) addr = rev.formattedAddress;
+          } catch {}
+          const homeLoc = { lat, lng, address: addr };
+          const uid = user?._id || user?.id;
+          if (uid) {
+            await api.post('/rider/shift', { userId: uid, homeLocation: homeLoc });
+          }
+          setHomeLocation(homeLoc);
+          syncUserPrefsToStorage({ homeLocation: homeLoc });
+          setShowHomeLinkInput(false);
+        } catch (err) {
+          alert(err.response?.data?.error || 'Failed to save home GPS location.');
+        } finally {
+          setSavingHomeLoc(false);
+        }
+      },
+      () => {
+        setSavingHomeLoc(false);
+        alert('Please allow GPS location permission to save your Home address.');
+      },
+      { enableHighAccuracy: true, timeout: 10000 }
+    );
+  };
+
+  const handleSaveHomeMapLink = async () => {
+    const raw = homeMapLink.trim();
+    if (!raw) return;
+    setSavingHomeLoc(true);
+    try {
+      let lat = null;
+      let lng = null;
+      let address = '';
+
+      const atMatch = raw.match(/@(-?\d+\.\d+),(-?\d+\.\d+)/) || raw.match(/[?&](?:q|query|ll)=(-?\d+\.\d+),(-?\d+\.\d+)/);
+      if (atMatch) {
+        lat = parseFloat(atMatch[1]);
+        lng = parseFloat(atMatch[2]);
+      } else {
+        const res = await api.get(`/bookings/resolve-map-link?url=${encodeURIComponent(raw)}`);
+        const d = res.data?.data || res.data;
+        if (d?.lat != null && d?.lng != null) {
+          lat = Number(d.lat);
+          lng = Number(d.lng);
+        }
+      }
+
+      if (lat == null || lng == null || Number.isNaN(lat) || Number.isNaN(lng)) {
+        alert('Could not extract location from this link. Please paste a Google Maps link or tap Locate Me.');
+        return;
+      }
+
+      try {
+        const rev = await reverseGeocode(lat, lng);
+        if (rev?.formattedAddress) address = rev.formattedAddress;
+      } catch {}
+      if (!address) address = `${lat.toFixed(5)}, ${lng.toFixed(5)}`;
+
+      const homeLoc = { lat, lng, address };
+      const uid = user?._id || user?.id;
+      if (uid) {
+        await api.post('/rider/shift', { userId: uid, homeLocation: homeLoc });
+      }
+      setHomeLocation(homeLoc);
+      syncUserPrefsToStorage({ homeLocation: homeLoc });
+      setHomeMapLink('');
+      setShowHomeLinkInput(false);
+    } catch (err) {
+      alert(err.response?.data?.error || 'Failed to save home location from link.');
+    } finally {
+      setSavingHomeLoc(false);
+    }
+  };
 
   // Edit Form State
   const [editForm, setEditForm] = useState({
@@ -1006,6 +1160,140 @@ export default function RiderProfile({ user: initialUser, onLogout }) {
                 </>
               )}
             </h3>
+          </div>
+        </div>
+
+        {/* Ride Preferences (Local & Hub Only + On My Way to Home) */}
+        <div className="bg-white rounded-3xl p-4 border border-slate-100 shadow-xs space-y-3">
+          <h3 className="text-[11px] font-black uppercase tracking-wider text-slate-400">Ride Preferences</h3>
+
+          {/* Local & Hub Trips Only Toggle */}
+          <div className="flex items-center justify-between gap-3 pb-3 border-b border-slate-100">
+            <div className="min-w-0">
+              <p className="text-xs font-black text-slate-800 leading-tight">Local &amp; Hub Trips Only</p>
+              <p className="text-[10px] font-bold text-slate-500 mt-0.5">
+                {localAndHubOnly
+                  ? 'Only Local & Hub Relay orders (No long outstation)'
+                  : 'All orders (Long-distance Direct + Hub Relay + Local)'}
+              </p>
+            </div>
+            <button
+              type="button"
+              role="switch"
+              aria-checked={localAndHubOnly}
+              disabled={togglingPref}
+              onClick={handleToggleLocalHubOnly}
+              className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 focus:outline-none disabled:opacity-60 ${
+                localAndHubOnly ? 'bg-[#0052CC]' : 'bg-slate-300'
+              }`}
+            >
+              <span
+                className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow-sm transition duration-200 ${
+                  localAndHubOnly ? 'translate-x-5' : 'translate-x-0'
+                }`}
+              />
+            </button>
+          </div>
+
+          {/* On My Way to Home Toggle */}
+          <div className="space-y-2">
+            <div className="flex items-center justify-between gap-3">
+              <div className="min-w-0 flex items-center gap-2.5">
+                <div className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 ${onMyWayToHome ? 'bg-emerald-50 text-emerald-600' : 'bg-slate-100 text-slate-500'}`}>
+                  <Home size={15} />
+                </div>
+                <div className="min-w-0">
+                  <p className="text-xs font-black text-slate-800 leading-tight">On My Way to Home</p>
+                  <p className="text-[10px] font-bold text-slate-500 truncate mt-0.5">
+                    {homeLocation?.address
+                      ? `Home: ${homeLocation.address}`
+                      : 'Save your home location once to get rides towards home'}
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                role="switch"
+                aria-checked={onMyWayToHome}
+                disabled={togglingPref}
+                onClick={handleToggleOnMyWayToHome}
+                className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 focus:outline-none disabled:opacity-60 ${
+                  onMyWayToHome ? 'bg-emerald-600' : 'bg-slate-300'
+                }`}
+              >
+                <span
+                  className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow-sm transition duration-200 ${
+                    onMyWayToHome ? 'translate-x-5' : 'translate-x-0'
+                  }`}
+                />
+              </button>
+            </div>
+
+            {(!homeLocation || homeLocation.lat == null) ? (
+              <div className="flex items-center justify-between gap-2 pt-1">
+                <span className="text-[10px] font-semibold text-amber-700">Set your Home Location once:</span>
+                <div className="flex items-center gap-3 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => setShowHomeLinkInput(v => !v)}
+                    className="text-[11px] font-black text-emerald-700 hover:underline cursor-pointer"
+                  >
+                    {showHomeLinkInput ? 'Close' : 'Paste Maps Link'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleSetHomeLocateMe}
+                    disabled={savingHomeLoc}
+                    className="text-[11px] font-black text-[#0052CC] hover:underline cursor-pointer disabled:opacity-50"
+                  >
+                    {savingHomeLoc ? 'Saving...' : 'Locate Me'}
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <div className="flex items-center justify-between gap-2 pt-1">
+                <span className="text-[10px] font-semibold text-slate-400">
+                  {onMyWayToHome ? 'Active: Showing rides towards your home' : 'Home saved — toggle ON anytime'}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setShowHomeLinkInput(v => !v)}
+                  className="text-[11px] font-black text-[#0052CC] hover:underline cursor-pointer"
+                >
+                  {showHomeLinkInput ? 'Close' : 'Edit Home'}
+                </button>
+              </div>
+            )}
+
+            {showHomeLinkInput && (
+              <div className="space-y-2 pt-1">
+                <div className="flex items-center gap-2">
+                  <input
+                    type="text"
+                    value={homeMapLink}
+                    onChange={(e) => setHomeMapLink(e.target.value)}
+                    placeholder="Paste Google Maps link of your Home..."
+                    className="flex-1 bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-semibold text-slate-800 outline-none focus:border-[#0052CC]"
+                  />
+                  <button
+                    type="button"
+                    disabled={savingHomeLoc || !homeMapLink.trim()}
+                    onClick={handleSaveHomeMapLink}
+                    className="px-3.5 py-2 rounded-xl bg-[#0052CC] text-white text-xs font-black disabled:opacity-50 cursor-pointer shrink-0"
+                  >
+                    {savingHomeLoc ? '...' : 'Save'}
+                  </button>
+                </div>
+                <button
+                  type="button"
+                  onClick={handleSetHomeLocateMe}
+                  disabled={savingHomeLoc}
+                  className="text-[11px] font-black text-[#0052CC] hover:underline cursor-pointer disabled:opacity-50"
+                >
+                  {savingHomeLoc ? 'Saving GPS...' : 'Or use Current Location (Locate Me)'}
+                </button>
+              </div>
+            )}
           </div>
         </div>
 
