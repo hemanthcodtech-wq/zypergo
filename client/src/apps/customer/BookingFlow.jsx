@@ -1940,7 +1940,8 @@ export default function BookingFlow() {
               <button
                 type="button"
                 onClick={() => {
-                  setEstimatedFare(selectedPrice);
+                  const isOutHub = formData.serviceType === 'Outstation' && (formData.outstationDeliveryMode || (['Pickup 8ft', 'Pickup 9ft', '14ft', '17ft'].includes(selectedVehicle?.id) ? 'DIRECT_OUTSTATION' : 'HUB_RELAY')) === 'HUB_RELAY';
+                  setEstimatedFare((isOutHub && intercityQuote?.totalAmount) ? intercityQuote.totalAmount : selectedPrice);
                   setStep(3);
                 }}
                 className="bg-[#0052CC] hover:bg-blue-700 text-white font-black px-4 py-3 rounded-xl shadow-[0_6px_16px_-4px_rgba(0,82,204,0.5)] active:scale-[0.98] transition-all text-xs flex items-center gap-1.5 shrink-0 cursor-pointer"
@@ -3271,11 +3272,16 @@ export default function BookingFlow() {
                   setIsProcessingPayment(true);
                   try {
                     const payableNow = (() => {
-                      if (formData.serviceType !== 'Outstation') return totalBookingAmount;
-                      const pCharge = intercityQuote?.pickupCharge ?? Math.max(totalBookingAmount >= 100 ? 40 : 0, Math.round(totalBookingAmount * 0.25));
-                      const lmCharge = intercityQuote?.lastMileCharge ?? Math.max(totalBookingAmount >= 100 ? 40 : 0, Math.round(totalBookingAmount * 0.20));
-                      const sCharge = intercityQuote?.shipmentCharge ?? Math.max(0, totalBookingAmount - pCharge - lmCharge);
-                      return formData.paymentFlowMode === 'TO_PAY' ? pCharge : (pCharge + sCharge);
+                      const walletDiscount = (useWallet && walletInfo.balance > 0)
+                        ? Math.min(walletInfo.balance, walletInfo.maxPerOrder, totalBookingAmount)
+                        : 0;
+                      if (formData.serviceType !== 'Outstation') return Math.max(0, totalBookingAmount - walletDiscount);
+                      const addonsTotal = calculatedHelperFee + calculatedFragileFee + calculatedPackagingFee;
+                      const pCharge = intercityQuote?.pickupCharge ?? Math.max(estimatedFare >= 100 ? 40 : 0, Math.round(estimatedFare * 0.25));
+                      const rawLm = intercityQuote?.lastMileCharge ?? Math.max(estimatedFare >= 100 ? 40 : 0, Math.round(estimatedFare * 0.20));
+                      const sCharge = intercityQuote?.shipmentCharge ?? Math.max(0, estimatedFare - pCharge - rawLm);
+                      const baseSender = formData.paymentFlowMode === 'TO_PAY' ? pCharge : (pCharge + sCharge);
+                      return Math.max(0, baseSender + addonsTotal - walletDiscount);
                     })();
                     const verified = await openRazorpayCheckout({
                       amount: payableNow,
@@ -3311,7 +3317,18 @@ export default function BookingFlow() {
                 {isProcessingPayment ? (
                   <><div className="w-5 h-5 border-2 border-white/30 border-t-white rounded-full animate-spin"></div> Processing Securely...</>
                 ) : (
-                  <>Pay ₹{totalBookingAmount} Securely</>
+                  <>Pay ₹{(() => {
+                    const walletDiscount = (useWallet && walletInfo.balance > 0)
+                      ? Math.min(walletInfo.balance, walletInfo.maxPerOrder, totalBookingAmount)
+                      : 0;
+                    if (formData.serviceType !== 'Outstation') return Math.max(0, totalBookingAmount - walletDiscount);
+                    const addonsTotal = calculatedHelperFee + calculatedFragileFee + calculatedPackagingFee;
+                    const pCharge = intercityQuote?.pickupCharge ?? Math.max(estimatedFare >= 100 ? 40 : 0, Math.round(estimatedFare * 0.25));
+                    const rawLm = intercityQuote?.lastMileCharge ?? Math.max(estimatedFare >= 100 ? 40 : 0, Math.round(estimatedFare * 0.20));
+                    const sCharge = intercityQuote?.shipmentCharge ?? Math.max(0, estimatedFare - pCharge - rawLm);
+                    const baseSender = formData.paymentFlowMode === 'TO_PAY' ? pCharge : (pCharge + sCharge);
+                    return Math.max(0, baseSender + addonsTotal - walletDiscount);
+                  })()} Securely</>
                 )}
               </button>
             </div>
