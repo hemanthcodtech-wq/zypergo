@@ -49,14 +49,75 @@ function CustomerLayout() {
       className="w-full h-full flex flex-col bg-[#F8FAFC] font-sans relative overflow-hidden"
     >
       
+      {/* Desktop Top Navigation Header */}
+      {!isBookingPage && (
+        <header className="hidden md:flex items-center justify-center gap-3 bg-white/95 backdrop-blur-md border-b border-slate-200/80 px-6 py-2.5 z-40 shrink-0 shadow-2xs">
+          <Link
+            to={`${base}/dashboard`}
+            className={`flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-bold transition-colors ${
+              location.pathname.endsWith('/dashboard') || location.pathname === base || location.pathname === `${base}/`
+                ? 'bg-blue-50 text-[#0052CC]'
+                : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+            }`}
+          >
+            <Home size={18} strokeWidth={2.2} />
+            <span>Home</span>
+          </Link>
+
+          <Link
+            to={`${base}/shipments`}
+            className={`flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-bold transition-colors ${
+              location.pathname.includes('/shipments')
+                ? 'bg-blue-50 text-[#0052CC]'
+                : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+            }`}
+          >
+            <Package size={18} strokeWidth={2.2} />
+            <span>Orders</span>
+          </Link>
+
+          <Link
+            to={`${base}/booking`}
+            className="flex items-center gap-1.5 px-5 py-2 rounded-xl text-sm font-bold bg-[#0052CC] hover:bg-[#0047cc] text-white shadow-sm transition-all active:scale-95"
+          >
+            <Plus size={18} strokeWidth={2.6} />
+            <span>Book</span>
+          </Link>
+
+          <Link
+            to={`${base}/track`}
+            className={`flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-bold transition-colors ${
+              location.pathname.includes('/track')
+                ? 'bg-blue-50 text-[#0052CC]'
+                : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+            }`}
+          >
+            <MapPin size={18} strokeWidth={2.2} />
+            <span>Track</span>
+          </Link>
+
+          <Link
+            to={`${base}/profile`}
+            className={`flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-bold transition-colors ${
+              location.pathname.includes('/profile')
+                ? 'bg-blue-50 text-[#0052CC]'
+                : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+            }`}
+          >
+            <UserIcon size={18} strokeWidth={2.2} />
+            <span>Profile</span>
+          </Link>
+        </header>
+      )}
+
       {/* App Main Content View */}
-      <main className={`flex-1 w-full overflow-y-auto relative ${isBookingPage ? 'pb-0' : 'pb-20'}`}>
+      <main className={`flex-1 w-full overflow-y-auto relative ${isBookingPage ? 'pb-0' : 'pb-20 md:pb-6'}`}>
         <Outlet />
       </main>
 
       {/* Mobile App Bottom Navigation Bar */}
       {!isBookingPage && (
-        <nav className="absolute bottom-0 left-0 right-0 md:max-w-3xl md:mx-auto md:bottom-3 bg-white/95 backdrop-blur-md border-t md:border border-slate-200/80 flex justify-between items-center px-4 md:px-8 pb-4 md:pb-3 pt-2.5 z-40 shadow-[0_-10px_25px_rgba(0,0,0,0.05)] md:shadow-lg rounded-t-3xl md:rounded-2xl">
+        <nav className="md:hidden absolute bottom-0 left-0 right-0 bg-white/95 backdrop-blur-md border-t border-slate-200/80 flex justify-between items-center px-4 pb-4 pt-2.5 z-40 shadow-[0_-10px_25px_rgba(0,0,0,0.05)] rounded-t-3xl">
         <Link to={`${base}/dashboard`} className={`flex flex-col items-center gap-1 w-1/5 transition-colors ${location.pathname.endsWith('/dashboard') || location.pathname === base || location.pathname === `${base}/` ? 'text-[#0052CC]' : 'text-slate-400 hover:text-slate-600'}`}>
           <Home size={22} className={location.pathname.endsWith('/dashboard') || location.pathname === base || location.pathname === `${base}/` ? 'stroke-[2.5]' : 'stroke-2'} />
           <span className="text-[10px] font-bold">Home</span>
