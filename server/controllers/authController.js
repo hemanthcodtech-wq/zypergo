@@ -545,7 +545,8 @@ exports.loginWithPassword = async (req, res) => {
 
 exports.register = async (req, res) => {
   try {
-    const { name, email, phone, role = 'Customer', profilePhoto } = req.body;
+    const { name, email, phone, role = 'Customer', profilePhoto, referralCode } = req.body;
+    const { ensureUserReferralCode } = require('./referralController');
     
     if (!name || (!email && !phone)) {
       return res.status(400).json({ success: false, error: 'Name and Phone/Email are required' });
@@ -562,18 +563,28 @@ exports.register = async (req, res) => {
         user.photoUrl = profilePhoto;
       }
     } else {
+      let referrerId = null;
+      if (referralCode && String(referralCode).trim() && (role || 'Customer') === 'Customer') {
+        const cleanRefCode = String(referralCode).trim().toUpperCase();
+        const referrer = await User.findOne({ referralCode: cleanRefCode, role: 'Customer' }).select('_id');
+        if (referrer) {
+          referrerId = referrer._id;
+        }
+      }
       user = new User({
         name,
         email: email || undefined,
         phone: phone || undefined,
         role: role || 'Customer',
         photoUrl: profilePhoto || undefined,
+        referredBy: referrerId,
         isActive: true
       });
     }
 
     await user.save();
     await ensureUserPickupOtp(user);
+    await ensureUserReferralCode(user);
 
     // Generate JWT token so user is immediately logged in
     const token = jwt.sign(
@@ -592,7 +603,8 @@ exports.register = async (req, res) => {
         email: user.email,
         role: user.role,
         photoUrl: user.photoUrl,
-        pickupOtp: user.pickupOtp
+        pickupOtp: user.pickupOtp,
+        referralCode: user.referralCode
       },
       message: 'Account created successfully!'
     });

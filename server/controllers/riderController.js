@@ -412,6 +412,50 @@ exports.updateJobStatus = async (req, res) => {
 
     await booking.save();
 
+    // Credit one-time Referral Rewards on first Delivered parcel
+    if (status === 'Delivered' && booking.sender) {
+      try {
+        const senderId = booking.sender._id || booking.sender;
+        const senderUser = await User.findById(senderId);
+        if (senderUser && senderUser.referredBy && !senderUser.referralRewardClaimed) {
+          const { ensureReferralConfig } = require('../models/ReferralConfig');
+          const refCfg = await ensureReferralConfig();
+          const referrerReward = Number(refCfg?.referrerReward) || 100;
+          const refereeReward = Number(refCfg?.refereeReward) || 50;
+
+          senderUser.referralRewardClaimed = true;
+          if (!senderUser.customerWallet) senderUser.customerWallet = { balance: 0, transactions: [] };
+          if (refereeReward > 0) {
+            senderUser.customerWallet.balance = (Number(senderUser.customerWallet.balance) || 0) + refereeReward;
+            senderUser.customerWallet.transactions.push({
+              title: 'Referral Welcome Bonus',
+              amount: refereeReward,
+              type: 'credit',
+              bookingId: booking._id,
+              createdAt: new Date()
+            });
+          }
+          await senderUser.save();
+
+          const referrerUser = await User.findById(senderUser.referredBy);
+          if (referrerUser && referrerReward > 0) {
+            if (!referrerUser.customerWallet) referrerUser.customerWallet = { balance: 0, transactions: [] };
+            referrerUser.customerWallet.balance = (Number(referrerUser.customerWallet.balance) || 0) + referrerReward;
+            referrerUser.customerWallet.transactions.push({
+              title: `Referral Reward - ${senderUser.name || 'Friend'}`,
+              amount: referrerReward,
+              type: 'credit',
+              bookingId: booking._id,
+              createdAt: new Date()
+            });
+            await referrerUser.save();
+          }
+        }
+      } catch (refErr) {
+        console.warn('Referral reward credit skipped:', refErr.message);
+      }
+    }
+
     // Real-Time Socket Broadcast to Customer Tracking Room on every status transition
     try {
       const socketService = require('../socket');

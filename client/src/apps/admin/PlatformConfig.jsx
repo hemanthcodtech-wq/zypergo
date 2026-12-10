@@ -53,6 +53,14 @@ export default function PlatformConfig() {
   const [slotsSaving, setSlotsSaving] = useState(false);
   const [slotsMsg, setSlotsMsg] = useState('');
 
+  const [referralConfig, setReferralConfig] = useState({
+    referrerReward: 100,
+    refereeReward: 50,
+    maxWalletUsagePerOrder: 50
+  });
+  const [referralSaving, setReferralSaving] = useState(false);
+  const [referralMsg, setReferralMsg] = useState('');
+
   useEffect(() => {
     api.get('/pricing/admin-additional-services')
       .then(res => {
@@ -67,7 +75,35 @@ export default function PlatformConfig() {
           try { setAdditionalServices(JSON.parse(stored)); } catch (e) {}
         }
       });
+
+    api.get('/referrals/config')
+      .then(res => {
+        if (res.data?.success && res.data?.data) {
+          setReferralConfig({
+            referrerReward: res.data.data.referrerReward ?? 100,
+            refereeReward: res.data.data.refereeReward ?? 50,
+            maxWalletUsagePerOrder: res.data.data.maxWalletUsagePerOrder ?? 50
+          });
+        }
+      })
+      .catch(() => {});
   }, []);
+
+  const handleSaveReferralConfig = async () => {
+    setReferralSaving(true);
+    setReferralMsg('');
+    try {
+      const res = await api.put('/referrals/config', referralConfig);
+      if (res.data?.success) {
+        setReferralMsg('Referral & Wallet limits saved successfully!');
+      }
+    } catch (err) {
+      setReferralMsg(err.response?.data?.error || 'Failed to save referral settings');
+    } finally {
+      setReferralSaving(false);
+      setTimeout(() => setReferralMsg(''), 4000);
+    }
+  };
 
   const handleSaveServices = async (e) => {
     e.preventDefault();
@@ -336,6 +372,69 @@ export default function PlatformConfig() {
           </div>
         </div>
         
+        {/* Referral & Rewards Wallet Configuration */}
+        <div className="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden md:col-span-2">
+          <div className="bg-slate-50 border-b border-slate-200 p-4 font-bold text-slate-700 flex items-center justify-between">
+            <div className="flex items-center gap-2">
+              <DollarSign size={18} className="text-[#0052CC]" /> Referral Rewards &amp; Wallet Redemption Limits
+            </div>
+            <button
+              type="button"
+              onClick={handleSaveReferralConfig}
+              disabled={referralSaving}
+              className="bg-[#0052CC] text-white px-4 py-1.5 rounded-lg text-xs font-black hover:bg-[#0044aa] transition active:scale-95 disabled:opacity-50 cursor-pointer shadow-xs"
+            >
+              {referralSaving ? 'Saving...' : 'Save Referral Settings'}
+            </button>
+          </div>
+          <div className="p-6">
+            <p className="text-sm text-slate-500 mb-4">
+              Set the one-time referral reward credited after a referred friend completes their first parcel delivery, and the maximum wallet discount allowed per booking.
+            </p>
+            {referralMsg && (
+              <div className="p-3 rounded-lg mb-4 text-xs font-bold bg-emerald-50 text-emerald-800 border border-emerald-200 flex items-center gap-2">
+                <CheckCircle size={15} />
+                <span>{referralMsg}</span>
+              </div>
+            )}
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+              <div className="p-4 rounded-xl border border-slate-200 bg-slate-50/70">
+                <label className="block text-xs font-bold text-slate-600 mb-1.5">Referrer Reward (Person A) ₹</label>
+                <input
+                  type="number"
+                  min="0"
+                  value={referralConfig.referrerReward}
+                  onChange={(e) => setReferralConfig(prev => ({ ...prev, referrerReward: Number(e.target.value) || 0 }))}
+                  className="w-full px-3 py-2 bg-white border border-slate-300 rounded-lg text-sm font-black text-slate-900 outline-none focus:border-[#0052CC]"
+                />
+                <p className="text-[11px] text-slate-400 mt-1">Credited to referrer after 1st delivery</p>
+              </div>
+              <div className="p-4 rounded-xl border border-slate-200 bg-slate-50/70">
+                <label className="block text-xs font-bold text-slate-600 mb-1.5">Friend Bonus (Person B) ₹</label>
+                <input
+                  type="number"
+                  min="0"
+                  value={referralConfig.refereeReward}
+                  onChange={(e) => setReferralConfig(prev => ({ ...prev, refereeReward: Number(e.target.value) || 0 }))}
+                  className="w-full px-3 py-2 bg-white border border-slate-300 rounded-lg text-sm font-black text-slate-900 outline-none focus:border-[#0052CC]"
+                />
+                <p className="text-[11px] text-slate-400 mt-1">Credited to new friend after 1st delivery</p>
+              </div>
+              <div className="p-4 rounded-xl border border-slate-200 bg-slate-50/70">
+                <label className="block text-xs font-bold text-slate-600 mb-1.5">Max Wallet Use Per Order ₹</label>
+                <input
+                  type="number"
+                  min="0"
+                  value={referralConfig.maxWalletUsagePerOrder}
+                  onChange={(e) => setReferralConfig(prev => ({ ...prev, maxWalletUsagePerOrder: Number(e.target.value) || 0 }))}
+                  className="w-full px-3 py-2 bg-white border border-slate-300 rounded-lg text-sm font-black text-slate-900 outline-none focus:border-[#0052CC]"
+                />
+                <p className="text-[11px] text-slate-400 mt-1">Maximum reward wallet deduction per parcel</p>
+              </div>
+            </div>
+          </div>
+        </div>
+
         {/* Pickup Time Slots Configuration */}
         <div className="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden md:col-span-2">
           <div className="bg-slate-50 border-b border-slate-200 p-4 font-bold text-slate-700 flex items-center justify-between">

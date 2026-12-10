@@ -553,6 +553,21 @@ export default function BookingFlow() {
     pickupEndTime: '12:00',
     instructions: ''
   });
+  const [walletInfo, setWalletInfo] = useState({ balance: 0, maxPerOrder: 50 });
+  const [useWallet, setUseWallet] = useState(false);
+
+  useEffect(() => {
+    api.get('/referrals/me')
+      .then((res) => {
+        if (res.data?.success && res.data?.data) {
+          setWalletInfo({
+            balance: Number(res.data.data.walletBalance) || 0,
+            maxPerOrder: Number(res.data.data.config?.maxWalletUsagePerOrder) || 50
+          });
+        }
+      })
+      .catch(() => {});
+  }, []);
 
   useEffect(() => {
     // 1. First check if customer has a saved location
@@ -886,6 +901,7 @@ export default function BookingFlow() {
           fragileFee: calculatedFragileFee,
           securePackagingFee: calculatedPackagingFee
         },
+        useWallet: Boolean(useWallet && walletInfo.balance > 0),
         payment: { 
           mode: formData.cashOnDelivery ? 'Cash' : (paymentDetails?.mode || paymentMethod || 'UPI'), 
           payer: (formData.serviceType === 'Outstation' && formData.paymentFlowMode === 'TO_PAY') || formData.cashOnDelivery ? 'Receiver' : 'Sender',
@@ -2500,12 +2516,37 @@ export default function BookingFlow() {
                          </div>
                        )}
 
+                       {walletInfo.balance > 0 && (() => {
+                         const discount = Math.min(walletInfo.balance, walletInfo.maxPerOrder, totalBookingAmount);
+                         return (
+                           <label className="flex items-center justify-between p-2.5 rounded-xl bg-emerald-50/70 border border-emerald-200 cursor-pointer select-none">
+                             <div className="flex items-center gap-2">
+                               <input
+                                 type="checkbox"
+                                 checked={useWallet}
+                                 onChange={(e) => setUseWallet(e.target.checked)}
+                                 className="w-4 h-4 accent-emerald-600 rounded cursor-pointer"
+                               />
+                               <div>
+                                 <span className="text-[11px] font-black text-emerald-900 block">Use Rewards Wallet (₹{walletInfo.balance})</span>
+                                 <span className="text-[10px] font-semibold text-emerald-700">Max ₹{walletInfo.maxPerOrder} per order</span>
+                               </div>
+                             </div>
+                             <span className="text-xs font-black text-emerald-700">
+                               {useWallet ? `-₹${discount}` : `Save ₹${discount}`}
+                             </span>
+                           </label>
+                         );
+                       })()}
+
                        <div className="flex justify-between items-center pt-2 border-t border-slate-200">
                          <div>
                            <span className="text-xs font-black text-slate-900 block">Total Amount</span>
-                           <span className="text-[10px] text-slate-500 font-medium">Inclusive of all taxes & charges</span>
+                           <span className="text-[10px] text-slate-500 font-medium">Inclusive of all taxes &amp; charges</span>
                          </div>
-                         <span className="text-xl font-black text-[#0052CC]">₹{totalBookingAmount}</span>
+                         <span className="text-xl font-black text-[#0052CC]">
+                           ₹{useWallet && walletInfo.balance > 0 ? Math.max(0, totalBookingAmount - Math.min(walletInfo.balance, walletInfo.maxPerOrder, totalBookingAmount)) : totalBookingAmount}
+                         </span>
                        </div>
                      </div>
                    </div>

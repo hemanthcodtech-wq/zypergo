@@ -59,6 +59,13 @@ export default function SignupScreen({ role = 'Customer', initialMode = null, on
   const [profilePhoto, setProfilePhoto] = useState('');
   const [address, setAddress] = useState('');
   const [hubName, setHubName] = useState('');
+  const [referralCode, setReferralCode] = useState(() => {
+    try {
+      return (new URLSearchParams(window.location.search).get('ref') || '').toUpperCase();
+    } catch {
+      return '';
+    }
+  });
 
   // Rider Vehicle State
   const [vehicleType, setVehicleType] = useState('Scooter');
@@ -341,6 +348,7 @@ export default function SignupScreen({ role = 'Customer', initialMode = null, on
           phone,
           profilePhoto,
           role: effectiveRole,
+          referralCode: effectiveRole === 'Customer' && referralCode.trim() ? referralCode.trim().toUpperCase() : undefined,
           hubName: effectiveRole === 'HubManager' ? hubName : undefined
         });
 
@@ -688,6 +696,25 @@ export default function SignupScreen({ role = 'Customer', initialMode = null, on
                 />
               </div>
             </div>
+
+            {/* Optional Referral Code (For Customers) */}
+            {role !== 'HubManager' && !isPrefixHub && !isRider && (
+              <div>
+                <label className="block text-[11px] font-black text-slate-600 uppercase tracking-wider mb-1">
+                  Referral Code <span className="text-slate-400 font-semibold normal-case">(Optional)</span>
+                </label>
+                <div className="relative">
+                  <Package className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" size={17} />
+                  <input
+                    type="text"
+                    value={referralCode}
+                    onChange={(e) => setReferralCode(e.target.value.toUpperCase())}
+                    placeholder="e.g. ZYP4A9B"
+                    className="w-full pl-10 pr-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:border-[#0052CC] outline-none font-mono font-bold text-xs uppercase text-slate-900 transition-all"
+                  />
+                </div>
+              </div>
+            )}
 
             {/* Hub Name (For Hub Managers) */}
             {(role === 'HubManager' || isPrefixHub) && (

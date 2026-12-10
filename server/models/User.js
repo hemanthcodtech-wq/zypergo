@@ -159,6 +159,21 @@ const userSchema = new mongoose.Schema({
   assignedHubForStaff: { // For HubStaff role
     type: mongoose.Schema.Types.ObjectId,
     ref: 'Hub'
+  },
+
+  // --- Customer Referral & Rewards Wallet ---
+  referralCode: { type: String, unique: true, sparse: true },
+  referredBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
+  referralRewardClaimed: { type: Boolean, default: false },
+  customerWallet: {
+    balance: { type: Number, default: 0 },
+    transactions: [{
+      title: String,
+      amount: Number,
+      type: { type: String, enum: ['credit', 'debit'] },
+      bookingId: { type: mongoose.Schema.Types.ObjectId, ref: 'Booking' },
+      createdAt: { type: Date, default: Date.now }
+    }]
   }
 }, { timestamps: true });
 

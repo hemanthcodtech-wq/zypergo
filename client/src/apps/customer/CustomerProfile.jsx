@@ -23,7 +23,8 @@ import {
   Plus, 
   ShieldCheck, 
   Truck, 
-  ArrowUpRight, 
+  ArrowUpRight,
+  ArrowDownLeft,
   Sparkles 
 } from 'lucide-react';
 import api from '../../api';
@@ -35,11 +36,39 @@ export default function CustomerProfile({ defaultView = null }) {
   const navigate = useNavigate();
   const location = useLocation();
   const [user, setUser] = useState({ name: 'Guest', email: 'guest@zypergo.com', phone: '0000000000', photoUrl: '' });
-  const [activeView, setActiveView] = useState(defaultView); // 'wallet' | 'rateCard' | 'edit' | null
+  const [activeView, setActiveView] = useState(() => {
+    try {
+      const qView = new URLSearchParams(location.search).get('view');
+      return qView || defaultView;
+    } catch {
+      return defaultView;
+    }
+  }); // 'wallet' | 'rateCard' | 'edit' | null
   const [walletBalance, setWalletBalance] = useState(0);
   const [walletTransactions, setWalletTransactions] = useState([]);
-  const [customTopUpAmount, setCustomTopUpAmount] = useState('');
+  const [maxWalletPerOrder, setMaxWalletPerOrder] = useState(50);
   const [walletLoading, setWalletLoading] = useState(false);
+
+  useEffect(() => {
+    try {
+      const qView = new URLSearchParams(location.search).get('view');
+      if (qView) setActiveView(qView);
+    } catch {}
+  }, [location.search]);
+
+  useEffect(() => {
+    api.get('/referrals/me')
+      .then((res) => {
+        if (res.data?.success && res.data?.data) {
+          setWalletBalance(Number(res.data.data.walletBalance) || 0);
+          setWalletTransactions(res.data.data.transactions || []);
+          if (res.data.data.config?.maxWalletUsagePerOrder != null) {
+            setMaxWalletPerOrder(Number(res.data.data.config.maxWalletUsagePerOrder));
+          }
+        }
+      })
+      .catch(() => {});
+  }, [activeView]);
   const [rateCardTab, setRateCardTab] = useState('city'); // 'city' or 'outstation'
   
   const [editForm, setEditForm] = useState({ name: '', phone: '', email: '' });
@@ -357,8 +386,8 @@ export default function CustomerProfile({ defaultView = null }) {
               <ChevronLeft size={22} />
             </button>
             <div>
-              <h1 className="text-base font-black text-slate-900 leading-tight">ZyperGo Wallet</h1>
-              <p className="text-[10px] font-bold text-slate-400">BALANCE & PAYMENT OPTIONS</p>
+              <h1 className="text-base font-black text-slate-900 leading-tight">Rewards Wallet</h1>
+              <p className="text-[10px] font-bold text-slate-400">REFERRAL CREDITS &amp; BOOKING REDEMPTIONS</p>
             </div>
           </div>
 
@@ -381,133 +410,63 @@ export default function CustomerProfile({ defaultView = null }) {
             </div>
           )}
 
-          {/* Wallet Balance Card */}
+          {/* Rewards Wallet Balance Card */}
           <div className="bg-gradient-to-br from-[#0052CC] to-[#003B99] rounded-3xl p-5 text-white shadow-lg relative overflow-hidden">
             <div className="absolute top-0 right-0 w-44 h-44 bg-blue-400/20 rounded-full blur-2xl pointer-events-none"></div>
             
             <div className="flex justify-between items-start">
               <div>
-                <p className="text-[10px] font-black uppercase tracking-wider text-blue-200">Available Balance</p>
-                <h2 className="text-3xl font-black mt-1">₹{walletBalance}.00</h2>
+                <p className="text-[10px] font-black uppercase tracking-wider text-blue-200">Rewards Wallet Balance</p>
+                <h2 className="text-3xl font-black mt-1">₹{Number(walletBalance || 0).toFixed(2)}</h2>
               </div>
               <span className="px-2.5 py-1 bg-white/20 backdrop-blur-md rounded-full text-[10px] font-black border border-white/20">Active</span>
             </div>
             
-            <p className="text-xs text-blue-100 mt-4 flex items-center gap-1.5 font-medium bg-white/10 backdrop-blur-md p-2 rounded-xl">
+            <p className="text-xs text-blue-100 mt-4 flex items-center gap-1.5 font-medium bg-white/10 backdrop-blur-md p-2.5 rounded-xl">
               <Sparkles size={14} className="text-amber-300 shrink-0" />
-              <span>Instant 1-click checkout on all parcel bookings</span>
+              <span>Use up to ₹{maxWalletPerOrder} per parcel booking automatically at checkout</span>
             </p>
           </div>
 
-          {/* Quick Top Up */}
+          {/* PhonePe-Style Credited & Debited Transactions */}
           <div className="bg-white rounded-2xl border border-slate-100 shadow-xs p-4 space-y-3">
             <div className="flex items-center justify-between">
-              <h3 className="text-xs font-black text-slate-900 uppercase tracking-wider">Quick Top Up</h3>
-              <span className="text-[10px] font-bold text-slate-400">Zero Gateway Fees</span>
+              <h3 className="text-xs font-black text-slate-900 uppercase tracking-wider">Wallet Transactions</h3>
+              <span className="text-[10px] font-bold text-slate-400">{walletTransactions.length} entries</span>
             </div>
-            
-            <div className="grid grid-cols-3 gap-2">
-              {[100, 250, 500].map((amt) => (
-                <button
-                  key={amt}
-                  type="button"
-                  disabled={walletLoading}
-                  onClick={() => handleWalletTopUp(amt)}
-                  className="py-3 rounded-xl border border-slate-200 text-xs font-black text-slate-900 hover:border-[#0052CC] hover:bg-blue-50/50 active:scale-95 transition-all cursor-pointer shadow-2xs text-center disabled:opacity-50"
-                >
-                  +₹{amt}
-                </button>
-              ))}
-            </div>
-
-            {/* Custom Top Up Input */}
-            <div className="pt-2 border-t border-slate-100 flex gap-2">
-              <input 
-                type="number"
-                value={customTopUpAmount}
-                onChange={(e) => setCustomTopUpAmount(e.target.value)}
-                placeholder="Enter custom amount (₹)"
-                disabled={walletLoading}
-                className="flex-1 px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold outline-none focus:border-[#0052CC] focus:bg-white transition-all shadow-2xs disabled:opacity-60"
-              />
-              <button
-                type="button"
-                disabled={walletLoading}
-                onClick={() => handleWalletTopUp(customTopUpAmount)}
-                className="px-4 py-2.5 bg-[#0052CC] hover:bg-[#0047cc] text-white font-black text-xs rounded-xl shadow-xs transition-colors cursor-pointer disabled:opacity-50"
-              >
-                {walletLoading ? 'Opening...' : 'Add Money'}
-              </button>
-            </div>
-          </div>
-
-          {/* Payment Options */}
-          <div className="bg-white rounded-2xl border border-slate-100 shadow-xs p-4 space-y-3">
-            <h3 className="text-xs font-black text-slate-900 uppercase tracking-wider">Saved Payment Methods</h3>
-            
-            <div className="space-y-2">
-              <div className="flex items-center justify-between p-3 rounded-xl bg-slate-50 border border-slate-100">
-                <div className="flex items-center gap-3">
-                  <div className="w-8 h-8 rounded-lg bg-emerald-50 text-emerald-600 flex items-center justify-center font-black text-xs">
-                    UPI
-                  </div>
-                  <div>
-                    <h4 className="text-xs font-bold text-slate-900">Google Pay, PhonePe, Paytm</h4>
-                    <p className="text-[10px] text-slate-400 font-medium">Instant auto-debit supported</p>
-                  </div>
-                </div>
-                <span className="text-[10px] font-black text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-md">Default</span>
-              </div>
-
-              <div className="flex items-center justify-between p-3 rounded-xl bg-slate-50 border border-slate-100">
-                <div className="flex items-center gap-3">
-                  <div className="w-8 h-8 rounded-lg bg-blue-50 text-[#0052CC] flex items-center justify-center">
-                    <CreditCard size={16} />
-                  </div>
-                  <div>
-                    <h4 className="text-xs font-bold text-slate-900">Credit & Debit Cards</h4>
-                    <p className="text-[10px] text-slate-400 font-medium">Visa, Mastercard, RuPay</p>
-                  </div>
-                </div>
-                <ChevronRight size={16} className="text-slate-400" />
-              </div>
-
-              <div className="flex items-center justify-between p-3 rounded-xl bg-slate-50 border border-slate-100">
-                <div className="flex items-center gap-3">
-                  <div className="w-8 h-8 rounded-lg bg-amber-50 text-amber-600 flex items-center justify-center">
-                    <Receipt size={16} />
-                  </div>
-                  <div>
-                    <h4 className="text-xs font-bold text-slate-900">Cash on Delivery (COD)</h4>
-                    <p className="text-[10px] text-slate-400 font-medium">Pay receiver or sender directly</p>
-                  </div>
-                </div>
-                <span className="text-[10px] font-bold text-slate-500 bg-slate-100 px-2 py-0.5 rounded-md">Available</span>
-              </div>
-            </div>
-          </div>
-
-          {/* Recent Wallet Transactions */}
-          <div className="bg-white rounded-2xl border border-slate-100 shadow-xs p-4 space-y-3">
-            <h3 className="text-xs font-black text-slate-900 uppercase tracking-wider">Recent Transactions</h3>
             {walletTransactions.length === 0 ? (
-              <div className="py-6 text-center bg-slate-50/60 rounded-xl border border-dashed border-slate-200">
-                <p className="text-xs font-bold text-slate-500">No wallet transactions yet</p>
-                <p className="text-[10px] text-slate-400 font-medium mt-0.5">Added money and wallet payments will appear here</p>
+              <div className="py-8 text-center bg-slate-50/60 rounded-xl border border-dashed border-slate-200">
+                <p className="text-xs font-bold text-slate-500">No reward transactions yet</p>
+                <p className="text-[10px] text-slate-400 font-medium mt-1">Refer friends to earn rewards when they complete their first delivery</p>
               </div>
             ) : (
-              <div className="space-y-2 text-xs">
-                {walletTransactions.map((tx, i) => (
-                  <div key={tx.id || i} className="flex items-center justify-between p-2.5 bg-slate-50/70 rounded-xl border border-slate-100">
-                    <div>
-                      <h5 className="font-bold text-slate-800 text-xs">{tx.title}</h5>
-                      <p className="text-[10px] text-slate-400 font-medium">{tx.date}</p>
+              <div className="divide-y divide-slate-100">
+                {walletTransactions.map((tx, i) => {
+                  const isCredit = tx.type === 'credit' || tx.positive;
+                  const amtNum = typeof tx.amount === 'number' ? tx.amount : Number(String(tx.amount).replace(/[^\d.]/g, '')) || 0;
+                  const dateText = tx.createdAt ? new Date(tx.createdAt).toLocaleString('en-IN', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : (tx.date || '');
+                  return (
+                    <div key={tx._id || tx.id || i} className="flex items-center justify-between py-3 gap-3">
+                      <div className="flex items-center gap-3 min-w-0">
+                        <div className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${
+                          isCredit ? 'bg-emerald-50 text-emerald-600' : 'bg-rose-50 text-rose-600'
+                        }`}>
+                          {isCredit ? <ArrowDownLeft size={17} /> : <ArrowUpRight size={17} />}
+                        </div>
+                        <div className="min-w-0">
+                          <h5 className="font-bold text-slate-900 text-xs truncate">{tx.title || (isCredit ? 'Referral Reward Credited' : 'Used on Parcel Booking')}</h5>
+                          <p className="text-[10px] text-slate-400 font-medium mt-0.5">{dateText}</p>
+                          <span className={`inline-block mt-0.5 text-[9px] font-black uppercase tracking-wider ${isCredit ? 'text-emerald-600' : 'text-rose-600'}`}>
+                            {isCredit ? 'Credited to Wallet' : 'Debited for Booking'}
+                          </span>
+                        </div>
+                      </div>
+                      <span className={`font-black text-sm shrink-0 ${isCredit ? 'text-emerald-600' : 'text-rose-600'}`}>
+                        {isCredit ? `+₹${amtNum}` : `-₹${amtNum}`}
+                      </span>
                     </div>
-                    <span className={`font-black text-xs ${tx.positive ? 'text-emerald-600' : 'text-slate-900'}`}>
-                      {tx.amount}
-                    </span>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             )}
           </div>

@@ -118,6 +118,9 @@ app.use('/api/ndr', ndrRoutes);
 const financeRoutes = require('./routes/financeRoutes');
 app.use('/api/finance-settlements', financeRoutes);
 
+const referralRoutes = require('./routes/referralRoutes');
+app.use('/api/referrals', referralRoutes);
+
 const analyticsRoutes = require('./routes/analyticsRoutes');
 app.use('/api/analytics', analyticsRoutes);
 

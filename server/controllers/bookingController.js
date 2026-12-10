@@ -295,6 +295,32 @@ exports.createBooking = async (req, res) => {
     if (customerUser && !bookingData.sender) {
       bookingData.sender = customerUser._id;
     }
+
+    // Apply Rewards Wallet discount if requested and customer has available balance
+    if (customerUser && bookingData.useWallet && (Number(customerUser.customerWallet?.balance) || 0) > 0) {
+      try {
+        const { ensureReferralConfig } = require('../models/ReferralConfig');
+        const refCfg = await ensureReferralConfig();
+        const maxPerOrder = Number(refCfg?.maxWalletUsagePerOrder) || 50;
+        const walletBal = Number(customerUser.customerWallet?.balance) || 0;
+        const walletDiscount = Math.min(walletBal, maxPerOrder, bookingData.pricing.total);
+        if (walletDiscount > 0) {
+          if (!customerUser.customerWallet) customerUser.customerWallet = { balance: 0, transactions: [] };
+          customerUser.customerWallet.balance = Math.max(0, walletBal - walletDiscount);
+          customerUser.customerWallet.transactions.push({
+            title: `Used on Order #${trackingId}`,
+            amount: walletDiscount,
+            type: 'debit',
+            createdAt: new Date()
+          });
+          await customerUser.save();
+          bookingData.pricing.walletDiscount = walletDiscount;
+          bookingData.pricing.total = Math.max(0, bookingData.pricing.total - walletDiscount);
+        }
+      } catch (wErr) {
+        console.warn('Wallet discount apply skipped:', wErr.message);
+      }
+    }
     const permanentPickupOtp = customerUser
       ? await ensureUserPickupOtp(customerUser)
       : await generateUniquePickupOtp();
