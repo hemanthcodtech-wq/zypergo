@@ -1164,11 +1164,11 @@ export default function BookingFlow() {
       {step === 0 && (
         <div 
           onClick={handleClose}
-          className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex flex-col justify-end animate-in fade-in duration-200"
+          className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex flex-col justify-end md:justify-center md:items-center md:p-4 animate-in fade-in duration-200"
         >
           <div 
             onClick={(e) => e.stopPropagation()}
-            className="bg-white rounded-t-[2.5rem] w-full p-6 pb-8 shadow-2xl relative animate-in slide-in-from-bottom duration-300"
+            className="bg-white rounded-t-[2.5rem] md:rounded-3xl w-full md:max-w-md p-6 pb-8 md:pb-6 shadow-2xl relative animate-in slide-in-from-bottom md:zoom-in-95 duration-300"
           >
             <button 
               type="button"
