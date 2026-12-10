@@ -481,8 +481,8 @@ export default function CustomerDashboard() {
             </button>
           </div>
 
-          {/* 5 Action Grid Cards */}
-          <div className="grid grid-cols-5 gap-1.5 sm:gap-2.5">
+          {/* 4 Action Grid Cards */}
+          <div className="grid grid-cols-4 gap-2 sm:gap-3">
             
             {/* Send Parcel */}
             <button 
@@ -515,17 +515,6 @@ export default function CustomerDashboard() {
                 <MapPin size={20} strokeWidth={2.2} />
               </div>
               <span className="text-[10px] sm:text-[11px] font-black text-slate-800 leading-tight">Track</span>
-            </button>
-
-            {/* Rate Card */}
-            <button 
-              onClick={() => navigate('/support')}
-              className="bg-white rounded-2xl p-2.5 sm:p-3 border border-slate-100 shadow-xs flex flex-col items-center text-center group hover:border-purple-200 active:scale-95 transition-all cursor-pointer"
-            >
-              <div className="w-10 h-10 sm:w-12 sm:h-12 rounded-xl bg-purple-50 border border-purple-100 flex items-center justify-center text-purple-600 mb-1.5 sm:mb-2 group-hover:scale-105 transition-transform">
-                <FileText size={20} strokeWidth={2.2} />
-              </div>
-              <span className="text-[10px] sm:text-[11px] font-black text-slate-800 leading-tight">Rate Card</span>
             </button>
 
             {/* Refer & Earn */}
