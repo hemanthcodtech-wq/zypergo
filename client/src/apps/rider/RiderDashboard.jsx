@@ -36,7 +36,59 @@ export default function RiderDashboard({ user, onLogout, onStatusChange }) {
   });
   const [togglingTripPref, setTogglingTripPref] = useState(false);
   const [settingHomeLoc, setSettingHomeLoc] = useState(false);
+  const [showHomeLinkInput, setShowHomeLinkInput] = useState(false);
+  const [homeMapLink, setHomeMapLink] = useState('');
   const navigate = useNavigate();
+
+  const handleSaveHomeMapLink = async () => {
+    const raw = homeMapLink.trim();
+    if (!raw) return;
+    setSettingHomeLoc(true);
+    try {
+      let lat = null;
+      let lng = null;
+      let address = raw;
+
+      const atMatch = raw.match(/@(-?\d+\.\d+),(-?\d+\.\d+)/) || raw.match(/[?&](?:q|ll)=(-?\d+\.\d+),(-?\d+\.\d+)/);
+      if (atMatch) {
+        lat = parseFloat(atMatch[1]);
+        lng = parseFloat(atMatch[2]);
+      } else {
+        const res = await api.get(`/bookings/resolve-map-link?url=${encodeURIComponent(raw)}`);
+        if (res.data?.success && res.data?.data?.lat != null) {
+          lat = Number(res.data.data.lat);
+          lng = Number(res.data.data.lng);
+          address = res.data.data.address || address;
+        }
+      }
+
+      if (lat == null || lng == null) {
+        alert('Could not read coordinates from this Google Maps link. Please paste a valid Google Maps link or use Locate Me.');
+        return;
+      }
+
+      if (address === raw) {
+        try {
+          const rev = await reverseGeocode(lat, lng);
+          if (rev?.formattedAddress) address = rev.formattedAddress;
+        } catch {}
+      }
+
+      const homeLoc = { lat, lng, address };
+      const uid = user?._id || user?.id;
+      if (uid) {
+        await api.post('/riders/shift', { userId: uid, homeLocation: homeLoc });
+      }
+      setRiderDetails(prev => ({ ...prev, homeLocation: homeLoc }));
+      if (onStatusChange) onStatusChange({ homeLocation: homeLoc });
+      setHomeMapLink('');
+      setShowHomeLinkInput(false);
+    } catch (err) {
+      alert(err.response?.data?.error || 'Failed to save home location from link.');
+    } finally {
+      setSettingHomeLoc(false);
+    }
+  };
 
   const handleSetHomeCurrentLocation = () => {
     if (!navigator.geolocation) {
@@ -711,19 +763,47 @@ export default function RiderDashboard({ user, onLogout, onStatusChange }) {
                   />
                 </button>
               </div>
-              <div className="flex items-center justify-between pt-1 border-t border-slate-100">
-                <span className="text-[10px] font-semibold text-slate-400">
-                  {riderDetails.onMyWayToHome ? 'Active: Showing rides towards your home' : 'Works for all vehicles'}
+              <div className="flex items-center justify-between gap-2 pt-1 border-t border-slate-100">
+                <span className="text-[10px] font-semibold text-slate-400 truncate">
+                  {riderDetails.onMyWayToHome ? 'Active: Rides towards home' : 'Set home via GPS or Maps link'}
                 </span>
-                <button
-                  type="button"
-                  onClick={handleSetHomeCurrentLocation}
-                  disabled={settingHomeLoc}
-                  className="text-[10px] font-black text-[#0052CC] hover:underline cursor-pointer disabled:opacity-50"
-                >
-                  {settingHomeLoc ? 'Saving GPS...' : riderDetails.homeLocation ? 'Update Home GPS' : 'Set Current GPS as Home'}
-                </button>
+                <div className="flex items-center gap-2.5 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => setShowHomeLinkInput(v => !v)}
+                    className="text-[10px] font-black text-emerald-700 hover:underline cursor-pointer"
+                  >
+                    {showHomeLinkInput ? 'Close' : 'Paste Maps Link'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleSetHomeCurrentLocation}
+                    disabled={settingHomeLoc}
+                    className="text-[10px] font-black text-[#0052CC] hover:underline cursor-pointer disabled:opacity-50"
+                  >
+                    {settingHomeLoc ? 'Saving...' : 'Locate Me'}
+                  </button>
+                </div>
               </div>
+              {showHomeLinkInput && (
+                <div className="flex items-center gap-1.5 pt-1">
+                  <input
+                    type="text"
+                    value={homeMapLink}
+                    onChange={(e) => setHomeMapLink(e.target.value)}
+                    placeholder="Paste Google Maps link of your Home..."
+                    className="flex-1 bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-1.5 text-[11px] font-semibold text-slate-800 outline-none focus:border-[#0052CC]"
+                  />
+                  <button
+                    type="button"
+                    disabled={settingHomeLoc || !homeMapLink.trim()}
+                    onClick={handleSaveHomeMapLink}
+                    className="px-3 py-1.5 rounded-xl bg-[#0052CC] text-white text-[11px] font-black disabled:opacity-50 cursor-pointer shrink-0"
+                  >
+                    Save
+                  </button>
+                </div>
+              )}
             </div>
           </div>
         )}
@@ -983,19 +1063,47 @@ export default function RiderDashboard({ user, onLogout, onStatusChange }) {
                   />
                 </button>
               </div>
-              <div className="flex items-center justify-between pt-1 border-t border-slate-100">
-                <span className="text-[10px] font-semibold text-slate-400">
-                  {riderDetails.onMyWayToHome ? 'Active: Showing rides towards your home' : 'Works for all vehicles'}
+              <div className="flex items-center justify-between gap-2 pt-1 border-t border-slate-100">
+                <span className="text-[10px] font-semibold text-slate-400 truncate">
+                  {riderDetails.onMyWayToHome ? 'Active: Rides towards home' : 'Set home via GPS or Maps link'}
                 </span>
-                <button
-                  type="button"
-                  onClick={handleSetHomeCurrentLocation}
-                  disabled={settingHomeLoc}
-                  className="text-[10px] font-black text-[#0052CC] hover:underline cursor-pointer disabled:opacity-50"
-                >
-                  {settingHomeLoc ? 'Saving GPS...' : riderDetails.homeLocation ? 'Update Home GPS' : 'Set Current GPS as Home'}
-                </button>
+                <div className="flex items-center gap-2.5 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => setShowHomeLinkInput(v => !v)}
+                    className="text-[10px] font-black text-emerald-700 hover:underline cursor-pointer"
+                  >
+                    {showHomeLinkInput ? 'Close' : 'Paste Maps Link'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleSetHomeCurrentLocation}
+                    disabled={settingHomeLoc}
+                    className="text-[10px] font-black text-[#0052CC] hover:underline cursor-pointer disabled:opacity-50"
+                  >
+                    {settingHomeLoc ? 'Saving...' : 'Locate Me'}
+                  </button>
+                </div>
               </div>
+              {showHomeLinkInput && (
+                <div className="flex items-center gap-1.5 pt-1">
+                  <input
+                    type="text"
+                    value={homeMapLink}
+                    onChange={(e) => setHomeMapLink(e.target.value)}
+                    placeholder="Paste Google Maps link of your Home..."
+                    className="flex-1 bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-1.5 text-[11px] font-semibold text-slate-800 outline-none focus:border-[#0052CC]"
+                  />
+                  <button
+                    type="button"
+                    disabled={settingHomeLoc || !homeMapLink.trim()}
+                    onClick={handleSaveHomeMapLink}
+                    className="px-3 py-1.5 rounded-xl bg-[#0052CC] text-white text-[11px] font-black disabled:opacity-50 cursor-pointer shrink-0"
+                  >
+                    Save
+                  </button>
+                </div>
+              )}
             </div>
           </div>
         )}

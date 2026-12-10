@@ -103,6 +103,26 @@ export default function HubHome() {
     }
   };
 
+  const handleRequestHubLoader = async (order, workType = 'Load & Unload') => {
+    setActionBusyId(order._id);
+    setRelayNotice('');
+    try {
+      const r = await api.post('/hub/request-loader', {
+        bookingId: order._id,
+        hubId: selectedHub?._id,
+        workType
+      });
+      if (r.data?.success) {
+        setRelayNotice(r.data.message || 'Loader/Unloader alert sent to nearby Helpers!');
+        fetchHubRelayOrders();
+      }
+    } catch (err) {
+      setRelayNotice(err.response?.data?.error || 'Failed to request loader/unloader');
+    } finally {
+      setActionBusyId(null);
+    }
+  };
+
   const fetchManifests = async () => {
     try {
       const r = await api.get('/manifest');
@@ -316,7 +336,7 @@ export default function HubHome() {
 
                   return (
                     <div key={order._id} className="p-4 space-y-3 hover:bg-slate-50/50 transition-colors">
-                      <div className="flex flex-wrap items-start justify-between gap-2">
+                        <div className="flex flex-wrap items-start justify-between gap-2">
                         <div>
                           <div className="flex items-center gap-2">
                             <span className="font-black text-sm text-[#0052CC]">#{order.trackingId}</span>
@@ -334,6 +354,15 @@ export default function HubHome() {
                             <span className="font-bold text-slate-800">Final Drop:</span> {order.dropLocation?.address || 'Destination'}
                           </p>
                         </div>
+                        <button
+                          type="button"
+                          disabled={actionBusyId === order._id}
+                          onClick={() => handleRequestHubLoader(order, relayTab === 'origin' ? 'Load Only' : 'Unload Only')}
+                          className="px-3 py-1.5 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 text-[11px] font-black flex items-center gap-1 cursor-pointer disabled:opacity-50 shrink-0"
+                        >
+                          <Package size={12} />
+                          <span>{order.helpers?.needed ? 'Loader Requested' : 'Request Loader / Unloader'}</span>
+                        </button>
                       </div>
 
                       {relayTab === 'origin' && (

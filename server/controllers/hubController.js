@@ -793,3 +793,52 @@ exports.bookLastMileRider = async (req, res) => {
     res.status(500).json({ success: false, error: 'Failed to broadcast last-mile rider request' });
   }
 };
+
+exports.requestHubLoader = async (req, res) => {
+  try {
+    const { bookingId, hubId, workType } = req.body;
+    if (!bookingId) {
+      return res.status(400).json({ success: false, error: 'bookingId is required' });
+    }
+
+    const booking = await Booking.findById(bookingId);
+    if (!booking) {
+      return res.status(404).json({ success: false, error: 'Booking not found' });
+    }
+
+    const hub = hubId ? await Hub.findById(hubId) : null;
+    if (!booking.helpers) booking.helpers = {};
+    booking.helpers.needed = true;
+    booking.helpers.count = Math.max(1, booking.helpers.count || 1);
+    booking.helpers.workType = workType || 'Load & Unload';
+    booking.trackingHistory.push({
+      status: booking.status,
+      location: hub ? `${hub.name} (${hub.address?.city || ''})` : 'ZyperGo Hub',
+      description: `Hub requested Loader/Unloader (${booking.helpers.workType}) for parcel handling.`,
+      timestamp: new Date()
+    });
+
+    await booking.save();
+
+    const populated = await Booking.findById(booking._id)
+      .populate('metadata.sourceHub', 'name code address')
+      .populate('metadata.destinationHub', 'name code address');
+
+    try {
+      const io = require('../socket').getIO();
+      if (io) {
+        io.to('available_riders').emit('new_booking', populated);
+        io.to(`track_${booking.trackingId}`).emit('order_status_update', {
+          trackingId: booking.trackingId,
+          status: booking.status,
+          booking: populated
+        });
+      }
+    } catch (e) {}
+
+    res.status(200).json({ success: true, data: populated, message: 'Loader/Unloader alert sent to nearby Helpers!' });
+  } catch (error) {
+    console.error('Error requesting hub loader:', error);
+    res.status(500).json({ success: false, error: 'Failed to request loader/unloader' });
+  }
+};

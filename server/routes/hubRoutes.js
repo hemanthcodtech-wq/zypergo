@@ -34,5 +34,6 @@ router.post('/last-mile', authorize('HubManager', 'HubOperator', 'DispatchManage
 router.post('/dispatch-to-hub', authorize('SuperAdmin', 'OperationsAdmin', 'HubManager', 'HubOperator'), logAction('Booking'), hubController.dispatchToHub);
 router.post('/arrive-destination', authorize('SuperAdmin', 'OperationsAdmin', 'HubManager', 'HubOperator'), logAction('Booking'), hubController.arriveAtDestinationHub);
 router.post('/book-last-mile', authorize('SuperAdmin', 'OperationsAdmin', 'HubManager', 'HubOperator', 'DispatchManager'), logAction('Booking'), hubController.bookLastMileRider);
+router.post('/request-loader', authorize('SuperAdmin', 'OperationsAdmin', 'HubManager', 'HubOperator', 'DispatchManager'), logAction('Booking'), hubController.requestHubLoader);
 
 module.exports = router;

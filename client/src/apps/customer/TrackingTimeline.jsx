@@ -1127,6 +1127,61 @@ export default function TrackingTimeline() {
           </div>
         )}
 
+        {/* Helper (Loader / Unloader) Live Status Card (Status only, no map tracking) */}
+        {(booking.helpers?.needed || (booking.assignedHelpers && booking.assignedHelpers.length > 0)) && (
+          <div className="bg-white rounded-3xl p-4 border border-teal-100 shadow-xs space-y-2.5">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <div className="w-8 h-8 rounded-xl bg-teal-50 text-[#006D77] flex items-center justify-center shrink-0">
+                  <Package size={16} />
+                </div>
+                <div>
+                  <p className="text-xs font-black text-slate-900">Loader / Unloader Status</p>
+                  <p className="text-[10px] font-bold text-slate-500">
+                    {booking.helpers?.workType || 'Load & Unload'} • {booking.helpers?.count || booking.assignedHelpers?.length || 1} Helper(s)
+                  </p>
+                </div>
+              </div>
+              <span className="px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase bg-teal-50 text-[#006D77] border border-teal-200">
+                {booking.assignedHelpers?.length > 0
+                  ? (booking.assignedHelpers[0].status === 'Completed'
+                      ? 'Completed'
+                      : booking.assignedHelpers[0].status === 'Arrived'
+                        ? 'Arrived'
+                        : 'On the Way')
+                  : 'Finding Helper'}
+              </span>
+            </div>
+
+            {booking.assignedHelpers && booking.assignedHelpers.length > 0 ? (
+              <div className="space-y-1.5 pt-1 border-t border-slate-100">
+                {booking.assignedHelpers.map((h, i) => (
+                  <div key={i} className="flex items-center justify-between bg-slate-50 rounded-xl px-3 py-2 border border-slate-100">
+                    <div>
+                      <p className="text-xs font-black text-slate-800">{h.name || `Helper #${i + 1}`}</p>
+                      <p className="text-[10px] font-semibold text-slate-500">
+                        {h.roleType || 'Loader / Unloader'} • {h.status === 'Assigned' ? 'On the way to location' : h.status}
+                      </p>
+                    </div>
+                    {h.phone && (
+                      <a
+                        href={`tel:${h.phone}`}
+                        className="px-2.5 py-1 rounded-lg bg-[#006D77] text-white text-[10px] font-black flex items-center gap-1"
+                      >
+                        <Phone size={11} /> Call
+                      </a>
+                    )}
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <p className="text-[11px] font-semibold text-slate-500 bg-slate-50 rounded-xl px-3 py-2 border border-slate-100">
+                Alert sent to nearby Loaders / Unloaders. You will see arrival updates here once accepted.
+              </p>
+            )}
+          </div>
+        )}
+
         {/* Customer Cancel Order Option (Always available before parcel pickup, even after rider accepts) */}
         {['Pending', 'Booking Confirmed', 'Rider Assigned', 'Rider On the Way', 'Arrived at Pickup'].includes(booking.status) ? (
           <div className="bg-white rounded-2xl p-3.5 border border-slate-100 shadow-xs space-y-1.5">
