@@ -27,6 +27,30 @@ export default function RiderTaskFlow({ activeJob, onCompleteJob }) {
   // UX State
   const [barcodeScanned, setBarcodeScanned] = useState(false);
   const [photoCaptured, setPhotoCaptured] = useState(false);
+  const [paymentFlowState, setPaymentFlowState] = useState(activeJob?.paymentFlow || null);
+  const [confirmingPay, setConfirmingPay] = useState(false);
+
+  const pf = paymentFlowState || activeJob?.paymentFlow;
+
+  const handleConfirmPayment = async (stage, method) => {
+    if (confirmingPay) return;
+    setConfirmingPay(true);
+    try {
+      const savedUser = JSON.parse(localStorage.getItem('zypergo_user') || '{}');
+      const res = await api.post(`/rider/jobs/${activeJob._id}/confirm-payment`, {
+        stage,
+        method,
+        riderId: savedUser._id || savedUser.id
+      });
+      if (res.data?.success && res.data?.data?.paymentFlow) {
+        setPaymentFlowState(res.data.data.paymentFlow);
+      }
+    } catch (err) {
+      alert(err.response?.data?.error || 'Failed to confirm payment');
+    } finally {
+      setConfirmingPay(false);
+    }
+  };
 
   const handleOtpChange = (e) => {
     const digitsOnly = String(e.target.value || '').replace(/\D/g, '').slice(0, 4);
@@ -267,7 +291,58 @@ export default function RiderTaskFlow({ activeJob, onCompleteJob }) {
                     <p className="text-[11px] font-semibold text-amber-700 mt-0.5">Final Dest (via Hub): {activeJob.dropLocation.address}</p>
                   )}
                   <p className="text-slate-500 flex items-center gap-1 mt-1"><Phone size={14}/> {isHubDrop ? (sourceHubPhone || 'Hub Manager') : activeJob.receiver?.phone}</p>
-                  <p className="text-slate-500 flex items-center gap-1 mt-1 mb-2 text-xs font-bold"><CreditCard size={14}/> Pay Mode: {activeJob.payment?.mode}</p>
+                  <p className="text-slate-500 flex items-center gap-1 mt-1 mb-2 text-xs font-bold"><CreditCard size={14}/> Pay Mode: {pf?.payment_mode || activeJob.payment?.mode}</p>
+                  {pf && (pf.pickup_charge > 0 || pf.last_mile_charge > 0 || pf.shipment_charge > 0) && (
+                    <div className="mb-3 p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs space-y-2">
+                      {taskStep < 3 ? (
+                        <>
+                          <div className="flex justify-between font-bold text-slate-800">
+                            <span>Origin Pickup Charge (Sender)</span>
+                            <span className="text-[#006D77]">₹{pf.pickup_charge}</span>
+                          </div>
+                          {pf.pickup_payment?.status === 'PAID' ? (
+                            <div className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-black uppercase">
+                              <CheckCircle size={12} /> Paid ({pf.pickup_payment.method})
+                            </div>
+                          ) : (
+                            <div className="flex gap-2">
+                              <button type="button" disabled={confirmingPay} onClick={() => handleConfirmPayment('PICKUP', 'CASH')} className="flex-1 py-1.5 rounded-lg bg-emerald-600 text-white font-bold text-[11px] cursor-pointer disabled:opacity-50">
+                                Confirm Cash Paid
+                              </button>
+                              <button type="button" disabled={confirmingPay} onClick={() => handleConfirmPayment('PICKUP', 'UPI')} className="flex-1 py-1.5 rounded-lg bg-blue-600 text-white font-bold text-[11px] cursor-pointer disabled:opacity-50">
+                                Confirm UPI Paid
+                              </button>
+                            </div>
+                          )}
+                        </>
+                      ) : (
+                        <>
+                          <div className="flex justify-between font-bold text-slate-800">
+                            <span>
+                              {pf.payment_mode === 'TO_PAY' ? 'Collect from Receiver (Shipment + Last-Mile)' : 'Collect from Receiver (Last-Mile Only)'}
+                            </span>
+                            <span className="text-[#006D77]">
+                              ₹{pf.payment_mode === 'TO_PAY' ? (pf.shipment_charge + pf.last_mile_charge) : pf.last_mile_charge}
+                            </span>
+                          </div>
+                          {pf.last_mile_payment?.status === 'PAID' ? (
+                            <div className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-black uppercase">
+                              <CheckCircle size={12} /> Paid ({pf.last_mile_payment.method})
+                            </div>
+                          ) : (
+                            <div className="flex gap-2">
+                              <button type="button" disabled={confirmingPay} onClick={() => handleConfirmPayment('DELIVERY', 'CASH')} className="flex-1 py-1.5 rounded-lg bg-emerald-600 text-white font-bold text-[11px] cursor-pointer disabled:opacity-50">
+                                Confirm Cash Paid
+                              </button>
+                              <button type="button" disabled={confirmingPay} onClick={() => handleConfirmPayment('DELIVERY', 'UPI')} className="flex-1 py-1.5 rounded-lg bg-blue-600 text-white font-bold text-[11px] cursor-pointer disabled:opacity-50">
+                                Confirm UPI Paid
+                              </button>
+                            </div>
+                          )}
+                        </>
+                      )}
+                    </div>
+                  )}
                   {taskStep >= 4 && (
                     <button 
                       onClick={() => openTurnByTurnNavigation({

@@ -851,7 +851,7 @@ export default function BookingFlow() {
         },
         payment: { 
           mode: formData.cashOnDelivery ? 'Cash' : (paymentDetails?.mode || paymentMethod || 'UPI'), 
-          payer: formData.cashOnDelivery ? 'Receiver' : 'Sender',
+          payer: (formData.serviceType === 'Outstation' && formData.paymentFlowMode === 'TO_PAY') || formData.cashOnDelivery ? 'Receiver' : 'Sender',
           ...(paymentDetails?.razorpay_payment_id ? {
             status: 'Completed',
             transactionId: paymentDetails.razorpay_payment_id,
@@ -859,7 +859,18 @@ export default function BookingFlow() {
             razorpayPaymentId: paymentDetails.razorpay_payment_id,
             razorpaySignature: paymentDetails.razorpay_signature
           } : {})
-        }
+        },
+        paymentFlow: (() => {
+          const isOut = formData.serviceType === 'Outstation';
+          const flowMode = (formData.paymentFlowMode === 'TO_PAY' || formData.cashOnDelivery) ? 'TO_PAY' : 'PREPAID';
+          if (!isOut) {
+            return { payment_mode: flowMode, pickup_charge: 0, shipment_charge: totalBookingAmount, last_mile_charge: 0 };
+          }
+          const pCharge = Math.max(totalBookingAmount >= 100 ? 40 : 0, Math.round(totalBookingAmount * 0.25));
+          const lmCharge = Math.max(totalBookingAmount >= 100 ? 40 : 0, Math.round(totalBookingAmount * 0.20));
+          const sCharge = Math.max(0, totalBookingAmount - pCharge - lmCharge);
+          return { payment_mode: flowMode, pickup_charge: pCharge, shipment_charge: sCharge, last_mile_charge: lmCharge };
+        })()
       };
 
       const response = await api.post('/bookings', payload);
@@ -2886,9 +2897,71 @@ export default function BookingFlow() {
                 <button onClick={() => !isProcessingPayment && setShowPayment(false)} className="p-2 bg-slate-100 rounded-full hover:bg-slate-200 transition-colors cursor-pointer"><X size={20}/></button>
               </div>
 
+              {formData.serviceType === 'Outstation' && (() => {
+                const pCharge = Math.max(totalBookingAmount >= 100 ? 40 : 0, Math.round(totalBookingAmount * 0.25));
+                const lmCharge = Math.max(totalBookingAmount >= 100 ? 40 : 0, Math.round(totalBookingAmount * 0.20));
+                const sCharge = Math.max(0, totalBookingAmount - pCharge - lmCharge);
+                const isToPay = formData.paymentFlowMode === 'TO_PAY';
+                const senderPays = isToPay ? pCharge : (pCharge + sCharge);
+                const receiverPays = isToPay ? (sCharge + lmCharge) : lmCharge;
+                return (
+                  <div className="space-y-2.5">
+                    <div className="grid grid-cols-2 gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setFormData(prev => ({ ...prev, paymentFlowMode: 'PREPAID' }))}
+                        className={`p-2.5 rounded-xl border text-left transition-all cursor-pointer ${
+                          !isToPay ? 'bg-emerald-50 border-emerald-500 text-emerald-900' : 'bg-white border-slate-200 text-slate-600'
+                        }`}
+                      >
+                        <div className="text-[11px] font-black uppercase">Option 1: Prepaid</div>
+                        <div className="text-[10px] font-semibold mt-0.5">Sender pays Pickup + Shipment</div>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setFormData(prev => ({ ...prev, paymentFlowMode: 'TO_PAY' }))}
+                        className={`p-2.5 rounded-xl border text-left transition-all cursor-pointer ${
+                          isToPay ? 'bg-amber-50 border-amber-500 text-amber-900' : 'bg-white border-slate-200 text-slate-600'
+                        }`}
+                      >
+                        <div className="text-[11px] font-black uppercase">Option 2: To-Pay (COD)</div>
+                        <div className="text-[10px] font-semibold mt-0.5">Receiver pays Shipment + Last-Mile</div>
+                      </button>
+                    </div>
+                    <div className="bg-slate-50 p-3 rounded-xl border border-slate-200/80 text-[11px] space-y-1">
+                      <div className="flex justify-between font-semibold text-slate-600">
+                        <span>Pickup Charge (Sender)</span><span>₹{pCharge}</span>
+                      </div>
+                      <div className="flex justify-between font-semibold text-slate-600">
+                        <span>Shipment Charge ({isToPay ? 'Receiver' : 'Sender'})</span><span>₹{sCharge}</span>
+                      </div>
+                      <div className="flex justify-between font-semibold text-slate-600">
+                        <span>Last-Mile Delivery (Receiver)</span><span>₹{lmCharge}</span>
+                      </div>
+                      <div className="pt-1.5 border-t border-slate-200 flex justify-between font-black text-[#0052CC]">
+                        <span>Sender Pays Now</span><span>₹{senderPays}</span>
+                      </div>
+                      <div className="flex justify-between font-bold text-amber-700">
+                        <span>Receiver Pays on Delivery</span><span>₹{receiverPays}</span>
+                      </div>
+                    </div>
+                  </div>
+                );
+              })()}
+
               <div className="bg-slate-50 p-5 rounded-2xl border border-slate-100 text-center">
-                 <p className="text-xs font-bold text-slate-500 uppercase tracking-widest mb-1">Total Payable</p>
-                 <h3 className="text-3xl font-black text-[#0052CC]">₹{totalBookingAmount}</h3>
+                 <p className="text-xs font-bold text-slate-500 uppercase tracking-widest mb-1">
+                   {formData.serviceType === 'Outstation' ? 'Sender Payable Now' : 'Total Payable'}
+                 </p>
+                 <h3 className="text-3xl font-black text-[#0052CC]">
+                   ₹{(() => {
+                     if (formData.serviceType !== 'Outstation') return totalBookingAmount;
+                     const pCharge = Math.max(totalBookingAmount >= 100 ? 40 : 0, Math.round(totalBookingAmount * 0.25));
+                     const lmCharge = Math.max(totalBookingAmount >= 100 ? 40 : 0, Math.round(totalBookingAmount * 0.20));
+                     const sCharge = Math.max(0, totalBookingAmount - pCharge - lmCharge);
+                     return formData.paymentFlowMode === 'TO_PAY' ? pCharge : (pCharge + sCharge);
+                   })()}
+                 </h3>
                  <div className="flex flex-wrap items-center justify-center gap-1.5 mt-2">
                    <span className="text-[11px] font-bold text-slate-600 bg-slate-200/70 px-2.5 py-0.5 rounded-full">Vehicle: ₹{estimatedFare}</span>
                    {formData.helpersNeeded && (
@@ -2948,8 +3021,15 @@ export default function BookingFlow() {
                   setPaymentError('');
                   setIsProcessingPayment(true);
                   try {
+                    const payableNow = (() => {
+                      if (formData.serviceType !== 'Outstation') return totalBookingAmount;
+                      const pCharge = Math.max(totalBookingAmount >= 100 ? 40 : 0, Math.round(totalBookingAmount * 0.25));
+                      const lmCharge = Math.max(totalBookingAmount >= 100 ? 40 : 0, Math.round(totalBookingAmount * 0.20));
+                      const sCharge = Math.max(0, totalBookingAmount - pCharge - lmCharge);
+                      return formData.paymentFlowMode === 'TO_PAY' ? pCharge : (pCharge + sCharge);
+                    })();
                     const verified = await openRazorpayCheckout({
-                      amount: totalBookingAmount,
+                      amount: payableNow,
                       name: 'ZyperGo Logistics',
                       description: `Parcel Booking (${formData.vehicle || 'Standard'})${formData.helpersNeeded ? ` + ${formData.helperCount} Helpers` : ''}`,
                       purpose: 'booking',

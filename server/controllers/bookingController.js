@@ -137,6 +137,74 @@ exports.createBooking = async (req, res) => {
       destinationHub: destHubId
     };
 
+    // Structured 3-Charge Payment Flow (PREPAID vs TO_PAY)
+    const rawTotal = Number(bookingData.pricing?.total) || 0;
+    const flowMode = (bookingData.paymentFlow?.payment_mode === 'TO_PAY' || bookingData.payment?.payer === 'Receiver') ? 'TO_PAY' : 'PREPAID';
+    const isOnlinePaid = bookingData.payment?.status === 'Completed' && bookingData.payment?.mode !== 'Cash';
+    const nowTs = new Date();
+
+    if (deliveryMode === 'HUB_RELAY') {
+      const pCharge = bookingData.paymentFlow?.pickup_charge != null
+        ? Number(bookingData.paymentFlow.pickup_charge)
+        : Math.max(rawTotal >= 100 ? 40 : 0, Math.round(rawTotal * 0.25));
+      const lmCharge = bookingData.paymentFlow?.last_mile_charge != null
+        ? Number(bookingData.paymentFlow.last_mile_charge)
+        : Math.max(rawTotal >= 100 ? 40 : 0, Math.round(rawTotal * 0.20));
+      const sCharge = bookingData.paymentFlow?.shipment_charge != null
+        ? Number(bookingData.paymentFlow.shipment_charge)
+        : Math.max(0, rawTotal - pCharge - lmCharge);
+
+      bookingData.paymentFlow = {
+        payment_mode: flowMode,
+        pickup_charge: pCharge,
+        shipment_charge: sCharge,
+        last_mile_charge: lmCharge,
+        pickup_payment: {
+          status: isOnlinePaid ? 'PAID' : 'PENDING',
+          method: isOnlinePaid ? 'ONLINE' : 'NONE',
+          payment_by: 'SENDER',
+          collected_by: isOnlinePaid ? 'ONLINE' : 'NONE',
+          ...(isOnlinePaid ? { collected_at: nowTs } : {})
+        },
+        shipment_payment: flowMode === 'PREPAID'
+          ? {
+              status: isOnlinePaid ? 'PAID' : 'PENDING',
+              method: isOnlinePaid ? 'ONLINE' : 'NONE',
+              payment_by: 'SENDER',
+              collected_by: isOnlinePaid ? 'ONLINE' : 'NONE',
+              ...(isOnlinePaid ? { collected_at: nowTs } : {})
+            }
+          : {
+              status: 'PENDING',
+              method: 'NONE',
+              payment_by: 'RECEIVER',
+              collected_by: 'NONE'
+            },
+        last_mile_payment: {
+          status: 'PENDING',
+          method: 'NONE',
+          payment_by: 'RECEIVER',
+          collected_by: 'NONE'
+        }
+      };
+    } else {
+      bookingData.paymentFlow = {
+        payment_mode: flowMode,
+        pickup_charge: 0,
+        shipment_charge: rawTotal,
+        last_mile_charge: 0,
+        pickup_payment: { status: 'PAID', method: 'ONLINE', payment_by: 'SENDER', collected_by: 'NONE' },
+        shipment_payment: {
+          status: isOnlinePaid ? 'PAID' : 'PENDING',
+          method: isOnlinePaid ? 'ONLINE' : 'NONE',
+          payment_by: flowMode === 'TO_PAY' ? 'RECEIVER' : 'SENDER',
+          collected_by: isOnlinePaid ? 'ONLINE' : 'NONE',
+          ...(isOnlinePaid ? { collected_at: nowTs } : {})
+        },
+        last_mile_payment: { status: 'PAID', method: 'ONLINE', payment_by: 'RECEIVER', collected_by: 'NONE' }
+      };
+    }
+
     // Helper Fee Calculation
     let helperFee = 0;
     if (bookingData.helpers?.needed) {

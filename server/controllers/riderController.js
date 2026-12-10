@@ -1018,3 +1018,92 @@ exports.reserveScheduledJob = async (req, res) => {
     return res.status(500).json({ success: false, error: 'Failed to reserve scheduled job' });
   }
 };
+
+// Confirm Pickup or Delivery Payment Collection (Cash / UPI) with Duplicate Guard
+exports.confirmPaymentCollection = async (req, res) => {
+  try {
+    const { id } = req.params;
+    const { stage, method, riderId } = req.body; // stage: 'PICKUP' | 'DELIVERY', method: 'CASH' | 'UPI'
+    if (!['PICKUP', 'DELIVERY'].includes(stage)) {
+      return res.status(400).json({ success: false, error: 'Invalid payment stage.' });
+    }
+    const cleanMethod = ['CASH', 'UPI'].includes((method || '').toUpperCase()) ? method.toUpperCase() : 'CASH';
+
+    const booking = await Booking.findById(id)
+      .populate('metadata.sourceHub')
+      .populate('metadata.destinationHub');
+    if (!booking) return res.status(404).json({ success: false, error: 'Booking not found.' });
+
+    const pf = booking.paymentFlow || {};
+    const now = new Date();
+    const collectorId = riderId || req.user?.id || undefined;
+
+    if (stage === 'PICKUP') {
+      if (pf.pickup_payment?.status === 'PAID') {
+        return res.status(409).json({ success: false, error: 'Pickup payment has already been confirmed.' });
+      }
+      booking.paymentFlow.pickup_payment = {
+        status: 'PAID',
+        method: cleanMethod,
+        payment_by: 'SENDER',
+        collected_by: 'PICKUP_BOY',
+        collected_by_id: collectorId,
+        collected_at: now
+      };
+      if (pf.payment_mode === 'PREPAID' && pf.shipment_payment?.status !== 'PAID') {
+        booking.paymentFlow.shipment_payment = {
+          status: 'PAID',
+          method: cleanMethod,
+          payment_by: 'SENDER',
+          collected_by: 'PICKUP_BOY',
+          collected_by_id: collectorId,
+          collected_at: now
+        };
+      }
+      if (booking.deliveryMode !== 'HUB_RELAY' && pf.shipment_payment?.status !== 'PAID') {
+        booking.paymentFlow.shipment_payment = {
+          status: 'PAID',
+          method: cleanMethod,
+          payment_by: 'SENDER',
+          collected_by: 'PICKUP_BOY',
+          collected_by_id: collectorId,
+          collected_at: now
+        };
+      }
+    } else {
+      // DELIVERY stage (Destination Boy)
+      const lmAlreadyPaid = pf.last_mile_payment?.status === 'PAID';
+      const shipNeeded = pf.payment_mode === 'TO_PAY' && pf.shipment_payment?.status !== 'PAID';
+      if (lmAlreadyPaid && !shipNeeded) {
+        return res.status(409).json({ success: false, error: 'Delivery payment has already been confirmed.' });
+      }
+      booking.paymentFlow.last_mile_payment = {
+        status: 'PAID',
+        method: cleanMethod,
+        payment_by: 'RECEIVER',
+        collected_by: 'DESTINATION_BOY',
+        collected_by_id: collectorId,
+        collected_at: now
+      };
+      if (pf.payment_mode === 'TO_PAY') {
+        booking.paymentFlow.shipment_payment = {
+          status: 'PAID',
+          method: cleanMethod,
+          payment_by: 'RECEIVER',
+          collected_by: 'DESTINATION_BOY',
+          collected_by_id: collectorId,
+          collected_at: now
+        };
+      }
+      if (booking.payment) {
+        booking.payment.status = 'Completed';
+      }
+    }
+
+    await booking.save();
+    res.status(200).json({ success: true, data: booking, message: `${stage} payment confirmed (${cleanMethod}).` });
+  } catch (error) {
+    console.error('confirmPaymentCollection error:', error);
+    res.status(500).json({ success: false, error: 'Failed to confirm payment.' });
+  }
+};

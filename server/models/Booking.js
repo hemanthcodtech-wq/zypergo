@@ -64,6 +64,36 @@ const bookingSchema = new mongoose.Schema({
     transactionId: { type: String },
     razorpayOrderId: { type: String }
   },
+  paymentFlow: {
+    payment_mode: { type: String, enum: ['PREPAID', 'TO_PAY'], default: 'PREPAID' },
+    pickup_charge: { type: Number, default: 0 },
+    shipment_charge: { type: Number, default: 0 },
+    last_mile_charge: { type: Number, default: 0 },
+    pickup_payment: {
+      status: { type: String, enum: ['PENDING', 'PAID'], default: 'PENDING' },
+      method: { type: String, enum: ['ONLINE', 'CASH', 'UPI', 'NONE'], default: 'NONE' },
+      payment_by: { type: String, enum: ['SENDER', 'RECEIVER'], default: 'SENDER' },
+      collected_by: { type: String, enum: ['ONLINE', 'PICKUP_BOY', 'DESTINATION_BOY', 'NONE'], default: 'NONE' },
+      collected_by_id: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
+      collected_at: { type: Date }
+    },
+    shipment_payment: {
+      status: { type: String, enum: ['PENDING', 'PAID'], default: 'PENDING' },
+      method: { type: String, enum: ['ONLINE', 'CASH', 'UPI', 'NONE'], default: 'NONE' },
+      payment_by: { type: String, enum: ['SENDER', 'RECEIVER'], default: 'SENDER' },
+      collected_by: { type: String, enum: ['ONLINE', 'PICKUP_BOY', 'DESTINATION_BOY', 'NONE'], default: 'NONE' },
+      collected_by_id: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
+      collected_at: { type: Date }
+    },
+    last_mile_payment: {
+      status: { type: String, enum: ['PENDING', 'PAID'], default: 'PENDING' },
+      method: { type: String, enum: ['ONLINE', 'CASH', 'UPI', 'NONE'], default: 'NONE' },
+      payment_by: { type: String, enum: ['SENDER', 'RECEIVER'], default: 'RECEIVER' },
+      collected_by: { type: String, enum: ['ONLINE', 'PICKUP_BOY', 'DESTINATION_BOY', 'NONE'], default: 'NONE' },
+      collected_by_id: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
+      collected_at: { type: Date }
+    }
+  },
   pricing: {
     base: { type: Number, default: 0 },
     distance: { type: Number, default: 0 },

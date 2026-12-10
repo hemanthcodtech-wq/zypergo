@@ -437,6 +437,36 @@ export default function BookingManagement() {
                 </form>
               ) : (
                 <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-sm space-y-2.5 text-xs">
+                  {selectedBooking.paymentFlow && (
+                    <div className="mb-3 p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs space-y-2">
+                      <div className="font-black text-slate-700 uppercase tracking-wider text-[10px]">
+                        3-Charge Payment Flow ({selectedBooking.paymentFlow.payment_mode})
+                      </div>
+                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                        <div className="bg-white p-2 rounded-lg border border-slate-200/80">
+                          <div className="text-[10px] font-bold text-slate-400 uppercase">Pickup (Sender)</div>
+                          <div className="font-bold text-slate-900">₹{selectedBooking.paymentFlow.pickup_charge || 0}</div>
+                          <span className={`inline-block mt-1 px-1.5 py-0.5 rounded text-[9px] font-black uppercase ${selectedBooking.paymentFlow.pickup_payment?.status === 'PAID' ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-700'}`}>
+                            {selectedBooking.paymentFlow.pickup_payment?.status || 'PENDING'} ({selectedBooking.paymentFlow.pickup_payment?.method || 'NONE'})
+                          </span>
+                        </div>
+                        <div className="bg-white p-2 rounded-lg border border-slate-200/80">
+                          <div className="text-[10px] font-bold text-slate-400 uppercase">Shipment ({selectedBooking.paymentFlow.shipment_payment?.payment_by || 'SENDER'})</div>
+                          <div className="font-bold text-slate-900">₹{selectedBooking.paymentFlow.shipment_charge || 0}</div>
+                          <span className={`inline-block mt-1 px-1.5 py-0.5 rounded text-[9px] font-black uppercase ${selectedBooking.paymentFlow.shipment_payment?.status === 'PAID' ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-700'}`}>
+                            {selectedBooking.paymentFlow.shipment_payment?.status || 'PENDING'} ({selectedBooking.paymentFlow.shipment_payment?.method || 'NONE'})
+                          </span>
+                        </div>
+                        <div className="bg-white p-2 rounded-lg border border-slate-200/80">
+                          <div className="text-[10px] font-bold text-slate-400 uppercase">Last-Mile (Receiver)</div>
+                          <div className="font-bold text-slate-900">₹{selectedBooking.paymentFlow.last_mile_charge || 0}</div>
+                          <span className={`inline-block mt-1 px-1.5 py-0.5 rounded text-[9px] font-black uppercase ${selectedBooking.paymentFlow.last_mile_payment?.status === 'PAID' ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-700'}`}>
+                            {selectedBooking.paymentFlow.last_mile_payment?.status || 'PENDING'} ({selectedBooking.paymentFlow.last_mile_payment?.method || 'NONE'})
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+                  )}
                   <div className="flex justify-between items-center pb-2 border-b border-slate-100">
                     <span className="text-slate-500 font-bold">Total Customer Price:</span>
                     <span className="font-black text-slate-900 text-sm">₹{selectedBooking.pricing?.total || 0}</span>
