@@ -56,7 +56,7 @@ function CustomerLayout() {
 
       {/* Mobile App Bottom Navigation Bar */}
       {!isBookingPage && (
-        <nav className="absolute bottom-0 left-0 right-0 bg-white/95 backdrop-blur-md border-t border-slate-100 flex justify-between items-center px-4 pb-4 pt-2.5 z-40 shadow-[0_-10px_25px_rgba(0,0,0,0.05)] rounded-t-3xl">
+        <nav className="absolute bottom-0 left-0 right-0 md:max-w-3xl md:mx-auto md:bottom-3 bg-white/95 backdrop-blur-md border-t md:border border-slate-200/80 flex justify-between items-center px-4 md:px-8 pb-4 md:pb-3 pt-2.5 z-40 shadow-[0_-10px_25px_rgba(0,0,0,0.05)] md:shadow-lg rounded-t-3xl md:rounded-2xl">
         <Link to={`${base}/dashboard`} className={`flex flex-col items-center gap-1 w-1/5 transition-colors ${location.pathname.endsWith('/dashboard') || location.pathname === base || location.pathname === `${base}/` ? 'text-[#0052CC]' : 'text-slate-400 hover:text-slate-600'}`}>
           <Home size={22} className={location.pathname.endsWith('/dashboard') || location.pathname === base || location.pathname === `${base}/` ? 'stroke-[2.5]' : 'stroke-2'} />
           <span className="text-[10px] font-bold">Home</span>
