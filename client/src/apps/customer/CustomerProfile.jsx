@@ -791,7 +791,7 @@ export default function CustomerProfile({ defaultView = null }) {
         </button>
       </div>
 
-      <div className="px-5">
+      <div className="w-full max-w-md md:max-w-4xl mx-auto px-5 pt-2">
         {message && (
           <div className="mt-3 p-2.5 bg-emerald-50 text-emerald-700 rounded-xl text-xs font-bold text-center border border-emerald-200 animate-in fade-in flex items-center justify-center gap-1.5">
             <CheckCircle2 size={14} className="text-emerald-600" />
