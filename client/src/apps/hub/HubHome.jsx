@@ -23,6 +23,7 @@ export default function HubHome() {
   const [targetHubSelection, setTargetHubSelection] = useState({});
   const [actionBusyId, setActionBusyId] = useState(null);
   const [relayNotice, setRelayNotice] = useState('');
+  const [hubEarnings, setHubEarnings] = useState({ balance: 0, totalEarned: 0, adminCommissionDeducted: 0, transactions: [] });
 
   useEffect(() => {
     fetchManifests();
@@ -31,6 +32,11 @@ export default function HubHome() {
   useEffect(() => {
     if (selectedHub?._id) {
       fetchHubRelayOrders(selectedHub._id);
+      api.get(`/hub/${selectedHub._id}/earnings`)
+        .then(r => {
+          if (r.data?.success && r.data?.data) setHubEarnings(r.data.data);
+        })
+        .catch(() => {});
     }
   }, [selectedHub?._id]);
 
@@ -248,6 +254,26 @@ export default function HubHome() {
           </button>
         </div>
       </div>
+
+      {/* Hub Earnings & Admin Commission Summary */}
+      {selectedHub && (
+        <div className="bg-white rounded-xl border border-slate-200/80 shadow-xs p-4 flex flex-wrap items-center justify-between gap-4">
+          <div>
+            <p className="text-[10px] font-black uppercase tracking-wider text-slate-400">Hub Net Wallet Balance</p>
+            <p className="text-2xl font-black text-emerald-700 mt-0.5">₹{Number(hubEarnings.balance || 0).toLocaleString('en-IN')}</p>
+            <p className="text-[11px] font-semibold text-slate-500 mt-0.5">
+              Total Earned: ₹{Number(hubEarnings.totalEarned || 0).toLocaleString('en-IN')} • Admin Commission Deducted: ₹{Number(hubEarnings.adminCommissionDeducted || 0).toLocaleString('en-IN')}
+            </p>
+          </div>
+          {hubEarnings.transactions?.length > 0 && (
+            <div className="text-right">
+              <p className="text-[10px] font-black uppercase text-slate-400">Latest Credit</p>
+              <p className="text-xs font-bold text-slate-800">{hubEarnings.transactions[0].title}</p>
+              <p className="text-xs font-black text-emerald-600">+₹{hubEarnings.transactions[0].netAmount} (Comm: ₹{hubEarnings.transactions[0].commissionAmount})</p>
+            </div>
+          )}
+        </div>
+      )}
 
       {/* Hub Relay Orders & Dispatch Board */}
       {selectedHub && (() => {

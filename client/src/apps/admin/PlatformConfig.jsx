@@ -61,6 +61,16 @@ export default function PlatformConfig() {
   const [referralSaving, setReferralSaving] = useState(false);
   const [referralMsg, setReferralMsg] = useState('');
 
+  const [commissionConfig, setCommissionConfig] = useState({
+    riderCommissionPercent: 20,
+    hubCommissionPercent: 15,
+    originHubSharePercent: 25,
+    linehaulSharePercent: 50,
+    destHubSharePercent: 25
+  });
+  const [commSaving, setCommSaving] = useState(false);
+  const [commMsg, setCommMsg] = useState('');
+
   useEffect(() => {
     api.get('/pricing/admin-additional-services')
       .then(res => {
@@ -87,7 +97,37 @@ export default function PlatformConfig() {
         }
       })
       .catch(() => {});
+
+    api.get('/referrals/commission-config')
+      .then(res => {
+        if (res.data?.success && res.data?.data) {
+          setCommissionConfig({
+            riderCommissionPercent: res.data.data.riderCommissionPercent ?? 20,
+            hubCommissionPercent: res.data.data.hubCommissionPercent ?? 15,
+            originHubSharePercent: res.data.data.originHubSharePercent ?? 25,
+            linehaulSharePercent: res.data.data.linehaulSharePercent ?? 50,
+            destHubSharePercent: res.data.data.destHubSharePercent ?? 25
+          });
+        }
+      })
+      .catch(() => {});
   }, []);
+
+  const handleSaveCommissionConfig = async () => {
+    setCommSaving(true);
+    setCommMsg('');
+    try {
+      const res = await api.put('/referrals/commission-config', commissionConfig);
+      if (res.data?.success) {
+        setCommMsg('Rider & Hub Commission settings saved!');
+      }
+    } catch (err) {
+      setCommMsg(err.response?.data?.error || 'Failed to save commission settings');
+    } finally {
+      setCommSaving(false);
+      setTimeout(() => setCommMsg(''), 4000);
+    }
+  };
 
   const handleSaveReferralConfig = async () => {
     setReferralSaving(true);
@@ -430,6 +470,91 @@ export default function PlatformConfig() {
                   className="w-full px-3 py-2 bg-white border border-slate-300 rounded-lg text-sm font-black text-slate-900 outline-none focus:border-[#0052CC]"
                 />
                 <p className="text-[11px] text-slate-400 mt-1">Maximum reward wallet deduction per parcel</p>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* Rider & Hub Commission Split Configuration */}
+        <div className="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden md:col-span-2">
+          <div className="bg-slate-50 border-b border-slate-200 p-4 font-bold text-slate-700 flex items-center justify-between">
+            <div className="flex items-center gap-2">
+              <DollarSign size={18} className="text-[#006D77]" /> Admin Commission &amp; Hub-Relay Earnings Split (%)
+            </div>
+            <button
+              type="button"
+              onClick={handleSaveCommissionConfig}
+              disabled={commSaving}
+              className="bg-[#006D77] text-white px-4 py-1.5 rounded-lg text-xs font-black hover:bg-[#00585f] transition active:scale-95 disabled:opacity-50 cursor-pointer shadow-xs"
+            >
+              {commSaving ? 'Saving...' : 'Save Commission Split'}
+            </button>
+          </div>
+          <div className="p-6">
+            <p className="text-sm text-slate-500 mb-4">
+              Configure the Admin platform commission deducted from Rider payouts and Hub earnings, plus how Intercity Shipment charges split across Origin Hub, Linehaul, and Destination Hub.
+            </p>
+            {commMsg && (
+              <div className="p-3 rounded-lg mb-4 text-xs font-bold bg-emerald-50 text-emerald-800 border border-emerald-200 flex items-center gap-2">
+                <CheckCircle size={15} />
+                <span>{commMsg}</span>
+              </div>
+            )}
+            <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
+              <div className="p-3 rounded-xl border border-slate-200 bg-slate-50/70">
+                <label className="block text-[11px] font-bold text-slate-600 mb-1">Rider Commission %</label>
+                <input
+                  type="number"
+                  min="0"
+                  max="80"
+                  value={commissionConfig.riderCommissionPercent}
+                  onChange={(e) => setCommissionConfig(p => ({ ...p, riderCommissionPercent: Number(e.target.value) || 0 }))}
+                  className="w-full px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg text-sm font-black outline-none focus:border-[#006D77]"
+                />
+              </div>
+              <div className="p-3 rounded-xl border border-slate-200 bg-slate-50/70">
+                <label className="block text-[11px] font-bold text-slate-600 mb-1">Hub Commission %</label>
+                <input
+                  type="number"
+                  min="0"
+                  max="80"
+                  value={commissionConfig.hubCommissionPercent}
+                  onChange={(e) => setCommissionConfig(p => ({ ...p, hubCommissionPercent: Number(e.target.value) || 0 }))}
+                  className="w-full px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg text-sm font-black outline-none focus:border-[#006D77]"
+                />
+              </div>
+              <div className="p-3 rounded-xl border border-slate-200 bg-slate-50/70">
+                <label className="block text-[11px] font-bold text-slate-600 mb-1">Origin Hub Share %</label>
+                <input
+                  type="number"
+                  min="0"
+                  max="100"
+                  value={commissionConfig.originHubSharePercent}
+                  onChange={(e) => setCommissionConfig(p => ({ ...p, originHubSharePercent: Number(e.target.value) || 0 }))}
+                  className="w-full px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg text-sm font-black outline-none focus:border-[#006D77]"
+                />
+              </div>
+              <div className="p-3 rounded-xl border border-slate-200 bg-slate-50/70">
+                <label className="block text-[11px] font-bold text-slate-600 mb-1">Linehaul Share %</label>
+                <input
+                  type="number"
+                  min="0"
+                  max="100"
+                  value={commissionConfig.linehaulSharePercent}
+                  onChange={(e) => setCommissionConfig(p => ({ ...p, linehaulSharePercent: Number(e.target.value) || 0 }))}
+                  className="w-full px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg text-sm font-black outline-none focus:border-[#006D77]"
+                />
+              </div>
+              <div className="p-3 rounded-xl border border-slate-200 bg-slate-50/70">
+                <label className="block text-[11px] font-bold text-slate-600 mb-1">Dest Hub Share %</label>
+                <input
+                  type="number"
+                  min="0"
+                  max="100"
+                  value={commissionConfig.destHubSharePercent}
+                  onChange={(e) => setCommissionConfig(p => ({ ...p, destHubSharePercent: Number(e.target.value) || 0 }))}
+                  className="w-full px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg text-sm font-black outline-none focus:border-[#006D77]"
+                />
               </div>
             </div>
           </div>

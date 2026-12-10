@@ -38,7 +38,21 @@ const hubSchema = new mongoose.Schema({
   managerId: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
   approvalStatus: { type: String, enum: ['Pending', 'Approved', 'Rejected'], default: 'Approved' },
   rejectionReason: { type: String, default: '' },
-  isActive: { type: Boolean, default: true }
+  isActive: { type: Boolean, default: true },
+  wallet: {
+    balance: { type: Number, default: 0 },
+    totalEarned: { type: Number, default: 0 },
+    adminCommissionDeducted: { type: Number, default: 0 },
+    transactions: [{
+      title: String,
+      grossAmount: Number,
+      commissionAmount: Number,
+      netAmount: Number,
+      type: { type: String, enum: ['credit', 'debit'], default: 'credit' },
+      bookingId: { type: mongoose.Schema.Types.ObjectId, ref: 'Booking' },
+      createdAt: { type: Date, default: Date.now }
+    }]
+  }
 }, { timestamps: true });
 
 module.exports = mongoose.model('Hub', hubSchema);

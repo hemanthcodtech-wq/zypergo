@@ -399,15 +399,37 @@ exports.updateJobStatus = async (req, res) => {
         booking.assignedRider = null;
       }
       
-      // Calculate and credit earnings
-      const estimatedPayout = Math.floor((booking.pricing?.total || 800) * 0.15);
-      
-      await User.findByIdAndUpdate(userId, {
-        $inc: {
-          'riderDetails.earnings.totalEarnings': estimatedPayout,
-          'riderDetails.earnings.walletBalance': estimatedPayout
+      // Calculate Rider Net Payout & Admin Commission from CommissionConfig
+      let estimatedPayout = Math.floor((booking.pricing?.total || 800) * 0.70);
+      try {
+        const { ensureCommissionConfig } = require('../models/CommissionConfig');
+        const commCfg = await ensureCommissionConfig();
+        const riderCommPct = Number(commCfg?.riderCommissionPercent ?? 20);
+        let grossStage = booking.pricing?.total || 300;
+        if (booking.deliveryMode === 'HUB_RELAY') {
+          if (status === 'Source Hub Received') {
+            grossStage = Number(booking.paymentFlow?.pickup_charge) || Math.round((booking.pricing?.total || 300) * 0.15);
+          } else {
+            grossStage = Number(booking.paymentFlow?.last_mile_charge) || Math.round((booking.pricing?.total || 300) * 0.25);
+          }
         }
-      });
+        const adminCut = Math.round(grossStage * (riderCommPct / 100));
+        estimatedPayout = Math.max(0, grossStage - adminCut);
+        if (!booking.commissionSplit) booking.commissionSplit = {};
+        booking.commissionSplit.riderCommission = (Number(booking.commissionSplit.riderCommission) || 0) + adminCut;
+        booking.commissionSplit.totalAdminCommission = (Number(booking.commissionSplit.totalAdminCommission) || 0) + adminCut;
+      } catch (commErr) {
+        console.warn('Commission split calc fallback:', commErr.message);
+      }
+
+      if (userId) {
+        await User.findByIdAndUpdate(userId, {
+          $inc: {
+            'riderDetails.earnings.totalEarnings': estimatedPayout,
+            'riderDetails.earnings.walletBalance': estimatedPayout
+          }
+        });
+      }
     }
 
     await booking.save();

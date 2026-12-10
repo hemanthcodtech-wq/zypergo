@@ -106,3 +106,36 @@ exports.updateReferralConfig = async (req, res) => {
 };
 
 exports.ensureUserReferralCode = ensureUserReferralCode;
+
+exports.getCommissionConfig = async (req, res) => {
+  try {
+    const { ensureCommissionConfig } = require('../models/CommissionConfig');
+    const cfg = await ensureCommissionConfig();
+    res.status(200).json({ success: true, data: cfg });
+  } catch (err) {
+    res.status(500).json({ success: false, error: 'Failed to load commission config' });
+  }
+};
+
+exports.updateCommissionConfig = async (req, res) => {
+  try {
+    const { ensureCommissionConfig } = require('../models/CommissionConfig');
+    const cfg = await ensureCommissionConfig();
+    const {
+      riderCommissionPercent,
+      hubCommissionPercent,
+      originHubSharePercent,
+      linehaulSharePercent,
+      destHubSharePercent
+    } = req.body;
+    if (riderCommissionPercent !== undefined) cfg.riderCommissionPercent = Math.max(0, Math.min(80, Number(riderCommissionPercent) || 0));
+    if (hubCommissionPercent !== undefined) cfg.hubCommissionPercent = Math.max(0, Math.min(80, Number(hubCommissionPercent) || 0));
+    if (originHubSharePercent !== undefined) cfg.originHubSharePercent = Math.max(0, Math.min(100, Number(originHubSharePercent) || 0));
+    if (linehaulSharePercent !== undefined) cfg.linehaulSharePercent = Math.max(0, Math.min(100, Number(linehaulSharePercent) || 0));
+    if (destHubSharePercent !== undefined) cfg.destHubSharePercent = Math.max(0, Math.min(100, Number(destHubSharePercent) || 0));
+    await cfg.save();
+    res.status(200).json({ success: true, data: cfg, message: 'Commission & Hub split settings updated' });
+  } catch (err) {
+    res.status(500).json({ success: false, error: 'Failed to update commission config' });
+  }
+};

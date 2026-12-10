@@ -132,7 +132,16 @@ const bookingSchema = new mongoose.Schema({
     destinationHub: { type: mongoose.Schema.Types.ObjectId, ref: 'Hub' },
     assignedPartner: { type: mongoose.Schema.Types.ObjectId, ref: 'Partner' },
     deliveryType: { type: String },
-    lastMileRequested: { type: Boolean, default: false }
+    lastMileRequested: { type: Boolean, default: false },
+    hubCollectionOnly: { type: Boolean, default: false }
+  },
+  commissionSplit: {
+    riderCommission: { type: Number, default: 0 },
+    hubCommission: { type: Number, default: 0 },
+    totalAdminCommission: { type: Number, default: 0 },
+    originHubNet: { type: Number, default: 0 },
+    destHubNet: { type: Number, default: 0 },
+    linehaulNet: { type: Number, default: 0 }
   },
   assignedRiders: [{
     riderId: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
