@@ -78,7 +78,7 @@ export default function AddressBook() {
         <h1 className="text-xl font-black text-slate-900 mx-auto pr-8">Addresses</h1>
       </div>
 
-      <div className="p-4 space-y-4">
+      <div className="w-full max-w-md md:max-w-4xl mx-auto p-4 space-y-4">
         {loading ? (
           <div className="flex flex-col items-center justify-center py-12 text-slate-400">
             <Loader2 className="animate-spin mb-4" size={32} />

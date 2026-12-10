@@ -64,7 +64,7 @@ export default function CustomerSettings() {
         <h1 className="text-xl font-black text-slate-900 mx-auto pr-8">Settings</h1>
       </div>
 
-      <div className="p-4 space-y-6">
+      <div className="w-full max-w-md md:max-w-4xl mx-auto p-4 space-y-6">
         
         {/* Notifications */}
         <motion.div 

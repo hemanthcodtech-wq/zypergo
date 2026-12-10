@@ -1172,7 +1172,7 @@ export default function BookingFlow() {
 
   return (
     <div className="bg-slate-50 min-h-full flex flex-col font-sans relative">
-      <div className="w-full flex-1 bg-white flex flex-col relative mx-auto">
+      <div className="w-full md:max-w-4xl flex-1 bg-white flex flex-col relative mx-auto md:my-4 md:rounded-2xl md:border md:border-slate-200/80 md:shadow-sm">
       
       {step === 0 && (
         <div 
