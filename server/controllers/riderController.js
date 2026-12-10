@@ -325,6 +325,9 @@ exports.updateJobStatus = async (req, res) => {
 
     // Strict Validations per step
     if (status === 'Picked Up') {
+      if ((booking.paymentFlow?.pickup_charge || 0) > 0 && booking.paymentFlow?.pickup_payment?.status !== 'PAID') {
+        return res.status(400).json({ success: false, error: 'Pickup payment must be confirmed as PAID before starting the ride.' });
+      }
       const expectedOtp = booking.pickupOtp || booking.sender?.pickupOtp || booking.proofOfDelivery?.otp || '1234';
       if (!otp || String(otp).trim() !== String(expectedOtp).trim()) { 
         return res.status(400).json({ success: false, error: `Invalid Pickup OTP. Please check with customer and try again.` });
@@ -334,6 +337,14 @@ exports.updateJobStatus = async (req, res) => {
     }
 
     if (status === 'Delivered') {
+      const lmCharge = Number(booking.paymentFlow?.last_mile_charge) || 0;
+      const isToPay = booking.paymentFlow?.payment_mode === 'TO_PAY';
+      if (lmCharge > 0 && booking.paymentFlow?.last_mile_payment?.status !== 'PAID') {
+        return res.status(400).json({ success: false, error: 'Destination delivery fee must be confirmed as PAID before completing delivery.' });
+      }
+      if (isToPay && (booking.paymentFlow?.shipment_charge || 0) > 0 && booking.paymentFlow?.shipment_payment?.status !== 'PAID') {
+        return res.status(400).json({ success: false, error: 'To-Pay shipment payment must be confirmed as PAID before completing delivery.' });
+      }
       const expectedOtp = booking.proofOfDelivery?.otp || '1234';
       if (otp && String(otp) !== String(expectedOtp)) {
         return res.status(400).json({ success: false, error: `Invalid Delivery OTP. Please check and try again.` });

@@ -540,9 +540,15 @@ export default function RiderTaskFlow({ activeJob, onCompleteJob }) {
                   </div>
                 )}
 
+                {((pf?.pickup_charge || 0) > 0 && pf?.pickup_payment?.status !== 'PAID') && (
+                  <p className="text-[11px] font-bold text-rose-600 bg-rose-50 border border-rose-200 rounded-xl px-3 py-2 mb-3">
+                    Confirm Pickup Payment (Cash / UPI) above before starting the ride.
+                  </p>
+                )}
+
                 <button 
                   onClick={() => updateStatus('Picked Up')} 
-                  disabled={loading}
+                  disabled={loading || ((pf?.pickup_charge || 0) > 0 && pf?.pickup_payment?.status !== 'PAID')}
                   className="w-full bg-gradient-to-r from-[#006D77] to-teal-700 text-white font-black py-4.5 rounded-2xl text-lg shadow-[0_8px_20px_-6px_rgba(0,109,119,0.5)] hover:shadow-[0_12px_25px_-6px_rgba(0,109,119,0.6)] hover:-translate-y-1 transition-all disabled:opacity-50"
                 >
                   Confirm Pickup & Start Trip
@@ -667,9 +673,15 @@ export default function RiderTaskFlow({ activeJob, onCompleteJob }) {
                   </div>
                 )}
 
+                {(!isHubDrop && (((pf?.last_mile_charge || 0) > 0 && pf?.last_mile_payment?.status !== 'PAID') || (pf?.payment_mode === 'TO_PAY' && (pf?.shipment_charge || 0) > 0 && pf?.shipment_payment?.status !== 'PAID'))) && (
+                  <p className="text-[11px] font-bold text-rose-600 bg-rose-50 border border-rose-200 rounded-xl px-3 py-2 mb-3">
+                    Confirm Destination Delivery Payment (Cash / UPI) above before completing delivery.
+                  </p>
+                )}
+
                 <button 
                   onClick={() => updateStatus(isHubDrop ? 'Source Hub Received' : 'Delivered', true)} 
-                  disabled={loading}
+                  disabled={loading || (!isHubDrop && (((pf?.last_mile_charge || 0) > 0 && pf?.last_mile_payment?.status !== 'PAID') || (pf?.payment_mode === 'TO_PAY' && (pf?.shipment_charge || 0) > 0 && pf?.shipment_payment?.status !== 'PAID')))}
                   className="w-full bg-gradient-to-r from-emerald-500 to-green-600 text-white font-black py-4.5 rounded-2xl text-lg flex justify-center items-center gap-2 shadow-[0_8px_20px_-6px_rgba(16,185,129,0.5)] hover:shadow-[0_12px_25px_-6px_rgba(16,185,129,0.6)] hover:-translate-y-1 transition-all disabled:opacity-50 cursor-pointer"
                 >
                   <span>{isHubDrop ? 'DELIVERED TO ORIGIN HUB' : 'DELIVERED PARCEL'}</span> <CheckCircle size={20}/>
