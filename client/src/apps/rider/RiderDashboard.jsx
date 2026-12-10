@@ -594,7 +594,7 @@ export default function RiderDashboard({ user, onLogout, onStatusChange }) {
           </div>
         )}
 
-        <main className="flex-1 w-full max-w-md mx-auto px-4 pt-4 space-y-4">
+        <main className="flex-1 w-full max-w-md md:max-w-4xl mx-auto px-4 pt-4 space-y-4">
           {/* Helper Mode Banner Card */}
           <div className="bg-gradient-to-br from-[#006D77] to-[#004E56] rounded-3xl p-5 text-white shadow-lg relative overflow-hidden">
             <div className="absolute -right-6 -top-6 w-28 h-28 bg-white/10 rounded-full blur-xl pointer-events-none" />

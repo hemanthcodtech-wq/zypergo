@@ -84,7 +84,7 @@ export default function RiderSettings({ user, onLogout }) {
         <img src="/images/logo.png" alt="ZyperGo" className="h-6 w-auto object-contain" />
       </div>
 
-      <div className="max-w-md mx-auto px-4 pt-3.5 space-y-3.5">
+      <div className="max-w-md md:max-w-4xl mx-auto px-4 pt-3.5 space-y-3.5">
         
         {/* App Preferences */}
         <div className="bg-white rounded-2xl border border-slate-100 shadow-xs p-4 space-y-3">

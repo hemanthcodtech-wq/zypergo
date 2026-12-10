@@ -396,7 +396,7 @@ export default function RiderHistory({ user }) {
         </div>
       </div>
 
-      <div className="max-w-md mx-auto px-4 pt-3.5 space-y-3.5">
+      <div className="max-w-md md:max-w-4xl mx-auto px-4 pt-3.5 space-y-3.5">
         
         {/* Success / Error Banners */}
         {actionSuccessNotice && (

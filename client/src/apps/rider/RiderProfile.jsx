@@ -597,7 +597,7 @@ export default function RiderProfile({ user: initialUser, onLogout }) {
           </button>
         </div>
 
-        <div className="max-w-md mx-auto px-4 pt-4 space-y-4">
+        <div className="max-w-md md:max-w-4xl mx-auto px-4 pt-4 space-y-4">
           <form onSubmit={handleSaveProfile} className="space-y-4">
             {/* Profile Photo Upload Inside Edit View */}
             <div className="bg-white rounded-2xl border border-slate-100 shadow-xs p-4 flex items-center gap-4">
@@ -908,7 +908,7 @@ export default function RiderProfile({ user: initialUser, onLogout }) {
         </div>
       </div>
 
-      <div className="max-w-md mx-auto px-4 pt-3.5 space-y-3.5">
+      <div className="max-w-md md:max-w-4xl mx-auto px-4 pt-3.5 space-y-3.5">
         
         {message && (
           <div className="p-2.5 bg-emerald-50 text-emerald-700 rounded-xl text-xs font-bold text-center border border-emerald-200 animate-in fade-in flex items-center justify-center gap-1.5">

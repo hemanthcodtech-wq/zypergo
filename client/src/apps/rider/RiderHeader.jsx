@@ -193,8 +193,8 @@ export default function RiderHeader({ user, onLogout, onShowEarnings, onStatusCh
 
   return (
     <header className="bg-white/95 backdrop-blur-md border-b border-slate-200/80 px-4 py-2.5 z-40 sticky top-0 shadow-xs flex flex-col gap-2 w-full">
-      {/* Top Bar: Logo, Status Pill, Profile Avatar */}
-      <div className="flex items-center justify-between w-full">
+      {/* Top Bar: Logo, Status Pill, Profile Avatar (Mobile only; Desktop uses RiderApp unified header) */}
+      <div className="flex md:hidden items-center justify-between w-full">
         {/* Logo + Mode Badge */}
         <div className="flex items-center gap-2">
           <img 
@@ -326,7 +326,7 @@ export default function RiderHeader({ user, onLogout, onShowEarnings, onStatusCh
       </div>
 
       {/* Online / Offline & Break Controls */}
-      <div className="pt-0.5">
+      <div className="pt-0.5 w-full max-w-md md:max-w-4xl mx-auto">
         {!isOnline && !isOnBreak ? (
           /* Go Online Primary Button */
           <button 

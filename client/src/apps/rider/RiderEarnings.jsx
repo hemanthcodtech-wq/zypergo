@@ -185,7 +185,7 @@ export default function RiderEarnings({ user, onLogout }) {
         </div>
       </div>
 
-      <div className="max-w-md mx-auto px-4 pt-3.5 space-y-3.5">
+      <div className="max-w-md md:max-w-4xl mx-auto px-4 pt-3.5 space-y-3.5">
         
         {/* Main Wallet Card (Full Width, Sleek Dark Gradient) */}
         <div className="bg-gradient-to-br from-slate-900 via-slate-800 to-slate-900 rounded-3xl p-5 text-white shadow-lg relative overflow-hidden border border-slate-800">
