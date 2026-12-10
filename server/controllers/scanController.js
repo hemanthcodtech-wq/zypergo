@@ -233,3 +233,73 @@ exports.getAllScans = async (req, res) => {
     res.status(500).json({ success: false, error: 'Failed to fetch scans.' });
   }
 };
+
+// --- VERIFY HUB WEIGHT & RECALCULATE INTERCITY CHARGE ---
+exports.verifyHubWeight = async (req, res) => {
+  try {
+    const { trackingId, verifiedWeight } = req.body;
+    const weightNum = Number(verifiedWeight);
+    if (!trackingId || isNaN(weightNum) || weightNum <= 0) {
+      return res.status(400).json({ success: false, error: 'Valid trackingId and verifiedWeight (kg) are required.' });
+    }
+
+    const booking = await Booking.findOne({ trackingId: trackingId.trim() });
+    if (!booking) {
+      return res.status(404).json({ success: false, error: 'Parcel not found.' });
+    }
+
+    const { ensureIntercityRateCard, computeIntercityQuote } = require('../models/IntercityRateCard');
+    const card = await ensureIntercityRateCard();
+
+    // Estimate route distance from pickup/drop lat/lng or fallback
+    let distKm = 150;
+    const pLat = booking.pickupLocation?.lat;
+    const pLng = booking.pickupLocation?.lng;
+    const dLat = booking.dropLocation?.lat;
+    const dLng = booking.dropLocation?.lng;
+    if (pLat && pLng && dLat && dLng) {
+      const toRad = (v) => (v * Math.PI) / 180;
+      const dLa = toRad(dLat - pLat);
+      const dLo = toRad(dLng - pLng);
+      const a = Math.sin(dLa / 2) ** 2 + Math.cos(toRad(pLat)) * Math.cos(toRad(dLat)) * Math.sin(dLo / 2) ** 2;
+      distKm = Math.max(10, Math.round(6371 * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a)) * 1.25));
+    }
+
+    const quote = computeIntercityQuote(card, {
+      distanceKm: distKm,
+      actualWeight: weightNum,
+      serviceType: booking.preferences?.speed === 'Express' ? 'Express' : 'Standard'
+    });
+
+    const oldWeight = Number(booking.packageDetails?.weight) || 1;
+    booking.packageDetails = booking.packageDetails || {};
+    booking.packageDetails.weight = weightNum;
+
+    let extraDue = 0;
+    if (booking.paymentFlow && booking.deliveryMode === 'HUB_RELAY') {
+      const oldShipment = Number(booking.paymentFlow.shipment_charge) || 0;
+      if (quote.shipmentCharge > oldShipment) {
+        extraDue = quote.shipmentCharge - oldShipment;
+        booking.paymentFlow.shipment_charge = quote.shipmentCharge;
+        if (booking.paymentFlow.shipment_payment?.status === 'PAID') {
+          // Difference to be collected at destination
+          booking.paymentFlow.shipment_payment.status = 'PENDING';
+          booking.paymentFlow.shipment_payment.payment_by = 'RECEIVER';
+        }
+        booking.pricing.total = (Number(booking.pricing?.total) || 0) + extraDue;
+      }
+    }
+
+    await booking.save();
+    res.status(200).json({
+      success: true,
+      message: extraDue > 0
+        ? `Weight updated (${oldWeight}kg -> ${weightNum}kg). Extra ₹${extraDue} added to Receiver To-Pay.`
+        : `Weight verified at ${weightNum}kg. No extra charge.`,
+      data: { trackingId: booking.trackingId, verifiedWeight: weightNum, extraDue, paymentFlow: booking.paymentFlow }
+    });
+  } catch (error) {
+    console.error('verifyHubWeight error:', error);
+    res.status(500).json({ success: false, error: 'Failed to verify weight.' });
+  }
+};

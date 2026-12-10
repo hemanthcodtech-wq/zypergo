@@ -371,3 +371,47 @@ exports.updateAdditionalServices = async (req, res) => {
     res.status(500).json({ success: false, error: 'Failed to update additional services.' });
   }
 };
+
+// 10. INTERCITY DISTANCE & WEIGHT RATE MATRIX (Public & Admin)
+exports.getIntercityMatrixPublic = async (req, res) => {
+  try {
+    const { ensureIntercityRateCard } = require('../models/IntercityRateCard');
+    const card = await ensureIntercityRateCard();
+    res.status(200).json({ success: true, data: card });
+  } catch (err) {
+    console.error('[Pricing getIntercityMatrixPublic]', err);
+    res.status(500).json({ success: false, error: 'Failed to load intercity rate matrix.' });
+  }
+};
+
+exports.updateIntercityMatrix = async (req, res) => {
+  try {
+    const { ensureIntercityRateCard } = require('../models/IntercityRateCard');
+    const card = await ensureIntercityRateCard();
+    const { slabs, serviceMultipliers, pickupDeliveryBands, volumetricDivisor, gstPercent, gstEnabled } = req.body;
+    if (Array.isArray(slabs) && slabs.length > 0) card.slabs = slabs;
+    if (serviceMultipliers) card.serviceMultipliers = { ...card.serviceMultipliers, ...serviceMultipliers };
+    if (pickupDeliveryBands) card.pickupDeliveryBands = { ...card.pickupDeliveryBands, ...pickupDeliveryBands };
+    if (volumetricDivisor) card.volumetricDivisor = Number(volumetricDivisor) || 5000;
+    if (gstPercent !== undefined) card.gstPercent = Number(gstPercent) || 0;
+    if (gstEnabled !== undefined) card.gstEnabled = Boolean(gstEnabled);
+    card.updatedBy = req.user?.name || 'Super Admin';
+    await card.save();
+    res.status(200).json({ success: true, message: 'Intercity rate matrix updated.', data: card });
+  } catch (err) {
+    console.error('[Pricing updateIntercityMatrix]', err);
+    res.status(500).json({ success: false, error: 'Failed to update intercity rate matrix.' });
+  }
+};
+
+exports.getIntercityQuote = async (req, res) => {
+  try {
+    const { ensureIntercityRateCard, computeIntercityQuote } = require('../models/IntercityRateCard');
+    const card = await ensureIntercityRateCard();
+    const quote = computeIntercityQuote(card, req.body || {});
+    res.status(200).json({ success: true, data: quote });
+  } catch (err) {
+    console.error('[Pricing getIntercityQuote]', err);
+    res.status(500).json({ success: false, error: 'Failed to calculate intercity quote.' });
+  }
+};

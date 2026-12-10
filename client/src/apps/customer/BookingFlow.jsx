@@ -274,6 +274,7 @@ export default function BookingFlow() {
   const [error, setError] = useState('');
   const [bookingResult, setBookingResult] = useState(null);
   const [estimatedFare, setEstimatedFare] = useState(60);
+  const [intercityQuote, setIntercityQuote] = useState(null);
   const [fareBreakdown, setFareBreakdown] = useState(null);
   const [vehicleDetailModal, setVehicleDetailModal] = useState(null);
   const [assignCountdown, setAssignCountdown] = useState(120);
@@ -745,6 +746,22 @@ export default function BookingFlow() {
     const distKm = calcDistanceKm(pickupCoords, dropCoords);
     setEstimatedFare(getVehicleEstimatedPrice(selectedVeh, distKm));
 
+    // If Outstation, fetch live Distance + Weight Intercity Matrix quote
+    if (formData.serviceType === 'Outstation') {
+      api.post('/pricing/intercity-quote', {
+        distanceKm: distKm,
+        actualWeight: parseFloat(formData.weight) || 5,
+        serviceType: formData.intercityServiceType || 'Standard'
+      }).then(res => {
+        if (res.data?.success && res.data?.data) {
+          setIntercityQuote(res.data.data);
+          setEstimatedFare(res.data.data.totalAmount);
+        }
+      }).catch(() => {});
+    } else {
+      setIntercityQuote(null);
+    }
+
     // Fetch estimated fare breakdown from the backend pricing engine when available
     const fetchEstimate = async () => {
       try {
@@ -866,9 +883,9 @@ export default function BookingFlow() {
           if (!isOut) {
             return { payment_mode: flowMode, pickup_charge: 0, shipment_charge: totalBookingAmount, last_mile_charge: 0 };
           }
-          const pCharge = Math.max(totalBookingAmount >= 100 ? 40 : 0, Math.round(totalBookingAmount * 0.25));
-          const lmCharge = Math.max(totalBookingAmount >= 100 ? 40 : 0, Math.round(totalBookingAmount * 0.20));
-          const sCharge = Math.max(0, totalBookingAmount - pCharge - lmCharge);
+          const pCharge = intercityQuote?.pickupCharge ?? Math.max(totalBookingAmount >= 100 ? 40 : 0, Math.round(totalBookingAmount * 0.25));
+          const lmCharge = intercityQuote?.lastMileCharge ?? Math.max(totalBookingAmount >= 100 ? 40 : 0, Math.round(totalBookingAmount * 0.20));
+          const sCharge = intercityQuote?.shipmentCharge ?? Math.max(0, totalBookingAmount - pCharge - lmCharge);
           return { payment_mode: flowMode, pickup_charge: pCharge, shipment_charge: sCharge, last_mile_charge: lmCharge };
         })()
       };
@@ -2898,14 +2915,36 @@ export default function BookingFlow() {
               </div>
 
               {formData.serviceType === 'Outstation' && (() => {
-                const pCharge = Math.max(totalBookingAmount >= 100 ? 40 : 0, Math.round(totalBookingAmount * 0.25));
-                const lmCharge = Math.max(totalBookingAmount >= 100 ? 40 : 0, Math.round(totalBookingAmount * 0.20));
-                const sCharge = Math.max(0, totalBookingAmount - pCharge - lmCharge);
+                const pCharge = intercityQuote?.pickupCharge ?? Math.max(totalBookingAmount >= 100 ? 40 : 0, Math.round(totalBookingAmount * 0.25));
+                const lmCharge = intercityQuote?.lastMileCharge ?? Math.max(totalBookingAmount >= 100 ? 40 : 0, Math.round(totalBookingAmount * 0.20));
+                const sCharge = intercityQuote?.shipmentCharge ?? Math.max(0, totalBookingAmount - pCharge - lmCharge);
                 const isToPay = formData.paymentFlowMode === 'TO_PAY';
                 const senderPays = isToPay ? pCharge : (pCharge + sCharge);
                 const receiverPays = isToPay ? (sCharge + lmCharge) : lmCharge;
                 return (
                   <div className="space-y-2.5">
+                    {/* Service Type (Economy / Standard / Express) */}
+                    <div className="grid grid-cols-3 gap-1.5">
+                      {[
+                        { id: 'Economy', label: 'Economy (1.0x)' },
+                        { id: 'Standard', label: 'Standard (1.15x)' },
+                        { id: 'Express', label: 'Express (1.35x)' }
+                      ].map(svc => {
+                        const active = (formData.intercityServiceType || 'Standard') === svc.id;
+                        return (
+                          <button
+                            key={svc.id}
+                            type="button"
+                            onClick={() => setFormData(prev => ({ ...prev, intercityServiceType: svc.id }))}
+                            className={`py-1.5 px-2 rounded-lg border text-[10px] font-black transition-all cursor-pointer ${
+                              active ? 'bg-[#006D77] text-white border-[#006D77]' : 'bg-white text-slate-600 border-slate-200'
+                            }`}
+                          >
+                            {svc.label}
+                          </button>
+                        );
+                      })}
+                    </div>
                     <div className="grid grid-cols-2 gap-2">
                       <button
                         type="button"
@@ -2929,6 +2968,11 @@ export default function BookingFlow() {
                       </button>
                     </div>
                     <div className="bg-slate-50 p-3 rounded-xl border border-slate-200/80 text-[11px] space-y-1">
+                      {intercityQuote && (
+                        <div className="text-[10px] font-bold text-[#006D77] pb-1 border-b border-slate-200/70">
+                          {intercityQuote.slabLabel} • {intercityQuote.chargeableWeight} kg • ETA: {intercityQuote.eta}
+                        </div>
+                      )}
                       <div className="flex justify-between font-semibold text-slate-600">
                         <span>Pickup Charge (Sender)</span><span>₹{pCharge}</span>
                       </div>
@@ -2944,6 +2988,7 @@ export default function BookingFlow() {
                       <div className="flex justify-between font-bold text-amber-700">
                         <span>Receiver Pays on Delivery</span><span>₹{receiverPays}</span>
                       </div>
+                      <p className="text-[10px] text-slate-400 pt-1">Estimated price — final weight verified at Pickup / Source Hub.</p>
                     </div>
                   </div>
                 );
@@ -2956,9 +3001,9 @@ export default function BookingFlow() {
                  <h3 className="text-3xl font-black text-[#0052CC]">
                    ₹{(() => {
                      if (formData.serviceType !== 'Outstation') return totalBookingAmount;
-                     const pCharge = Math.max(totalBookingAmount >= 100 ? 40 : 0, Math.round(totalBookingAmount * 0.25));
-                     const lmCharge = Math.max(totalBookingAmount >= 100 ? 40 : 0, Math.round(totalBookingAmount * 0.20));
-                     const sCharge = Math.max(0, totalBookingAmount - pCharge - lmCharge);
+                     const pCharge = intercityQuote?.pickupCharge ?? Math.max(totalBookingAmount >= 100 ? 40 : 0, Math.round(totalBookingAmount * 0.25));
+                     const lmCharge = intercityQuote?.lastMileCharge ?? Math.max(totalBookingAmount >= 100 ? 40 : 0, Math.round(totalBookingAmount * 0.20));
+                     const sCharge = intercityQuote?.shipmentCharge ?? Math.max(0, totalBookingAmount - pCharge - lmCharge);
                      return formData.paymentFlowMode === 'TO_PAY' ? pCharge : (pCharge + sCharge);
                    })()}
                  </h3>
@@ -3023,9 +3068,9 @@ export default function BookingFlow() {
                   try {
                     const payableNow = (() => {
                       if (formData.serviceType !== 'Outstation') return totalBookingAmount;
-                      const pCharge = Math.max(totalBookingAmount >= 100 ? 40 : 0, Math.round(totalBookingAmount * 0.25));
-                      const lmCharge = Math.max(totalBookingAmount >= 100 ? 40 : 0, Math.round(totalBookingAmount * 0.20));
-                      const sCharge = Math.max(0, totalBookingAmount - pCharge - lmCharge);
+                      const pCharge = intercityQuote?.pickupCharge ?? Math.max(totalBookingAmount >= 100 ? 40 : 0, Math.round(totalBookingAmount * 0.25));
+                      const lmCharge = intercityQuote?.lastMileCharge ?? Math.max(totalBookingAmount >= 100 ? 40 : 0, Math.round(totalBookingAmount * 0.20));
+                      const sCharge = intercityQuote?.shipmentCharge ?? Math.max(0, totalBookingAmount - pCharge - lmCharge);
                       return formData.paymentFlowMode === 'TO_PAY' ? pCharge : (pCharge + sCharge);
                     })();
                     const verified = await openRazorpayCheckout({

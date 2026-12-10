@@ -21,6 +21,8 @@ export default function HubScan() {
   const [scanType, setScanType] = useState('SourceHubReceive');
   const [parcelCondition, setParcelCondition] = useState('Good');
   const [scanNotes, setScanNotes] = useState('');
+  const [verifiedWeight, setVerifiedWeight] = useState('');
+  const [weightResult, setWeightResult] = useState(null);
   const [scanResult, setScanResult] = useState(null);
   const [scanLoading, setScanLoading] = useState(false);
   const [recentScans, setRecentScans] = useState([]);
@@ -128,6 +130,41 @@ export default function HubScan() {
                 <label className="block text-xs font-black text-slate-500 uppercase tracking-widest mb-2">Notes (Opt)</label>
                 <input type="text" value={scanNotes} onChange={(e) => setScanNotes(e.target.value)} placeholder="e.g. Box dented" className="w-full bg-white text-slate-700 px-4 py-3 rounded-xl border border-slate-200 outline-none focus:border-[#006D77] font-bold"/>
               </div>
+            </div>
+
+            {/* Hub Scale Weight Verification */}
+            <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200/80 space-y-2">
+              <label className="block text-[11px] font-bold text-slate-600 uppercase tracking-wider">Hub Scale Verified Weight (kg) — Optional</label>
+              <div className="flex gap-2">
+                <input
+                  type="number"
+                  step="0.1"
+                  min="0.1"
+                  value={verifiedWeight}
+                  onChange={(e) => setVerifiedWeight(e.target.value)}
+                  placeholder="e.g. 10.5"
+                  className="flex-1 bg-white text-slate-800 px-3 py-2 rounded-lg border border-slate-200 text-xs font-bold outline-none focus:border-[#006D77]"
+                />
+                <button
+                  type="button"
+                  disabled={!scanInput.trim() || !verifiedWeight}
+                  onClick={async () => {
+                    try {
+                      const r = await api.post('/scan/verify-weight', { trackingId: scanInput.trim(), verifiedWeight: Number(verifiedWeight) });
+                      setWeightResult({ ok: true, msg: r.data?.message || 'Weight verified.' });
+                      setVerifiedWeight('');
+                    } catch (err) {
+                      setWeightResult({ ok: false, msg: err.response?.data?.error || 'Failed to verify weight.' });
+                    }
+                  }}
+                  className="px-3.5 py-2 rounded-lg bg-slate-900 text-white text-xs font-bold hover:bg-slate-800 disabled:opacity-40 cursor-pointer"
+                >
+                  Update Weight
+                </button>
+              </div>
+              {weightResult && (
+                <p className={`text-[11px] font-bold ${weightResult.ok ? 'text-emerald-700' : 'text-red-600'}`}>{weightResult.msg}</p>
+              )}
             </div>
           </form>
 

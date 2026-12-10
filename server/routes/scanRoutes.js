@@ -35,4 +35,12 @@ router.get(
   scanController.getAllScans
 );
 
+// Hub Digital Scale Weight Verification & Rate Adjustment
+router.post(
+  '/verify-weight',
+  authorize('SuperAdmin', 'OperationsAdmin', 'OperationsStaff', 'HubManager', 'HubOperator'),
+  logAction('Booking'),
+  scanController.verifyHubWeight
+);
+
 module.exports = router;

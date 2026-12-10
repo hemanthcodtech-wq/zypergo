@@ -9,6 +9,7 @@ import api from '../../api';
 
 const TABS = [
   { id: 'vehicles', label: 'Vehicle Per-Km Pricing', icon: Truck },
+  { id: 'intercity-matrix', label: 'Intercity Rate Matrix', icon: Map },
   { id: 'additional-services', label: 'Additional Services', icon: Package },
   { id: 'rules', label: 'Pricing Rules', icon: Settings },
   { id: 'simulator', label: 'Price Simulator', icon: Calculator },
@@ -78,12 +79,49 @@ export default function FinancePricing() {
   const [savingServices, setSavingServices] = useState(false);
   const [servicesNotice, setServicesNotice] = useState(null);
 
+  // Intercity Distance & Weight Matrix State
+  const [intercityMatrix, setIntercityMatrix] = useState(null);
+  const [matrixLoading, setMatrixLoading] = useState(false);
+  const [savingMatrix, setSavingMatrix] = useState(false);
+  const [matrixNotice, setMatrixNotice] = useState(null);
+
   useEffect(() => {
     if (activeTab === 'vehicles') fetchVehicles();
+    if (activeTab === 'intercity-matrix') fetchIntercityMatrix();
     if (activeTab === 'additional-services') fetchAdditionalServices();
     if (activeTab === 'rules') fetchRules();
     if (activeTab === 'simulator') handleSimulate();
   }, [activeTab]);
+
+  const fetchIntercityMatrix = async () => {
+    setMatrixLoading(true);
+    try {
+      const res = await api.get('/pricing/intercity-matrix');
+      if (res.data?.success) setIntercityMatrix(res.data.data);
+    } catch (err) {
+      console.error('Failed to load intercity matrix:', err);
+    } finally {
+      setMatrixLoading(false);
+    }
+  };
+
+  const handleSaveMatrix = async () => {
+    if (!intercityMatrix) return;
+    setSavingMatrix(true);
+    setMatrixNotice(null);
+    try {
+      const res = await api.put('/pricing/intercity-matrix', intercityMatrix);
+      if (res.data?.success) {
+        setIntercityMatrix(res.data.data);
+        setMatrixNotice({ type: 'success', text: 'Intercity Distance & Weight Matrix saved! Customer & Hub rates updated.' });
+      }
+    } catch (err) {
+      setMatrixNotice({ type: 'error', text: err.response?.data?.error || 'Failed to save intercity matrix.' });
+    } finally {
+      setSavingMatrix(false);
+      setTimeout(() => setMatrixNotice(null), 4000);
+    }
+  };
 
   const fetchAdditionalServices = async () => {
     setAdditionalServicesLoading(true);
@@ -717,6 +755,153 @@ export default function FinancePricing() {
               </div>
             )}
           </div>
+        </div>
+      )}
+
+      {/* ═══ TAB: INTERCITY DISTANCE & WEIGHT RATE MATRIX ═══ */}
+      {activeTab === 'intercity-matrix' && (
+        <div className="space-y-4 animate-in fade-in duration-300">
+          <div className="bg-white p-5 rounded-xl border border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <h2 className="text-lg font-bold text-slate-900">Intercity Distance &amp; Weight Rate Matrix</h2>
+              <p className="text-xs text-slate-500 mt-0.5">Full Admin control over all 10 distance slabs, weight rates, service multipliers, pickup/last-mile charges, and GST.</p>
+            </div>
+            <button
+              onClick={handleSaveMatrix}
+              disabled={savingMatrix || !intercityMatrix}
+              className="bg-[#006D77] hover:bg-[#00585f] text-white px-5 py-2.5 rounded-lg text-xs font-bold flex items-center gap-2 shadow-xs cursor-pointer disabled:opacity-50"
+            >
+              {savingMatrix ? <Loader2 size={14} className="animate-spin" /> : <CheckCircle size={14} />}
+              <span>{savingMatrix ? 'Saving...' : 'Save Rate Matrix'}</span>
+            </button>
+          </div>
+
+          {matrixNotice && (
+            <div className={`p-3 rounded-xl text-xs font-bold border ${matrixNotice.type === 'success' ? 'bg-emerald-50 border-emerald-200 text-emerald-700' : 'bg-red-50 border-red-200 text-red-700'}`}>
+              {matrixNotice.text}
+            </div>
+          )}
+
+          {matrixLoading || !intercityMatrix ? (
+            <div className="bg-white p-10 rounded-xl border border-slate-200 text-center text-xs text-slate-400 font-bold">Loading Intercity Rate Matrix...</div>
+          ) : (
+            <>
+              <div className="bg-white rounded-xl border border-slate-200 overflow-x-auto shadow-xs">
+                <table className="w-full text-left border-collapse text-xs">
+                  <thead>
+                    <tr className="bg-slate-50 border-b border-slate-200 text-[10px] font-black uppercase text-slate-500">
+                      <th className="p-3">Distance Slab</th>
+                      <th className="p-3">ETA</th>
+                      <th className="p-3">Min (≤5 kg) ₹</th>
+                      <th className="p-3">6–10 kg (₹/kg)</th>
+                      <th className="p-3">11–20 kg (₹/kg)</th>
+                      <th className="p-3">21–50 kg (₹/kg)</th>
+                      <th className="p-3">51–100 kg (₹/kg)</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {(intercityMatrix.slabs || []).map((slab, idx) => (
+                      <tr key={idx} className="hover:bg-slate-50/70">
+                        <td className="p-2.5 font-bold text-slate-800 whitespace-nowrap">{slab.label}</td>
+                        <td className="p-2">
+                          <input type="text" value={slab.eta} onChange={e => {
+                            const next = [...intercityMatrix.slabs];
+                            next[idx] = { ...next[idx], eta: e.target.value };
+                            setIntercityMatrix({ ...intercityMatrix, slabs: next });
+                          }} className="w-28 px-2 py-1 border border-slate-200 rounded font-semibold" />
+                        </td>
+                        {['minCharge5Kg', 'rate6to10', 'rate11to20', 'rate21to50', 'rate51to100'].map(field => (
+                          <td key={field} className="p-2">
+                            <input type="number" min="0" value={slab[field]} onChange={e => {
+                              const next = [...intercityMatrix.slabs];
+                              next[idx] = { ...next[idx], [field]: Number(e.target.value) };
+                              setIntercityMatrix({ ...intercityMatrix, slabs: next });
+                            }} className="w-20 px-2 py-1 border border-slate-200 rounded font-bold text-slate-900" />
+                          </td>
+                        ))}
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs">
+                {/* Service Multipliers */}
+                <div className="bg-white p-4 rounded-xl border border-slate-200 space-y-3">
+                  <h3 className="font-bold text-slate-800 uppercase text-[11px] tracking-wider">Service Multipliers</h3>
+                  {['Economy', 'Standard', 'Express'].map(svc => (
+                    <div key={svc} className="flex items-center justify-between gap-2">
+                      <span className="font-semibold text-slate-600">{svc}</span>
+                      <input
+                        type="number" step="0.05" min="0.5"
+                        value={intercityMatrix.serviceMultipliers?.[svc] ?? 1}
+                        onChange={e => setIntercityMatrix({
+                          ...intercityMatrix,
+                          serviceMultipliers: { ...intercityMatrix.serviceMultipliers, [svc]: Number(e.target.value) }
+                        })}
+                        className="w-24 px-2.5 py-1.5 border border-slate-200 rounded-lg font-bold text-right"
+                      />
+                    </div>
+                  ))}
+                </div>
+
+                {/* Pickup & Delivery Charges */}
+                <div className="bg-white p-4 rounded-xl border border-slate-200 space-y-3">
+                  <h3 className="font-bold text-slate-800 uppercase text-[11px] tracking-wider">Pickup &amp; Last-Mile Charges (₹)</h3>
+                  {[
+                    { key: 'within10Km', label: 'Within City (≤ 10 km)' },
+                    { key: 'within20Km', label: '10 – 20 km' },
+                    { key: 'above20Km', label: '> 20 km / Remote' }
+                  ].map(b => (
+                    <div key={b.key} className="flex items-center justify-between gap-2">
+                      <span className="font-semibold text-slate-600">{b.label}</span>
+                      <input
+                        type="number" min="0"
+                        value={intercityMatrix.pickupDeliveryBands?.[b.key] ?? 40}
+                        onChange={e => setIntercityMatrix({
+                          ...intercityMatrix,
+                          pickupDeliveryBands: { ...intercityMatrix.pickupDeliveryBands, [b.key]: Number(e.target.value) }
+                        })}
+                        className="w-24 px-2.5 py-1.5 border border-slate-200 rounded-lg font-bold text-right"
+                      />
+                    </div>
+                  ))}
+                </div>
+
+                {/* Formula & GST */}
+                <div className="bg-white p-4 rounded-xl border border-slate-200 space-y-3">
+                  <h3 className="font-bold text-slate-800 uppercase text-[11px] tracking-wider">Formula &amp; GST Settings</h3>
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-semibold text-slate-600">Volumetric Divisor</span>
+                    <input
+                      type="number" min="1000"
+                      value={intercityMatrix.volumetricDivisor ?? 5000}
+                      onChange={e => setIntercityMatrix({ ...intercityMatrix, volumetricDivisor: Number(e.target.value) })}
+                      className="w-24 px-2.5 py-1.5 border border-slate-200 rounded-lg font-bold text-right"
+                    />
+                  </div>
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-semibold text-slate-600">GST %</span>
+                    <input
+                      type="number" min="0" max="50"
+                      value={intercityMatrix.gstPercent ?? 18}
+                      onChange={e => setIntercityMatrix({ ...intercityMatrix, gstPercent: Number(e.target.value) })}
+                      className="w-24 px-2.5 py-1.5 border border-slate-200 rounded-lg font-bold text-right"
+                    />
+                  </div>
+                  <label className="flex items-center gap-2 font-bold text-slate-700 pt-1 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={intercityMatrix.gstEnabled !== false}
+                      onChange={e => setIntercityMatrix({ ...intercityMatrix, gstEnabled: e.target.checked })}
+                      className="w-4 h-4 accent-[#006D77]"
+                    />
+                    <span>Apply GST on Intercity Shipment</span>
+                  </label>
+                </div>
+              </div>
+            </>
+          )}
         </div>
       )}
 
