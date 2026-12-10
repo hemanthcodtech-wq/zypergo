@@ -528,8 +528,8 @@ export default function TrackingTimeline() {
   };
 
   const handleShare = () => {
-    const url = window.location.href;
-    const text = `Track my ZyperGo parcel live! Tracking ID: ${booking?.trackingId}. Link: ${url}`;
+    const publicTrackUrl = `${window.location.origin}/track/${booking?.trackingId}`;
+    const text = `Track my ZyperGo parcel live! Tracking ID: ${booking?.trackingId}. Open link (no login needed): ${publicTrackUrl}`;
     window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, '_blank');
   };
 

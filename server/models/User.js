@@ -92,6 +92,15 @@ const userSchema = new mongoose.Schema({
       type: Boolean,
       default: false
     },
+    homeLocation: {
+      lat: Number,
+      lng: Number,
+      address: String
+    },
+    onMyWayToHome: {
+      type: Boolean,
+      default: false
+    },
     isOnline: {
       type: Boolean,
       default: false

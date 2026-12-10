@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { Truck, Navigation, CheckCircle2, MapPin, Package, AlertTriangle, Bell, Settings, Phone, Camera, ArrowRight, ShieldCheck, Clock, LayoutDashboard, Wallet, User as UserIcon, Activity, Calendar, Lock } from 'lucide-react';
+import { Truck, Navigation, CheckCircle2, MapPin, Package, AlertTriangle, Bell, Settings, Phone, Camera, ArrowRight, ShieldCheck, Clock, LayoutDashboard, Wallet, User as UserIcon, Activity, Calendar, Lock, Home } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { io } from 'socket.io-client';
 import api from '../../api';
@@ -30,10 +30,73 @@ export default function RiderDashboard({ user, onLogout, onStatusChange }) {
     isOnline: getInitialOnlineState(),
     isOnBreak: user?.riderDetails?.isOnBreak || false,
     isOnShift: getInitialOnlineState(),
-    localAndHubOnly: user?.riderDetails?.localAndHubOnly || false
+    localAndHubOnly: user?.riderDetails?.localAndHubOnly || false,
+    onMyWayToHome: user?.riderDetails?.onMyWayToHome || false,
+    homeLocation: user?.riderDetails?.homeLocation || null
   });
   const [togglingTripPref, setTogglingTripPref] = useState(false);
+  const [settingHomeLoc, setSettingHomeLoc] = useState(false);
   const navigate = useNavigate();
+
+  const handleSetHomeCurrentLocation = () => {
+    if (!navigator.geolocation) {
+      alert('GPS location is not supported on this device.');
+      return;
+    }
+    setSettingHomeLoc(true);
+    navigator.geolocation.getCurrentPosition(
+      async (pos) => {
+        try {
+          const lat = pos.coords.latitude;
+          const lng = pos.coords.longitude;
+          let addr = `${lat.toFixed(4)}, ${lng.toFixed(4)}`;
+          try {
+            const rev = await reverseGeocode(lat, lng);
+            if (rev?.formattedAddress) addr = rev.formattedAddress;
+          } catch {}
+          const homeLoc = { lat, lng, address: addr };
+          const uid = user?._id || user?.id;
+          if (uid) {
+            await api.post('/riders/shift', { userId: uid, homeLocation: homeLoc });
+          }
+          setRiderDetails(prev => ({ ...prev, homeLocation: homeLoc }));
+          if (onStatusChange) onStatusChange({ homeLocation: homeLoc });
+        } catch (err) {
+          console.error('Failed to save home location:', err);
+        } finally {
+          setSettingHomeLoc(false);
+        }
+      },
+      () => {
+        setSettingHomeLoc(false);
+        alert('Please allow GPS location permission to save your Home address.');
+      },
+      { enableHighAccuracy: true, timeout: 10000 }
+    );
+  };
+
+  const handleToggleOnMyWayToHome = async () => {
+    if (togglingTripPref) return;
+    if (!riderDetails.onMyWayToHome && (!riderDetails.homeLocation || riderDetails.homeLocation.lat == null)) {
+      alert('Please tap "Set Current GPS as Home" first when you are at home (or save your home address)!');
+      return;
+    }
+    const nextVal = !riderDetails.onMyWayToHome;
+    setTogglingTripPref(true);
+    try {
+      const uid = user?._id || user?.id;
+      if (uid) {
+        await api.post('/riders/shift', { userId: uid, onMyWayToHome: nextVal });
+      }
+      setRiderDetails(prev => ({ ...prev, onMyWayToHome: nextVal }));
+      if (onStatusChange) onStatusChange({ onMyWayToHome: nextVal });
+      fetchJobs();
+    } catch (e) {
+      console.error('Failed to toggle On My Way to Home:', e);
+    } finally {
+      setTogglingTripPref(false);
+    }
+  };
 
   const handleToggleLocalHubOnly = async () => {
     if (togglingTripPref) return;
@@ -615,6 +678,53 @@ export default function RiderDashboard({ user, onLogout, onStatusChange }) {
         {isOffline && (
           <div className="bg-red-600 text-white text-center py-2 text-sm font-bold flex items-center justify-center gap-2 z-50">
             <AlertTriangle size={16} /> No Internet Connection. Check your network.
+            {/* On My Way to Home Toggle (Rapido-style Home-Route Rides) */}
+            <div className="bg-white/95 backdrop-blur-md px-3.5 py-2.5 rounded-2xl border border-slate-200/80 shadow-2xs space-y-2">
+              <div className="flex items-center justify-between gap-3">
+                <div className="min-w-0 flex items-center gap-2">
+                  <div className={`w-7 h-7 rounded-xl flex items-center justify-center shrink-0 ${riderDetails.onMyWayToHome ? 'bg-emerald-50 text-emerald-600' : 'bg-slate-100 text-slate-500'}`}>
+                    <Home size={14} />
+                  </div>
+                  <div className="min-w-0">
+                    <p className="text-xs font-black text-slate-800 leading-tight">On My Way to Home</p>
+                    <p className="text-[10px] font-bold text-slate-500 truncate">
+                      {riderDetails.homeLocation?.address
+                        ? `Home: ${riderDetails.homeLocation.address.split(',')[0]}`
+                        : 'Save home GPS to get rides towards home'}
+                    </p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={!!riderDetails.onMyWayToHome}
+                  disabled={togglingTripPref}
+                  onClick={handleToggleOnMyWayToHome}
+                  className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 focus:outline-none disabled:opacity-60 ${
+                    riderDetails.onMyWayToHome ? 'bg-emerald-600' : 'bg-slate-300'
+                  }`}
+                >
+                  <span
+                    className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow-sm transition duration-200 ${
+                      riderDetails.onMyWayToHome ? 'translate-x-5' : 'translate-x-0'
+                    }`}
+                  />
+                </button>
+              </div>
+              <div className="flex items-center justify-between pt-1 border-t border-slate-100">
+                <span className="text-[10px] font-semibold text-slate-400">
+                  {riderDetails.onMyWayToHome ? 'Active: Showing rides towards your home' : 'Works for all vehicles'}
+                </span>
+                <button
+                  type="button"
+                  onClick={handleSetHomeCurrentLocation}
+                  disabled={settingHomeLoc}
+                  className="text-[10px] font-black text-[#0052CC] hover:underline cursor-pointer disabled:opacity-50"
+                >
+                  {settingHomeLoc ? 'Saving GPS...' : riderDetails.homeLocation ? 'Update Home GPS' : 'Set Current GPS as Home'}
+                </button>
+              </div>
+            </div>
           </div>
         )}
 
@@ -839,6 +949,53 @@ export default function RiderDashboard({ user, onLogout, onStatusChange }) {
                   }`}
                 />
               </button>
+            </div>
+            {/* On My Way to Home Toggle (Rapido-style Home-Route Rides) */}
+            <div className="bg-white/95 backdrop-blur-md px-3.5 py-2.5 rounded-2xl border border-slate-200/80 shadow-2xs space-y-2">
+              <div className="flex items-center justify-between gap-3">
+                <div className="min-w-0 flex items-center gap-2">
+                  <div className={`w-7 h-7 rounded-xl flex items-center justify-center shrink-0 ${riderDetails.onMyWayToHome ? 'bg-emerald-50 text-emerald-600' : 'bg-slate-100 text-slate-500'}`}>
+                    <Home size={14} />
+                  </div>
+                  <div className="min-w-0">
+                    <p className="text-xs font-black text-slate-800 leading-tight">On My Way to Home</p>
+                    <p className="text-[10px] font-bold text-slate-500 truncate">
+                      {riderDetails.homeLocation?.address
+                        ? `Home: ${riderDetails.homeLocation.address.split(',')[0]}`
+                        : 'Save home GPS to get rides towards home'}
+                    </p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={!!riderDetails.onMyWayToHome}
+                  disabled={togglingTripPref}
+                  onClick={handleToggleOnMyWayToHome}
+                  className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 focus:outline-none disabled:opacity-60 ${
+                    riderDetails.onMyWayToHome ? 'bg-emerald-600' : 'bg-slate-300'
+                  }`}
+                >
+                  <span
+                    className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow-sm transition duration-200 ${
+                      riderDetails.onMyWayToHome ? 'translate-x-5' : 'translate-x-0'
+                    }`}
+                  />
+                </button>
+              </div>
+              <div className="flex items-center justify-between pt-1 border-t border-slate-100">
+                <span className="text-[10px] font-semibold text-slate-400">
+                  {riderDetails.onMyWayToHome ? 'Active: Showing rides towards your home' : 'Works for all vehicles'}
+                </span>
+                <button
+                  type="button"
+                  onClick={handleSetHomeCurrentLocation}
+                  disabled={settingHomeLoc}
+                  className="text-[10px] font-black text-[#0052CC] hover:underline cursor-pointer disabled:opacity-50"
+                >
+                  {settingHomeLoc ? 'Saving GPS...' : riderDetails.homeLocation ? 'Update Home GPS' : 'Set Current GPS as Home'}
+                </button>
+              </div>
             </div>
           </div>
         )}

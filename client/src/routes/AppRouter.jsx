@@ -133,7 +133,7 @@ function AppRouter() {
     }
 
     // 4. If visiting root or public landing pages, default to public portal
-    const isPublicPath = ['/', '/login', '/signup', '/about', '/track', '/contact', '/features', '/cities', '/faq', '/calculate', '/intracity-delivery', '/intercity-delivery', '/how-it-works'].includes(pathname);
+    const isPublicPath = pathname.startsWith('/track') || ['/', '/login', '/signup', '/about', '/contact', '/features', '/cities', '/faq', '/calculate', '/intracity-delivery', '/intercity-delivery', '/how-it-works'].includes(pathname);
     if (isPublicPath) {
       return 'portal';
     }

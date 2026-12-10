@@ -10,7 +10,8 @@ const { upsertHelperAccount } = require('../utils/partnerHelper');
 
 exports.getAvailableJobs = async (req, res) => {
   try {
-    const { userId } = req.query;
+    const { userId, lat, lng } = req.query;
+    let riderUser = null;
     // Only fetch unassigned, active bookings created within the last 15 minutes
     const fifteenMinutesAgo = new Date(Date.now() - 15 * 60 * 1000);
     let query = { 
@@ -25,6 +26,7 @@ exports.getAvailableJobs = async (req, res) => {
     
     if (userId) {
       const user = await User.findById(userId);
+      riderUser = user;
       // Captain is active if isOnline is true and not on break (do not block on legacy isOnShift flag)
       const isOnline = user?.riderDetails?.isOnline && !user?.riderDetails?.isOnBreak;
       if (!isOnline) {
@@ -81,10 +83,50 @@ exports.getAvailableJobs = async (req, res) => {
       }
     }
     
-    const availableJobs = await Booking.find(query)
+    let availableJobs = await Booking.find(query)
       .populate('metadata.sourceHub')
       .populate('metadata.destinationHub')
       .sort({ createdAt: -1 });
+
+    // "On My Way to Home" corridor filtering (works for any vehicle size)
+    if (riderUser?.riderDetails?.onMyWayToHome && riderUser?.riderDetails?.homeLocation?.lat != null && riderUser?.riderDetails?.homeLocation?.lng != null) {
+      const hLat = Number(riderUser.riderDetails.homeLocation.lat);
+      const hLng = Number(riderUser.riderDetails.homeLocation.lng);
+      const rLat = lat != null ? Number(lat) : Number(riderUser.riderDetails?.currentLocation?.lat);
+      const rLng = lng != null ? Number(lng) : Number(riderUser.riderDetails?.currentLocation?.lng);
+
+      const haversineKm = (aLat, aLng, bLat, bLng) => {
+        if (!Number.isFinite(aLat) || !Number.isFinite(aLng) || !Number.isFinite(bLat) || !Number.isFinite(bLng)) return null;
+        const toRad = (v) => (v * Math.PI) / 180;
+        const R = 6371;
+        const dLat = toRad(bLat - aLat);
+        const dLon = toRad(bLng - aLng);
+        const a = Math.sin(dLat / 2) ** 2 + Math.cos(toRad(aLat)) * Math.cos(toRad(bLat)) * Math.sin(dLon / 2) ** 2;
+        return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+      };
+
+      const riderToHomeKm = haversineKm(rLat, rLng, hLat, hLng);
+
+      // Auto-disable if Rider has already reached within 1.5 km of Home
+      if (riderToHomeKm !== null && riderToHomeKm <= 1.5) {
+        riderUser.riderDetails.onMyWayToHome = false;
+        await riderUser.save();
+      } else {
+        availableJobs = availableJobs.filter(job => {
+          const dropTarget = (job.deliveryMode === 'HUB_RELAY' && job.metadata?.sourceHub?.address?.lat != null)
+            ? { lat: job.metadata.sourceHub.address.lat, lng: job.metadata.sourceHub.address.lng }
+            : job.dropLocation;
+          const dropToHomeKm = haversineKm(dropTarget?.lat, dropTarget?.lng, hLat, hLng);
+          if (dropToHomeKm === null) return true;
+          if (dropToHomeKm <= 8) return true;
+          if (riderToHomeKm !== null) {
+            return dropToHomeKm < riderToHomeKm;
+          }
+          return true;
+        });
+      }
+    }
+
     res.status(200).json({ success: true, data: availableJobs });
   } catch (error) {
     console.error('Error fetching available jobs:', error);
@@ -658,7 +700,7 @@ exports.getMe = async (req, res) => {
 
 exports.updateShift = async (req, res) => {
   try {
-    const { userId, isOnline, isOnShift, isOnBreak, hubCheckIn, localAndHubOnly } = req.body;
+    const { userId, isOnline, isOnShift, isOnBreak, hubCheckIn, localAndHubOnly, onMyWayToHome, homeLocation } = req.body;
     
     const user = await User.findById(userId);
     if (!user) return res.status(404).json({ success: false, error: 'User not found' });
@@ -671,6 +713,14 @@ exports.updateShift = async (req, res) => {
     if (isOnShift !== undefined) user.riderDetails.isOnShift = !!isOnShift;
     if (isOnBreak !== undefined) user.riderDetails.isOnBreak = !!isOnBreak;
     if (localAndHubOnly !== undefined) user.riderDetails.localAndHubOnly = !!localAndHubOnly;
+    if (onMyWayToHome !== undefined) user.riderDetails.onMyWayToHome = !!onMyWayToHome;
+    if (homeLocation && homeLocation.lat != null && homeLocation.lng != null) {
+      user.riderDetails.homeLocation = {
+        lat: Number(homeLocation.lat),
+        lng: Number(homeLocation.lng),
+        address: homeLocation.address || 'Saved Home Location'
+      };
+    }
 
     await user.save();
     
