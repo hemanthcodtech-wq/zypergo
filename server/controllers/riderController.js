@@ -1282,3 +1282,165 @@ exports.confirmPaymentCollection = async (req, res) => {
     res.status(500).json({ success: false, error: 'Failed to confirm payment.' });
   }
 };
+
+exports.createDeliveryQr = async (req, res) => {
+  try {
+    const { id } = req.params;
+    const { stage = 'DELIVERY' } = req.body;
+    const booking = await Booking.findById(id);
+    if (!booking) return res.status(404).json({ success: false, error: 'Booking not found' });
+
+    const pf = booking.paymentFlow || {};
+    let amount = 0;
+    if (stage === 'PICKUP') {
+      amount = Number(pf.pickup_charge) || Number(booking.pricing?.total) || 50;
+    } else {
+      amount = (Number(pf.last_mile_charge) || 0) + (pf.payment_mode === 'TO_PAY' ? (Number(pf.shipment_charge) || 0) : 0);
+      if (amount <= 0) amount = Number(booking.pricing?.total) || 50;
+    }
+
+    const keyId = process.env.RAZORPAY_KEY_ID;
+    const keySecret = process.env.RAZORPAY_KEY_SECRET;
+    if (!keyId || !keySecret) {
+      return res.status(500).json({ success: false, error: 'Razorpay credentials not configured on server' });
+    }
+    const authHeader = 'Basic ' + Buffer.from(`${keyId}:${keySecret}`).toString('base64');
+
+    // 1. Try Razorpay Dedicated QR Codes API first
+    try {
+      const qrRes = await fetch('https://api.razorpay.com/v1/payments/qr_codes', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: authHeader },
+        body: JSON.stringify({
+          type: 'upi_qr',
+          name: `ZyperGo #${booking.trackingId}`,
+          usage: 'single_use',
+          fixed_amount: true,
+          payment_amount: Math.round(amount * 100),
+          description: `ZyperGo ${stage} #${booking.trackingId}`
+        })
+      });
+      if (qrRes.ok) {
+        const qrJson = await qrRes.json();
+        return res.status(200).json({
+          success: true,
+          data: {
+            qrId: qrJson.id,
+            qrType: 'qr_code',
+            qrImageUrl: qrJson.image_url,
+            paymentUrl: qrJson.image_url,
+            amount
+          }
+        });
+      }
+    } catch {}
+
+    // 2. Fallback to Razorpay Payment Links API (200 OK verified) rendered as QR
+    const plRes = await fetch('https://api.razorpay.com/v1/payment_links', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: authHeader },
+      body: JSON.stringify({
+        amount: Math.round(amount * 100),
+        currency: 'INR',
+        accept_partial: false,
+        description: `ZyperGo ${stage} Payment - #${booking.trackingId}`,
+        reference_id: `${booking.trackingId}_${stage}_${Date.now()}`.slice(0, 40)
+      })
+    });
+    const plJson = await plRes.json();
+    if (!plRes.ok) {
+      return res.status(400).json({ success: false, error: plJson?.error?.description || 'Failed to generate Razorpay QR' });
+    }
+
+    const shortUrl = plJson.short_url;
+    const qrImageUrl = `https://api.qrserver.com/v1/create-qr-code/?size=260x260&data=${encodeURIComponent(shortUrl)}`;
+
+    res.status(200).json({
+      success: true,
+      data: {
+        qrId: plJson.id,
+        qrType: 'payment_link',
+        qrImageUrl,
+        paymentUrl: shortUrl,
+        amount
+      }
+    });
+  } catch (error) {
+    console.error('createDeliveryQr error:', error);
+    res.status(500).json({ success: false, error: 'Failed to create delivery QR code' });
+  }
+};
+
+exports.checkDeliveryQrStatus = async (req, res) => {
+  try {
+    const { id } = req.params;
+    const { qrId, qrType = 'payment_link', stage = 'DELIVERY', riderId } = req.query;
+    if (!qrId) return res.status(400).json({ success: false, error: 'qrId is required' });
+
+    const keyId = process.env.RAZORPAY_KEY_ID;
+    const keySecret = process.env.RAZORPAY_KEY_SECRET;
+    const authHeader = 'Basic ' + Buffer.from(`${keyId}:${keySecret}`).toString('base64');
+
+    const url = qrType === 'qr_code'
+      ? `https://api.razorpay.com/v1/payments/qr_codes/${qrId}`
+      : `https://api.razorpay.com/v1/payment_links/${qrId}`;
+
+    const rzRes = await fetch(url, { headers: { Authorization: authHeader } });
+    const rzJson = await rzRes.json();
+    if (!rzRes.ok) {
+      return res.status(200).json({ success: true, data: { paid: false, status: 'pending' } });
+    }
+
+    const isPaid = qrType === 'qr_code'
+      ? (Number(rzJson.payments_amount_received) > 0 || rzJson.status === 'closed')
+      : (rzJson.status === 'paid');
+
+    if (!isPaid) {
+      return res.status(200).json({ success: true, data: { paid: false, status: rzJson.status || 'created' } });
+    }
+
+    const booking = await Booking.findById(id);
+    if (!booking) return res.status(404).json({ success: false, error: 'Booking not found' });
+
+    if (!booking.paymentFlow) booking.paymentFlow = {};
+    const now = new Date();
+    const collectorId = riderId || booking.currentRider || booking.assignedRider;
+
+    if (stage === 'PICKUP') {
+      booking.paymentFlow.pickup_payment = {
+        status: 'PAID',
+        method: 'UPI',
+        payment_by: 'SENDER',
+        collected_by: 'PICKUP_BOY',
+        collected_by_id: collectorId,
+        collected_at: now
+      };
+    } else {
+      booking.paymentFlow.last_mile_payment = {
+        status: 'PAID',
+        method: 'UPI',
+        payment_by: 'RECEIVER',
+        collected_by: 'DESTINATION_BOY',
+        collected_by_id: collectorId,
+        collected_at: now
+      };
+      if (booking.paymentFlow.payment_mode === 'TO_PAY') {
+        booking.paymentFlow.shipment_payment = {
+          status: 'PAID',
+          method: 'UPI',
+          payment_by: 'RECEIVER',
+          collected_by: 'DESTINATION_BOY',
+          collected_by_id: collectorId,
+          collected_at: now
+        };
+      }
+      if (booking.payment) booking.payment.status = 'Completed';
+    }
+
+    await booking.save();
+    res.status(200).json({ success: true, data: { paid: true, paymentFlow: booking.paymentFlow } });
+  } catch (error) {
+    console.error('checkDeliveryQrStatus error:', error);
+    res.status(500).json({ success: false, error: 'Failed to check QR payment status' });
+  }
+};

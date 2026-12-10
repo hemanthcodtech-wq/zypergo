@@ -11,6 +11,8 @@ router.post('/jobs/:id/update-status', riderController.updateJobStatus);
 router.post('/jobs/:id/transhipment', riderController.handleTranshipment);
 router.post('/jobs/:id/accept-handover', riderController.acceptHandover);
 router.post('/jobs/:id/confirm-payment', riderController.confirmPaymentCollection);
+router.post('/jobs/:id/create-qr', riderController.createDeliveryQr);
+router.get('/jobs/:id/qr-status', riderController.checkDeliveryQrStatus);
 
 router.post('/jobs/:id/verify-otp', riderController.verifyOtp);
 router.post('/shift', riderController.updateShift);

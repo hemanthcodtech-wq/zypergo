@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { Navigation, MapPin, Camera, Key, CheckCircle, Package, ArrowRight, Upload, XCircle, ScanBarcode, Banknote, Phone, CreditCard, FileText } from 'lucide-react';
+import React, { useState, useEffect } from 'react';
+import { Navigation, MapPin, Camera, Key, CheckCircle, Package, ArrowRight, Upload, XCircle, ScanBarcode, Banknote, Phone, CreditCard, FileText, QrCode, X, Loader2 } from 'lucide-react';
 import api from '../../api';
 import { openTurnByTurnNavigation } from '../../utils/navigationHelper';
 
@@ -29,8 +29,52 @@ export default function RiderTaskFlow({ activeJob, onCompleteJob }) {
   const [photoCaptured, setPhotoCaptured] = useState(false);
   const [paymentFlowState, setPaymentFlowState] = useState(activeJob?.paymentFlow || null);
   const [confirmingPay, setConfirmingPay] = useState(false);
+  const [qrModal, setQrModal] = useState(null);
+  const [qrLoading, setQrLoading] = useState(false);
 
   const pf = paymentFlowState || activeJob?.paymentFlow;
+
+  const handleOpenQrModal = async (stage) => {
+    if (qrLoading || !activeJob?._id) return;
+    setQrLoading(true);
+    try {
+      const res = await api.post(`/rider/jobs/${activeJob._id}/create-qr`, { stage });
+      if (res.data?.success && res.data?.data) {
+        setQrModal({ ...res.data.data, stage, paid: false });
+      } else {
+        alert(res.data?.error || 'Could not generate QR Code');
+      }
+    } catch (err) {
+      alert(err.response?.data?.error || 'Failed to generate Razorpay QR Code');
+    } finally {
+      setQrLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    if (!qrModal || qrModal.paid || !activeJob?._id) return;
+    const savedUser = JSON.parse(localStorage.getItem('zypergo_user') || '{}');
+    const riderId = savedUser._id || savedUser.id || '';
+    const timer = setInterval(async () => {
+      try {
+        const res = await api.get(`/rider/jobs/${activeJob._id}/qr-status`, {
+          params: {
+            qrId: qrModal.qrId,
+            qrType: qrModal.qrType,
+            stage: qrModal.stage,
+            riderId
+          }
+        });
+        if (res.data?.success && res.data?.data?.paid) {
+          if (res.data.data.paymentFlow) {
+            setPaymentFlowState(res.data.data.paymentFlow);
+          }
+          setQrModal(prev => prev ? { ...prev, paid: true } : prev);
+        }
+      } catch {}
+    }, 3000);
+    return () => clearInterval(timer);
+  }, [qrModal, activeJob?._id]);
 
   const handleConfirmPayment = async (stage, method) => {
     if (confirmingPay) return;
@@ -310,12 +354,12 @@ export default function RiderTaskFlow({ activeJob, onCompleteJob }) {
                               <CheckCircle size={12} /> Paid ({pf.pickup_payment.method})
                             </div>
                           ) : (
-                            <div className="flex gap-2">
+                            <div className="flex gap-1.5">
                               <button type="button" disabled={confirmingPay} onClick={() => handleConfirmPayment('PICKUP', 'CASH')} className="flex-1 py-1.5 rounded-lg bg-emerald-600 text-white font-bold text-[11px] cursor-pointer disabled:opacity-50">
-                                Confirm Cash Paid
+                                Cash Paid
                               </button>
-                              <button type="button" disabled={confirmingPay} onClick={() => handleConfirmPayment('PICKUP', 'UPI')} className="flex-1 py-1.5 rounded-lg bg-blue-600 text-white font-bold text-[11px] cursor-pointer disabled:opacity-50">
-                                Confirm UPI Paid
+                              <button type="button" disabled={confirmingPay || qrLoading} onClick={() => handleOpenQrModal('PICKUP')} className="flex-1 py-1.5 rounded-lg bg-[#0052CC] text-white font-bold text-[11px] flex items-center justify-center gap-1 cursor-pointer disabled:opacity-50">
+                                <QrCode size={12} /> {qrLoading ? 'Loading...' : 'Show QR'}
                               </button>
                             </div>
                           )}
@@ -335,12 +379,12 @@ export default function RiderTaskFlow({ activeJob, onCompleteJob }) {
                               <CheckCircle size={12} /> Paid ({pf.last_mile_payment.method})
                             </div>
                           ) : (
-                            <div className="flex gap-2">
+                            <div className="flex gap-1.5">
                               <button type="button" disabled={confirmingPay} onClick={() => handleConfirmPayment('DELIVERY', 'CASH')} className="flex-1 py-1.5 rounded-lg bg-emerald-600 text-white font-bold text-[11px] cursor-pointer disabled:opacity-50">
-                                Confirm Cash Paid
+                                Cash Paid
                               </button>
-                              <button type="button" disabled={confirmingPay} onClick={() => handleConfirmPayment('DELIVERY', 'UPI')} className="flex-1 py-1.5 rounded-lg bg-blue-600 text-white font-bold text-[11px] cursor-pointer disabled:opacity-50">
-                                Confirm UPI Paid
+                              <button type="button" disabled={confirmingPay || qrLoading} onClick={() => handleOpenQrModal('DELIVERY')} className="flex-1 py-1.5 rounded-lg bg-[#0052CC] text-white font-bold text-[11px] flex items-center justify-center gap-1 cursor-pointer disabled:opacity-50">
+                                <QrCode size={12} /> {qrLoading ? 'Loading...' : 'Show Payment QR'}
                               </button>
                             </div>
                           )}
@@ -796,6 +840,52 @@ export default function RiderTaskFlow({ activeJob, onCompleteJob }) {
                 {loading ? 'Submitting...' : `Submit & ${exceptionType === 'Cancelled' ? 'Cancel Job' : 'Mark Failed'}`}
               </button>
             </div>
+          </div>
+        </div>
+      )}
+      {/* Dynamic Razorpay Payment QR Modal (Auto-verifies every 3s) */}
+      {qrModal && (
+        <div className="fixed inset-0 bg-slate-900/75 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+          <div className="bg-white rounded-3xl p-5 w-full max-w-xs text-center shadow-2xl border border-slate-100 space-y-4">
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-black uppercase tracking-wider text-[#0052CC]">ZyperGo UPI / QR Pay</span>
+              <button type="button" onClick={() => setQrModal(null)} className="p-1 rounded-full bg-slate-100 text-slate-500 cursor-pointer">
+                <X size={16} />
+              </button>
+            </div>
+
+            <div>
+              <p className="text-[11px] font-bold text-slate-500 uppercase">Amount to Collect</p>
+              <p className="text-3xl font-black text-slate-900 mt-0.5">₹{qrModal.amount}</p>
+            </div>
+
+            {qrModal.paid ? (
+              <div className="py-6 space-y-2 bg-emerald-50 rounded-2xl border border-emerald-200">
+                <CheckCircle size={48} className="text-emerald-600 mx-auto" />
+                <p className="text-sm font-black text-emerald-900">Payment Received!</p>
+                <p className="text-[11px] font-semibold text-emerald-700">₹{qrModal.amount} verified via Razorpay</p>
+              </div>
+            ) : (
+              <div className="space-y-3">
+                <div className="bg-white p-3 rounded-2xl border-2 border-[#0052CC]/20 inline-block shadow-xs">
+                  <img src={qrModal.qrImageUrl} alt="Razorpay Payment QR" className="w-52 h-52 object-contain mx-auto" />
+                </div>
+                <div className="flex items-center justify-center gap-1.5 text-[11px] font-bold text-slate-500">
+                  <Loader2 size={13} className="animate-spin text-[#0052CC]" />
+                  <span>Ask customer to scan &amp; pay • Auto-verifying...</span>
+                </div>
+              </div>
+            )}
+
+            <button
+              type="button"
+              onClick={() => setQrModal(null)}
+              className={`w-full py-3 rounded-xl font-black text-xs cursor-pointer ${
+                qrModal.paid ? 'bg-emerald-600 text-white' : 'bg-slate-100 text-slate-700'
+              }`}
+            >
+              {qrModal.paid ? 'Done — Continue Ride' : 'Close'}
+            </button>
           </div>
         </div>
       )}
