@@ -530,6 +530,9 @@ export default function BookingFlow() {
     receiverName: '',
     receiverPhone: '',
     weight: '',
+    lengthCm: '',
+    widthCm: '',
+    heightCm: '',
     parcelType: '',
     fragile: false,
     cashOnDelivery: false,
@@ -751,6 +754,9 @@ export default function BookingFlow() {
       api.post('/pricing/intercity-quote', {
         distanceKm: distKm,
         actualWeight: parseFloat(formData.weight) || 5,
+        lengthCm: parseFloat(formData.lengthCm) || 0,
+        widthCm: parseFloat(formData.widthCm) || 0,
+        heightCm: parseFloat(formData.heightCm) || 0,
         serviceType: formData.intercityServiceType || 'Standard'
       }).then(res => {
         if (res.data?.success && res.data?.data) {
@@ -769,7 +775,7 @@ export default function BookingFlow() {
           originCity: (formData.pickupAddress || '').split(',')[0]?.trim() || 'Unknown',
           destCity: (formData.dropAddress || '').split(',')[0]?.trim() || 'Unknown',
           distanceKm: distKm,
-          actualWeight: parseInt(formData.weight) || 5,
+          actualWeight: parseFloat(formData.weight) || 5,
           category: formData.parcelType || 'General Parcel',
           speed: 'Standard'
         };
@@ -786,7 +792,7 @@ export default function BookingFlow() {
     if (formData.dropAddress) {
       fetchEstimate();
     }
-  }, [formData.weight, formData.parcelType, formData.vehicle, formData.pickupAddress, formData.dropAddress, pickupCoords, dropCoords]);
+  }, [formData.weight, formData.lengthCm, formData.widthCm, formData.heightCm, formData.serviceType, formData.intercityServiceType, formData.parcelType, formData.vehicle, formData.pickupAddress, formData.dropAddress, pickupCoords, dropCoords]);
 
   const submitBooking = async (paymentDetails = null) => {
     setError('');
@@ -827,7 +833,14 @@ export default function BookingFlow() {
         },
         packageDetails: {
           category: formData.parcelType || 'General Parcel', 
-          weight: parseInt(formData.weight) || 5, 
+          weight: parseFloat(formData.weight) || 5, 
+          ...(formData.serviceType === 'Outstation' && (parseFloat(formData.lengthCm) > 0 || parseFloat(formData.widthCm) > 0 || parseFloat(formData.heightCm) > 0) ? {
+            dimensions: {
+              length: parseFloat(formData.lengthCm) || 0,
+              width: parseFloat(formData.widthCm) || 0,
+              height: parseFloat(formData.heightCm) || 0
+            }
+          } : {}),
           fragile: formData.fragile,
           value: 0,
           description: `Packaging: ${formData.securePackaging ? 'Secure' : 'Standard'}`,
@@ -1395,25 +1408,47 @@ export default function BookingFlow() {
 
             {/* Parcel Details */}
             <h3 className="text-sm font-black text-slate-900 mb-3">Parcel Details</h3>
-            <div className="flex gap-4 mb-6">
+            <div className="flex gap-4 mb-4">
               <div className="flex-1">
-                <label className="block text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-1">Weight</label>
-                <div className="relative border border-slate-200 rounded-xl px-4 py-3 shadow-sm bg-slate-50">
-                  <select name="weight" value={formData.weight} onChange={handleChange} className={`w-full bg-transparent font-bold text-sm outline-none appearance-none pr-6 ${!formData.weight ? 'text-slate-400' : 'text-slate-800'}`}>
-                    <option value="" disabled hidden>Select</option>
-                    <option value="1 kg" className="text-slate-800">1 kg (Document)</option>
-                    <option value="5 kg" className="text-slate-800">Up to 5 kg (Small)</option>
-                    <option value="20 kg" className="text-slate-800">Up to 20 kg (Scooter)</option>
-                    <option value="90 kg" className="text-slate-800">Up to 90 kg (Mini 3W)</option>
-                    <option value="500 kg" className="text-slate-800">Up to 500 kg (3 Wheeler)</option>
-                    <option value="750 kg" className="text-slate-800">Up to 750 kg (Tata Ace)</option>
-                    <option value="1200 kg" className="text-slate-800">Up to 1200 kg (Pickup 8ft)</option>
-                    <option value="1700 kg" className="text-slate-800">Up to 1700 kg (Pickup 9ft)</option>
-                    <option value="3500 kg" className="text-slate-800">Up to 3500 kg (14ft)</option>
-                    <option value="6000 kg" className="text-slate-800">Up to 6000 kg (17ft)</option>
-                  </select>
-                  <ChevronDown size={16} className="absolute right-4 top-1/2 -translate-y-1/2 text-slate-400" />
-                </div>
+                {formData.serviceType === 'Outstation' ? (
+                  <>
+                    <label className="block text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-1">Exact Weight (kg)</label>
+                    <div className="relative border border-slate-200 rounded-xl px-4 py-3 shadow-sm bg-slate-50 flex items-center">
+                      <input
+                        type="number"
+                        name="weight"
+                        min="0.5"
+                        max="500"
+                        step="0.5"
+                        value={formData.weight ? String(parseFloat(formData.weight) || '') : ''}
+                        onChange={handleChange}
+                        placeholder="e.g. 8"
+                        className="w-full bg-transparent font-bold text-sm text-slate-800 outline-none pr-8"
+                      />
+                      <span className="absolute right-4 text-xs font-extrabold text-slate-400">kg</span>
+                    </div>
+                  </>
+                ) : (
+                  <>
+                    <label className="block text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-1">Weight</label>
+                    <div className="relative border border-slate-200 rounded-xl px-4 py-3 shadow-sm bg-slate-50">
+                      <select name="weight" value={formData.weight} onChange={handleChange} className={`w-full bg-transparent font-bold text-sm outline-none appearance-none pr-6 ${!formData.weight ? 'text-slate-400' : 'text-slate-800'}`}>
+                        <option value="" disabled hidden>Select</option>
+                        <option value="1 kg" className="text-slate-800">1 kg (Document)</option>
+                        <option value="5 kg" className="text-slate-800">Up to 5 kg (Small)</option>
+                        <option value="20 kg" className="text-slate-800">Up to 20 kg (Scooter)</option>
+                        <option value="90 kg" className="text-slate-800">Up to 90 kg (Mini 3W)</option>
+                        <option value="500 kg" className="text-slate-800">Up to 500 kg (3 Wheeler)</option>
+                        <option value="750 kg" className="text-slate-800">Up to 750 kg (Tata Ace)</option>
+                        <option value="1200 kg" className="text-slate-800">Up to 1200 kg (Pickup 8ft)</option>
+                        <option value="1700 kg" className="text-slate-800">Up to 1700 kg (Pickup 9ft)</option>
+                        <option value="3500 kg" className="text-slate-800">Up to 3500 kg (14ft)</option>
+                        <option value="6000 kg" className="text-slate-800">Up to 6000 kg (17ft)</option>
+                      </select>
+                      <ChevronDown size={16} className="absolute right-4 top-1/2 -translate-y-1/2 text-slate-400" />
+                    </div>
+                  </>
+                )}
               </div>
               <div className="flex-1">
                 <label className="block text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-1">Parcel Type</label>
@@ -1435,6 +1470,70 @@ export default function BookingFlow() {
                 </div>
               </div>
             </div>
+
+            {formData.serviceType === 'Outstation' && (
+              <div className="mb-6 bg-slate-50 border border-slate-200/80 rounded-2xl p-3.5">
+                <div className="flex flex-wrap items-center justify-between gap-2 mb-2.5">
+                  <span className="text-[10px] font-bold text-slate-500 uppercase tracking-widest">Quick Weight</span>
+                  <div className="flex flex-wrap gap-1.5">
+                    {['1', '5', '10', '20', '50'].map((kg) => (
+                      <button
+                        key={kg}
+                        type="button"
+                        onClick={() => setFormData(prev => ({ ...prev, weight: kg }))}
+                        className={`px-2.5 py-1 rounded-lg text-[11px] font-bold border transition-colors cursor-pointer ${
+                          String(parseFloat(formData.weight) || '') === kg
+                            ? 'bg-[#0052CC] text-white border-[#0052CC]'
+                            : 'bg-white text-slate-600 border-slate-200 hover:border-blue-300'
+                        }`}
+                      >
+                        {kg} kg
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="pt-2.5 border-t border-slate-200/70">
+                  <div className="flex items-center justify-between mb-1.5">
+                    <span className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">Box Dimensions (Optional — Volumetric Weight)</span>
+                    {(Number(formData.lengthCm) > 0 && Number(formData.widthCm) > 0 && Number(formData.heightCm) > 0) && (
+                      <span className="text-[11px] font-black text-[#0052CC]">
+                        Vol: {((Number(formData.lengthCm) * Number(formData.widthCm) * Number(formData.heightCm)) / 5000).toFixed(2)} kg
+                      </span>
+                    )}
+                  </div>
+                  <div className="grid grid-cols-3 gap-2">
+                    <input
+                      type="number"
+                      name="lengthCm"
+                      min="0"
+                      value={formData.lengthCm}
+                      onChange={handleChange}
+                      placeholder="L (cm)"
+                      className="bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold text-slate-800 outline-none focus:border-blue-400"
+                    />
+                    <input
+                      type="number"
+                      name="widthCm"
+                      min="0"
+                      value={formData.widthCm}
+                      onChange={handleChange}
+                      placeholder="W (cm)"
+                      className="bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold text-slate-800 outline-none focus:border-blue-400"
+                    />
+                    <input
+                      type="number"
+                      name="heightCm"
+                      min="0"
+                      value={formData.heightCm}
+                      onChange={handleChange}
+                      placeholder="H (cm)"
+                      className="bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold text-slate-800 outline-none focus:border-blue-400"
+                    />
+                  </div>
+                </div>
+              </div>
+            )}
 
             {/* Additional Services */}
             <h3 className="text-sm font-black text-slate-900 mb-3">Additional Services</h3>
