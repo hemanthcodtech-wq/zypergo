@@ -19,11 +19,14 @@ import CustomerNotifications from './customer/CustomerNotifications';
 import OrderDetails from './customer/OrderDetails';
 import ReferAndEarn from './customer/ReferAndEarn';
 import MobileDeviceFrame from '../components/common/MobileDeviceFrame';
+import { ZYPERGO_LOGO } from '../assets/logoDataUri';
 
 function CustomerLayout() {
   const location = useLocation();
   const navigate = useNavigate();
   const [user, setUser] = useState({ name: 'Customer User', role: 'Customer' });
+  const [locationLabel, setLocationLabel] = useState('Hyderabad');
+  const [unreadNotifCount, setUnreadNotifCount] = useState(0);
 
   const isCustomerPrefix = location.pathname.startsWith('/customer');
   const base = isCustomerPrefix ? '/customer' : '';
@@ -34,7 +37,30 @@ function CustomerLayout() {
     if (userData) {
       setUser(JSON.parse(userData));
     }
-  }, []);
+    const syncHeaderMeta = () => {
+      try {
+        const savedLoc = localStorage.getItem('zypergo_customer_location');
+        if (savedLoc) {
+          const parsed = JSON.parse(savedLoc);
+          if (parsed?.address) {
+            setLocationLabel(parsed.address.split(',')[0].trim());
+          }
+        }
+        const storedNotifs = localStorage.getItem('zypergo_customer_notifications');
+        if (storedNotifs) {
+          const parsedNotifs = JSON.parse(storedNotifs);
+          setUnreadNotifCount(Array.isArray(parsedNotifs) ? parsedNotifs.filter((n) => n.unread).length : 0);
+        }
+      } catch {}
+    };
+    syncHeaderMeta();
+    window.addEventListener('zypergo_customer_notifications_changed', syncHeaderMeta);
+    window.addEventListener('storage', syncHeaderMeta);
+    return () => {
+      window.removeEventListener('zypergo_customer_notifications_changed', syncHeaderMeta);
+      window.removeEventListener('storage', syncHeaderMeta);
+    };
+  }, [location.pathname]);
 
   const handleLogout = () => {
     localStorage.removeItem('zypergo_token');
@@ -49,64 +75,98 @@ function CustomerLayout() {
       className="w-full h-full flex flex-col bg-[#F8FAFC] font-sans relative overflow-hidden"
     >
       
-      {/* Desktop Top Navigation Header */}
+      {/* Desktop Top Navigation Header (Unified with Logo & Actions) */}
       {!isBookingPage && (
-        <header className="hidden md:flex items-center justify-center gap-3 bg-white/95 backdrop-blur-md border-b border-slate-200/80 px-6 py-2.5 z-40 shrink-0 shadow-2xs">
-          <Link
-            to={`${base}/dashboard`}
-            className={`flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-bold transition-colors ${
-              location.pathname.endsWith('/dashboard') || location.pathname === base || location.pathname === `${base}/`
-                ? 'bg-blue-50 text-[#0052CC]'
-                : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
-            }`}
-          >
-            <Home size={18} strokeWidth={2.2} />
-            <span>Home</span>
+        <header className="hidden md:flex items-center justify-between bg-white border-b border-slate-200/80 px-6 lg:px-10 py-2.5 z-40 shrink-0 shadow-xs">
+          <Link to={`${base}/dashboard`} className="flex items-center shrink-0">
+            <img
+              src={ZYPERGO_LOGO}
+              alt="ZyperGo"
+              className="h-8 w-auto max-w-[120px] object-contain cursor-pointer transition-transform active:scale-95"
+            />
           </Link>
 
-          <Link
-            to={`${base}/shipments`}
-            className={`flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-bold transition-colors ${
-              location.pathname.includes('/shipments')
-                ? 'bg-blue-50 text-[#0052CC]'
-                : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
-            }`}
-          >
-            <Package size={18} strokeWidth={2.2} />
-            <span>Orders</span>
-          </Link>
+          <nav className="flex items-center gap-2 lg:gap-3">
+            <Link
+              to={`${base}/dashboard`}
+              className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-sm font-bold transition-colors ${
+                location.pathname.endsWith('/dashboard') || location.pathname === base || location.pathname === `${base}/`
+                  ? 'bg-blue-50 text-[#0052CC]'
+                  : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+              }`}
+            >
+              <Home size={18} strokeWidth={2.2} />
+              <span>Home</span>
+            </Link>
 
-          <Link
-            to={`${base}/booking`}
-            className="flex items-center gap-1.5 px-5 py-2 rounded-xl text-sm font-bold bg-[#0052CC] hover:bg-[#0047cc] text-white shadow-sm transition-all active:scale-95"
-          >
-            <Plus size={18} strokeWidth={2.6} />
-            <span>Book</span>
-          </Link>
+            <Link
+              to={`${base}/shipments`}
+              className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-sm font-bold transition-colors ${
+                location.pathname.includes('/shipments')
+                  ? 'bg-blue-50 text-[#0052CC]'
+                  : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+              }`}
+            >
+              <Package size={18} strokeWidth={2.2} />
+              <span>Orders</span>
+            </Link>
 
-          <Link
-            to={`${base}/track`}
-            className={`flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-bold transition-colors ${
-              location.pathname.includes('/track')
-                ? 'bg-blue-50 text-[#0052CC]'
-                : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
-            }`}
-          >
-            <MapPin size={18} strokeWidth={2.2} />
-            <span>Track</span>
-          </Link>
+            <Link
+              to={`${base}/booking`}
+              className="flex items-center gap-1.5 px-4 py-2 rounded-xl text-sm font-bold bg-[#0052CC] hover:bg-[#0047cc] text-white shadow-sm transition-all active:scale-95"
+            >
+              <Plus size={18} strokeWidth={2.6} />
+              <span>Book</span>
+            </Link>
 
-          <Link
-            to={`${base}/profile`}
-            className={`flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-bold transition-colors ${
-              location.pathname.includes('/profile')
-                ? 'bg-blue-50 text-[#0052CC]'
-                : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
-            }`}
-          >
-            <UserIcon size={18} strokeWidth={2.2} />
-            <span>Profile</span>
-          </Link>
+            <Link
+              to={`${base}/track`}
+              className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-sm font-bold transition-colors ${
+                location.pathname.includes('/track')
+                  ? 'bg-blue-50 text-[#0052CC]'
+                  : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+              }`}
+            >
+              <MapPin size={18} strokeWidth={2.2} />
+              <span>Track</span>
+            </Link>
+
+            <Link
+              to={`${base}/profile`}
+              className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-sm font-bold transition-colors ${
+                location.pathname.includes('/profile')
+                  ? 'bg-blue-50 text-[#0052CC]'
+                  : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+              }`}
+            >
+              <UserIcon size={18} strokeWidth={2.2} />
+              <span>Profile</span>
+            </Link>
+          </nav>
+
+          <div className="flex items-center gap-2 shrink-0">
+            <div
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-full border border-blue-200 bg-blue-50/70 text-slate-800 shadow-2xs max-w-[170px]"
+              title={locationLabel}
+            >
+              <MapPin size={14} className="text-[#0052CC] shrink-0" />
+              <span className="text-xs font-black text-slate-900 truncate">{locationLabel}</span>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => navigate(`${base}/notifications`)}
+              className="relative p-2 rounded-full text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer"
+              title="Notifications"
+            >
+              <Bell size={20} />
+              {unreadNotifCount > 0 && (
+                <span className="absolute top-1.5 right-1.5 min-w-[16px] h-4 px-1 bg-[#FF6B00] text-white text-[9px] font-black rounded-full flex items-center justify-center border-2 border-white shadow-xs">
+                  {unreadNotifCount}
+                </span>
+              )}
+            </button>
+          </div>
         </header>
       )}
 

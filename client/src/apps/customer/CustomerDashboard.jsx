@@ -303,8 +303,8 @@ export default function CustomerDashboard() {
   return (
     <div className="min-h-full bg-[#F8FAFC] pb-24 font-sans text-slate-900">
       
-      {/* Top App Bar with Bigger Logo and Removed Hamburger Menu */}
-      <div className="bg-white px-4 py-3 sticky top-0 z-20 shadow-xs flex items-center justify-between border-b border-slate-100">
+      {/* Top App Bar with Bigger Logo and Removed Hamburger Menu (Mobile only; Desktop uses CustomerApp unified header) */}
+      <div className="md:hidden bg-white px-4 py-3 sticky top-0 z-20 shadow-xs flex items-center justify-between border-b border-slate-100">
         <div className="flex items-center">
           <img 
             src={ZYPERGO_LOGO} 
