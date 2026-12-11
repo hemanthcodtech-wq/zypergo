@@ -624,6 +624,8 @@ exports.riderApply = async (req, res) => {
       profilePhoto, 
       drivingLicenseUrl, 
       aadhaarCardUrl,
+      panCardUrl,
+      bankDetails,
       vehicleType,
       vehicleNumber,
       vehicleRegistration,
@@ -651,8 +653,10 @@ exports.riderApply = async (req, res) => {
       const resolvedWorkType = normalizeWorkType(helperWorkType || riderDetails?.helperWorkType);
       const docs = {
         aadhaarUrl: aadhaarCardUrl || riderDetails?.documents?.aadhaarUrl || '',
+        panUrl: panCardUrl || riderDetails?.documents?.panUrl || '',
         profileImageUrl: profilePhoto || riderDetails?.documents?.profileImageUrl || ''
       };
+      const resolvedBankDetails = bankDetails || riderDetails?.bankDetails;
 
       if (user) {
         user.name = name;
@@ -669,7 +673,9 @@ exports.riderApply = async (req, res) => {
         }
         if (!user.riderDetails.documents) user.riderDetails.documents = {};
         if (docs.aadhaarUrl) user.riderDetails.documents.aadhaarUrl = docs.aadhaarUrl;
+        if (docs.panUrl) user.riderDetails.documents.panUrl = docs.panUrl;
         if (docs.profileImageUrl) user.riderDetails.documents.profileImageUrl = docs.profileImageUrl;
+        if (resolvedBankDetails) user.riderDetails.bankDetails = resolvedBankDetails;
         user.riderDetails.approvalStatus = 'Approved';
         user.riderDetails.isOnline = true;
       } else {
@@ -689,6 +695,7 @@ exports.riderApply = async (req, res) => {
               captainPhone: linkedCaptain.phone
             } : {}),
             documents: docs,
+            ...(resolvedBankDetails ? { bankDetails: resolvedBankDetails } : {}),
             approvalStatus: 'Approved',
             isOnline: true,
             isOnShift: true
@@ -730,9 +737,7 @@ exports.riderApply = async (req, res) => {
       vehicleMake,
       vehicleModel,
       rcNumber,
-      panCardUrl,
-      rcUrl,
-      bankDetails
+      rcUrl
     } = req.body;
 
     const vehReg = vehicleNumber || vehicleRegistration || riderDetails?.vehicleRegistration || '';

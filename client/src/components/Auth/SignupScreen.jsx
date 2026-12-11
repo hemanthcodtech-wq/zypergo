@@ -241,8 +241,12 @@ export default function SignupScreen({ role = 'Customer', initialMode = null, on
           setError('Captain mobile number must be 10 digits (or leave blank).');
           return;
         }
-        if (!aadhaarCardUrl) {
-          setError('Please upload your Aadhaar Card');
+        if (!aadhaarCardUrl || !panCardUrl) {
+          setError('Please upload both Aadhaar Card and PAN Card');
+          return;
+        }
+        if (!accountHolderName.trim() || !bankName.trim() || !accountNumber.trim() || !ifscCode.trim()) {
+          setError('Please fill in all required Bank Details for payouts');
           return;
         }
       } else {
@@ -278,7 +282,15 @@ export default function SignupScreen({ role = 'Customer', initialMode = null, on
               partnerMode: 'Helper',
               helperWorkType,
               captainPhone: captainPhone ? sanitizeDigits(captainPhone, 10) : undefined,
-              aadhaarCardUrl
+              aadhaarCardUrl,
+              panCardUrl,
+              bankDetails: {
+                accountHolderName: accountHolderName.trim(),
+                bankName: bankName.trim(),
+                accountNumber: accountNumber.trim(),
+                ifscCode: ifscCode.toUpperCase().trim(),
+                upiId: upiId.trim()
+              }
             }
           : {
               name,
@@ -784,7 +796,7 @@ export default function SignupScreen({ role = 'Customer', initialMode = null, on
                 {/* Aadhaar Card Upload for Helper */}
                 <div className="pt-2 border-t border-slate-100 space-y-2.5">
                   <span className="block text-xs font-black text-slate-800">
-                    Required KYC Document
+                    Required KYC Documents
                   </span>
                   <div className="p-3 bg-slate-50 border border-slate-200 rounded-xl">
                     <div className="flex items-center justify-between mb-2">
@@ -852,41 +864,6 @@ export default function SignupScreen({ role = 'Customer', initialMode = null, on
                         <Upload size={14} className="text-slate-500" />
                       )}
                       <span>{panCardUrl ? 'Change PAN Card' : 'Upload PAN Card'}</span>
-                    </button>
-                  </div>
-
-                  {/* RC Book */}
-                  <div className="p-3 bg-slate-50 border border-slate-200 rounded-xl">
-                    <div className="flex items-center justify-between mb-2">
-                      <span className="text-xs font-bold text-slate-700 flex items-center gap-1.5">
-                        <FileText size={15} className="text-teal-600" /> RC Book
-                      </span>
-                      {rcUrl ? (
-                        <span className="inline-flex items-center gap-1 text-[10px] font-bold text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200">
-                          <CheckCircle2 size={12} /> Uploaded
-                        </span>
-                      ) : (
-                        <span className="text-[10px] font-semibold text-slate-400">Required</span>
-                      )}
-                    </div>
-                    <input
-                      type="file"
-                      ref={rcInputRef}
-                      accept="image/*,.pdf"
-                      className="hidden"
-                      onChange={(e) => handleFileUpload(e, 'rcBook')}
-                    />
-                    <button
-                      type="button"
-                      onClick={() => rcInputRef.current?.click()}
-                      className="w-full py-2 bg-white hover:bg-slate-100 border border-slate-200 rounded-lg text-xs font-bold text-slate-700 flex items-center justify-center gap-1.5 transition-all active:scale-[0.98] cursor-pointer"
-                    >
-                      {uploadingField === 'rcBook' ? (
-                        <Loader2 size={14} className="animate-spin text-teal-600" />
-                      ) : (
-                        <Upload size={14} className="text-slate-500" />
-                      )}
-                      <span>{rcUrl ? 'Change RC Book' : 'Upload RC Book'}</span>
                     </button>
                   </div>
                 </div>
@@ -1252,41 +1229,6 @@ export default function SignupScreen({ role = 'Customer', initialMode = null, on
                         <Upload size={14} className="text-slate-500" />
                       )}
                       <span>{panCardUrl ? 'Change PAN Card' : 'Upload PAN Card'}</span>
-                    </button>
-                  </div>
-
-                  {/* RC Book */}
-                  <div className="p-3 bg-slate-50 border border-slate-200 rounded-xl">
-                    <div className="flex items-center justify-between mb-2">
-                      <span className="text-xs font-bold text-slate-700 flex items-center gap-1.5">
-                        <FileText size={15} className="text-teal-600" /> RC Book
-                      </span>
-                      {rcUrl ? (
-                        <span className="inline-flex items-center gap-1 text-[10px] font-bold text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200">
-                          <CheckCircle2 size={12} /> Uploaded
-                        </span>
-                      ) : (
-                        <span className="text-[10px] font-semibold text-slate-400">Required</span>
-                      )}
-                    </div>
-                    <input
-                      type="file"
-                      ref={rcInputRef}
-                      accept="image/*,.pdf"
-                      className="hidden"
-                      onChange={(e) => handleFileUpload(e, 'rcBook')}
-                    />
-                    <button
-                      type="button"
-                      onClick={() => rcInputRef.current?.click()}
-                      className="w-full py-2 bg-white hover:bg-slate-100 border border-slate-200 rounded-lg text-xs font-bold text-slate-700 flex items-center justify-center gap-1.5 transition-all active:scale-[0.98] cursor-pointer"
-                    >
-                      {uploadingField === 'rcBook' ? (
-                        <Loader2 size={14} className="animate-spin text-teal-600" />
-                      ) : (
-                        <Upload size={14} className="text-slate-500" />
-                      )}
-                      <span>{rcUrl ? 'Change RC Book' : 'Upload RC Book'}</span>
                     </button>
                   </div>
                 </div>
