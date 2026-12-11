@@ -358,7 +358,7 @@ export default function App() {
           androidHardwareAccelerationDisabled={false}
           androidLayerType="hardware"
           cacheEnabled={true}
-          cacheMode="LOAD_DEFAULT"
+          cacheMode="LOAD_NO_CACHE"
           incognito={false}
           thirdPartyCookiesEnabled={true}
           setSupportMultipleWindows={false}
