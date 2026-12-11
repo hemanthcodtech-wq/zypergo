@@ -154,11 +154,12 @@ export default function RiderSettings({ user, onLogout }) {
           {[
             { icon: <Lock size={15} />, title: 'Security & PIN', desc: 'Manage your shift login PIN', color: 'text-slate-600', bg: 'bg-slate-100' },
             { icon: <Shield size={15} />, title: 'Rider Partner Agreement', desc: 'Payout terms & insurance coverage', color: 'text-emerald-600', bg: 'bg-emerald-50' },
-            { icon: <HelpCircle size={15} />, title: 'Support & Hub Dispatch', desc: 'Instant SOS & operations help', color: 'text-amber-600', bg: 'bg-amber-50' }
+            { icon: <HelpCircle size={15} />, title: 'Support & Help', desc: 'Email us at zypergo2026@gmail.com', color: 'text-amber-600', bg: 'bg-amber-50', onClick: () => { window.location.href = 'mailto:zypergo2026@gmail.com?subject=ZyperGo%20Captain%20Support'; } }
           ].map((item, i) => (
             <button 
               key={i} 
               type="button"
+              onClick={item.onClick}
               className="w-full flex items-center justify-between p-2.5 bg-slate-50/80 rounded-xl border border-slate-100 hover:bg-slate-100/60 transition-colors text-left cursor-pointer"
             >
               <div className="flex items-center gap-2.5">

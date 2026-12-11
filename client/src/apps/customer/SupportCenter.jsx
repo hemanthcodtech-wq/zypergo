@@ -1,6 +1,6 @@
 import React from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ArrowLeft, ChevronRight, MessageCircle, Phone, MessageSquare } from 'lucide-react';
+import { ArrowLeft, ChevronRight, Mail } from 'lucide-react';
 
 export default function SupportCenter() {
   const navigate = useNavigate();
@@ -20,7 +20,7 @@ export default function SupportCenter() {
         <button onClick={() => navigate(-1)} className="text-slate-700 hover:scale-110 transition-transform active:scale-95">
            <ArrowLeft size={24} />
         </button>
-        <h1 className="text-xl font-black text-slate-900 mx-auto pr-8">Help & Support</h1>
+        <h1 className="text-xl font-black text-slate-900 mx-auto pr-8">Support &amp; Help</h1>
       </div>
 
       <div className="w-full max-w-md md:max-w-4xl mx-auto p-4 space-y-6">
@@ -43,37 +43,23 @@ export default function SupportCenter() {
 
         {/* Contact Options */}
         <div className="space-y-3">
-          
-          <button className="w-full bg-white rounded-3xl p-5 border border-slate-100 shadow-sm flex items-center gap-4 hover:bg-slate-50 active:scale-[0.98] transition-all">
-            <div className="w-10 h-10 bg-teal-50 rounded-full flex items-center justify-center shrink-0">
-              <MessageCircle size={20} className="text-[#006D77]" />
+          <a
+            href="mailto:zypergo2026@gmail.com?subject=ZyperGo%20Customer%20Support"
+            className="w-full bg-white rounded-3xl p-5 border border-slate-100 shadow-sm flex items-center justify-between gap-4 hover:bg-teal-50/40 active:scale-[0.98] transition-all"
+          >
+            <div className="flex items-center gap-4 min-w-0">
+              <div className="w-11 h-11 bg-teal-50 rounded-2xl flex items-center justify-center shrink-0">
+                <Mail size={20} className="text-[#006D77]" />
+              </div>
+              <div className="text-left min-w-0">
+                <h3 className="font-bold text-slate-900 text-sm">Email Support</h3>
+                <p className="text-xs font-bold text-[#006D77] truncate">zypergo2026@gmail.com</p>
+              </div>
             </div>
-            <div className="text-left">
-              <h3 className="font-bold text-slate-900 text-sm">Chat with Support</h3>
-              <p className="text-xs font-medium text-slate-500">We are online</p>
-            </div>
-          </button>
-
-          <a href="tel:+918012345678" className="w-full bg-white rounded-3xl p-5 border border-slate-100 shadow-sm flex items-center gap-4 hover:bg-slate-50 active:scale-[0.98] transition-all">
-            <div className="w-10 h-10 bg-teal-50 rounded-full flex items-center justify-center shrink-0">
-              <Phone size={20} className="text-[#006D77]" />
-            </div>
-            <div className="text-left">
-              <h3 className="font-bold text-slate-900 text-sm">Call Us</h3>
-              <p className="text-xs font-medium text-slate-500">+91 80 1234 5678</p>
-            </div>
+            <span className="text-[11px] font-black uppercase bg-[#006D77] text-white px-3.5 py-2 rounded-xl shrink-0">
+              Mail Us
+            </span>
           </a>
-
-          <a href="https://wa.me/918012345678" target="_blank" rel="noopener noreferrer" className="w-full bg-white rounded-3xl p-5 border border-slate-100 shadow-sm flex items-center gap-4 hover:bg-slate-50 active:scale-[0.98] transition-all">
-            <div className="w-10 h-10 bg-teal-50 rounded-full flex items-center justify-center shrink-0">
-              <MessageSquare size={20} className="text-[#006D77]" />
-            </div>
-            <div className="text-left">
-              <h3 className="font-bold text-slate-900 text-sm">WhatsApp Support</h3>
-              <p className="text-xs font-medium text-slate-500">Chat on WhatsApp</p>
-            </div>
-          </a>
-
         </div>
 
       </div>

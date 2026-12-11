@@ -1741,8 +1741,8 @@ export default function RiderProfile({ user: initialUser, onLogout, onStatusChan
                   <HelpCircle size={17} />
                 </div>
                 <div>
-                  <h5 className="text-xs font-black text-slate-900 leading-tight">Support &amp; Hub Dispatch</h5>
-                  <p className="text-[10px] text-amber-900 font-semibold mt-0.5">Instant SOS, Operations Helpline &amp; Hub Help</p>
+                  <h5 className="text-xs font-black text-slate-900 leading-tight">Support &amp; Help</h5>
+                  <p className="text-[10px] text-amber-900 font-semibold mt-0.5">Email us at zypergo2026@gmail.com</p>
                 </div>
               </div>
               <ChevronRight size={16} className="text-amber-800" />
@@ -1783,7 +1783,7 @@ export default function RiderProfile({ user: initialUser, onLogout, onStatusChan
         </div>
       )}
 
-      {/* Support & Hub Dispatch Interactive Modal */}
+      {/* Support & Help Interactive Modal */}
       {showSupportModal && (
         <div 
           onClick={() => setShowSupportModal(false)}
@@ -1799,8 +1799,8 @@ export default function RiderProfile({ user: initialUser, onLogout, onStatusChan
                   <HelpCircle size={18} />
                 </div>
                 <div>
-                  <h3 className="text-sm font-black text-slate-900">Support &amp; Hub Dispatch</h3>
-                  <p className="text-[10px] font-bold text-slate-400">24/7 CAPTAIN ASSISTANCE</p>
+                  <h3 className="text-sm font-black text-slate-900">Support &amp; Help</h3>
+                  <p className="text-[10px] font-bold text-slate-400">CAPTAIN ASSISTANCE</p>
                 </div>
               </div>
               <button 
@@ -1813,61 +1813,22 @@ export default function RiderProfile({ user: initialUser, onLogout, onStatusChan
             </div>
 
             <div className="space-y-2.5">
-              {/* Direct Helpline Call */}
+              {/* Email Support */}
               <a 
-                href="tel:+918008812345"
-                className="flex items-center justify-between p-3 rounded-2xl bg-emerald-50 hover:bg-emerald-100/80 border border-emerald-200 transition-colors"
+                href="mailto:zypergo2026@gmail.com?subject=ZyperGo%20Captain%20Support"
+                className="flex items-center justify-between p-3.5 rounded-2xl bg-teal-50 hover:bg-teal-100/80 border border-teal-200 transition-colors"
               >
-                <div className="flex items-center gap-3">
-                  <div className="w-10 h-10 rounded-xl bg-emerald-500 text-white flex items-center justify-center shrink-0 shadow-xs">
-                    <Phone size={18} />
-                  </div>
-                  <div>
-                    <h4 className="text-xs font-black text-slate-900">Captain Operations Helpline</h4>
-                    <p className="text-[11px] font-bold text-emerald-700 mt-0.5">+91 80088 12345</p>
-                  </div>
-                </div>
-                <span className="text-[10px] font-black uppercase bg-emerald-600 text-white px-2 py-1 rounded-lg">Call</span>
-              </a>
-
-              {/* WhatsApp Live Support */}
-              <a 
-                href="https://wa.me/918008812345?text=Hello%20ZyperGo%20Dispatch%20Team%2C%20I%20am%20a%20Captain%20needing%20support."
-                target="_blank"
-                rel="noreferrer"
-                className="flex items-center justify-between p-3 rounded-2xl bg-teal-50 hover:bg-teal-100/80 border border-teal-200 transition-colors"
-              >
-                <div className="flex items-center gap-3">
+                <div className="flex items-center gap-3 min-w-0">
                   <div className="w-10 h-10 rounded-xl bg-[#006D77] text-white flex items-center justify-center shrink-0 shadow-xs">
                     <Mail size={18} />
                   </div>
-                  <div>
-                    <h4 className="text-xs font-black text-slate-900">WhatsApp Dispatch Desk</h4>
-                    <p className="text-[10px] font-medium text-teal-800 mt-0.5">Live chat with Dispatch Officer</p>
+                  <div className="min-w-0">
+                    <h4 className="text-xs font-black text-slate-900">Email Support</h4>
+                    <p className="text-[11px] font-bold text-[#006D77] mt-0.5 truncate">zypergo2026@gmail.com</p>
                   </div>
                 </div>
-                <span className="text-[10px] font-black uppercase bg-[#006D77] text-white px-2 py-1 rounded-lg">Chat</span>
+                <span className="text-[10px] font-black uppercase bg-[#006D77] text-white px-2.5 py-1.5 rounded-lg shrink-0">Mail Us</span>
               </a>
-
-              {/* Emergency SOS Button */}
-              <button 
-                type="button"
-                onClick={() => {
-                  window.location.href = 'tel:112';
-                }}
-                className="w-full flex items-center justify-between p-3 rounded-2xl bg-red-50 hover:bg-red-100 border border-red-200 transition-colors text-left cursor-pointer"
-              >
-                <div className="flex items-center gap-3">
-                  <div className="w-10 h-10 rounded-xl bg-red-600 text-white flex items-center justify-center shrink-0 shadow-xs">
-                    <ShieldCheck size={18} />
-                  </div>
-                  <div>
-                    <h4 className="text-xs font-black text-red-700">Emergency SOS Alert</h4>
-                    <p className="text-[10px] text-red-500 font-medium mt-0.5">Police &amp; Emergency Hub Services</p>
-                  </div>
-                </div>
-                <span className="text-[10px] font-black uppercase bg-red-600 text-white px-2 py-1 rounded-lg">SOS</span>
-              </button>
             </div>
 
             <button 
