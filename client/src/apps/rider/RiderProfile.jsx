@@ -185,7 +185,7 @@ export default function RiderProfile({ user: initialUser, onLogout, onStatusChan
         setSavingHomeLoc(false);
         alert('Please allow GPS location permission to save your Home address.');
       },
-      { enableHighAccuracy: true, timeout: 10000 }
+      { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 }
     );
   };
 
@@ -235,6 +235,30 @@ export default function RiderProfile({ user: initialUser, onLogout, onStatusChan
       setShowHomeLinkInput(false);
     } catch (err) {
       alert(err.response?.data?.error || 'Failed to save home location from link.');
+    } finally {
+      setSavingHomeLoc(false);
+    }
+  };
+
+  const handleSaveEditedHomeAddress = async () => {
+    const cleanAddr = homeAddressText.trim();
+    if (!cleanAddr) return;
+    setSavingHomeLoc(true);
+    try {
+      const updatedHome = {
+        lat: homeLocation?.lat ?? 17.385,
+        lng: homeLocation?.lng ?? 78.4867,
+        address: cleanAddr
+      };
+      const uid = user?._id || user?.id;
+      if (uid) {
+        await api.post('/rider/shift', { userId: uid, homeLocation: updatedHome });
+      }
+      setHomeLocation(updatedHome);
+      syncUserPrefsToStorage({ homeLocation: updatedHome });
+      setShowHomeLinkInput(false);
+    } catch (err) {
+      alert(err.response?.data?.error || 'Failed to save home address.');
     } finally {
       setSavingHomeLoc(false);
     }
@@ -1322,14 +1346,35 @@ export default function RiderProfile({ user: initialUser, onLogout, onStatusChan
                     {savingHomeLoc ? '...' : 'Save'}
                   </button>
                 </div>
-                {homeAddressText && (
-                  <input
-                    type="text"
-                    value={homeAddressText}
-                    readOnly
-                    className="w-full bg-emerald-50/70 border border-emerald-200 rounded-xl px-3 py-2 text-xs font-bold text-emerald-900 outline-none"
-                  />
-                )}
+                <div className="flex items-center gap-1.5">
+                  <div className="relative flex-1">
+                    <input
+                      type="text"
+                      value={homeAddressText}
+                      onChange={(e) => setHomeAddressText(e.target.value)}
+                      placeholder="Home address (tap to type or edit)..."
+                      className="w-full bg-white border border-emerald-300 rounded-xl pl-3 pr-8 py-2 text-xs font-bold text-slate-900 outline-none focus:border-[#0052CC]"
+                    />
+                    {homeAddressText && (
+                      <button
+                        type="button"
+                        onClick={() => setHomeAddressText('')}
+                        className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 p-0.5 cursor-pointer"
+                        title="Clear address"
+                      >
+                        <X size={14} />
+                      </button>
+                    )}
+                  </div>
+                  <button
+                    type="button"
+                    disabled={savingHomeLoc || !homeAddressText.trim()}
+                    onClick={handleSaveEditedHomeAddress}
+                    className="px-3 py-2 rounded-xl bg-emerald-600 text-white text-xs font-black disabled:opacity-50 cursor-pointer shrink-0"
+                  >
+                    Save Addr
+                  </button>
+                </div>
                 <button
                   type="button"
                   onClick={handleSetHomeLocateMe}
