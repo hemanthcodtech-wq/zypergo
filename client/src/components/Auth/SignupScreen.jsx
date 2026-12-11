@@ -698,7 +698,7 @@ export default function SignupScreen({ role = 'Customer', initialMode = null, on
             </div>
 
             {/* Optional Referral Code (For Customers) */}
-            {role !== 'HubManager' && !isPrefixHub && !isRider && (
+            {role !== 'HubManager' && role !== 'Rider' && !isPrefixHub && !isPrefixRider && (
               <div>
                 <label className="block text-[11px] font-black text-slate-600 uppercase tracking-wider mb-1">
                   Referral Code <span className="text-slate-400 font-semibold normal-case">(Optional)</span>
