@@ -45,18 +45,51 @@ import { VEHICLE_IMAGES } from '../../assets/vehicleImagesDataUri';
 import { reverseGeocode } from '../../utils/locationService';
 import { Home } from 'lucide-react';
 
-export default function RiderProfile({ user: initialUser, onLogout }) {
-  const [user, setUser] = useState(initialUser || {});
+export default function RiderProfile({ user: initialUser, onLogout, onStatusChange }) {
+  const getFreshStoredUser = () => {
+    try {
+      const s = JSON.parse(localStorage.getItem('zypergo_user') || 'null');
+      return s || initialUser || {};
+    } catch {
+      return initialUser || {};
+    }
+  };
+
+  const [user, setUser] = useState(() => getFreshStoredUser());
   const [isEditing, setIsEditing] = useState(false);
   const [selectedPhotoPreview, setSelectedPhotoPreview] = useState(null);
 
-  const [localAndHubOnly, setLocalAndHubOnly] = useState(() => !!initialUser?.riderDetails?.localAndHubOnly);
-  const [onMyWayToHome, setOnMyWayToHome] = useState(() => !!initialUser?.riderDetails?.onMyWayToHome);
-  const [homeLocation, setHomeLocation] = useState(() => initialUser?.riderDetails?.homeLocation || null);
+  const [localAndHubOnly, setLocalAndHubOnly] = useState(() => !!getFreshStoredUser()?.riderDetails?.localAndHubOnly);
+  const [onMyWayToHome, setOnMyWayToHome] = useState(() => !!getFreshStoredUser()?.riderDetails?.onMyWayToHome);
+  const [homeLocation, setHomeLocation] = useState(() => getFreshStoredUser()?.riderDetails?.homeLocation || null);
   const [togglingPref, setTogglingPref] = useState(false);
   const [savingHomeLoc, setSavingHomeLoc] = useState(false);
   const [showHomeLinkInput, setShowHomeLinkInput] = useState(false);
   const [homeMapLink, setHomeMapLink] = useState('');
+  const [homeAddressText, setHomeAddressText] = useState(() => getFreshStoredUser()?.riderDetails?.homeLocation?.address || '');
+
+  useEffect(() => {
+    const uid = user?._id || user?.id;
+    if (!uid) return;
+    api.get(`/rider/me?userId=${uid}`)
+      .then((res) => {
+        const rd = res.data?.data?.riderDetails;
+        if (rd) {
+          if (rd.localAndHubOnly !== undefined) setLocalAndHubOnly(!!rd.localAndHubOnly);
+          if (rd.onMyWayToHome !== undefined) setOnMyWayToHome(!!rd.onMyWayToHome);
+          if (rd.homeLocation?.lat != null) {
+            setHomeLocation(rd.homeLocation);
+            setHomeAddressText(rd.homeLocation.address || '');
+          }
+          syncUserPrefsToStorage({
+            localAndHubOnly: !!rd.localAndHubOnly,
+            onMyWayToHome: !!rd.onMyWayToHome,
+            ...(rd.homeLocation?.lat != null ? { homeLocation: rd.homeLocation } : {})
+          });
+        }
+      })
+      .catch(() => {});
+  }, []);
 
   const syncUserPrefsToStorage = (updates) => {
     try {
@@ -72,6 +105,7 @@ export default function RiderProfile({ user: initialUser, onLogout }) {
       };
       localStorage.setItem('zypergo_user', JSON.stringify(nextUser));
       setUser(nextUser);
+      if (onStatusChange) onStatusChange(updates);
     } catch {}
   };
 
@@ -132,12 +166,14 @@ export default function RiderProfile({ user: initialUser, onLogout }) {
             if (rev?.formattedAddress) addr = rev.formattedAddress;
           } catch {}
           const homeLoc = { lat, lng, address: addr };
+          setHomeAddressText(addr);
           const uid = user?._id || user?.id;
           if (uid) {
-            await api.post('/rider/shift', { userId: uid, homeLocation: homeLoc });
+            await api.post('/rider/shift', { userId: uid, homeLocation: homeLoc, onMyWayToHome: true });
           }
           setHomeLocation(homeLoc);
-          syncUserPrefsToStorage({ homeLocation: homeLoc });
+          setOnMyWayToHome(true);
+          syncUserPrefsToStorage({ homeLocation: homeLoc, onMyWayToHome: true });
           setShowHomeLinkInput(false);
         } catch (err) {
           alert(err.response?.data?.error || 'Failed to save home GPS location.');
@@ -187,12 +223,14 @@ export default function RiderProfile({ user: initialUser, onLogout }) {
       if (!address) address = `${lat.toFixed(5)}, ${lng.toFixed(5)}`;
 
       const homeLoc = { lat, lng, address };
+      setHomeAddressText(address);
       const uid = user?._id || user?.id;
       if (uid) {
-        await api.post('/rider/shift', { userId: uid, homeLocation: homeLoc });
+        await api.post('/rider/shift', { userId: uid, homeLocation: homeLoc, onMyWayToHome: true });
       }
       setHomeLocation(homeLoc);
-      syncUserPrefsToStorage({ homeLocation: homeLoc });
+      setOnMyWayToHome(true);
+      syncUserPrefsToStorage({ homeLocation: homeLoc, onMyWayToHome: true });
       setHomeMapLink('');
       setShowHomeLinkInput(false);
     } catch (err) {
@@ -1284,6 +1322,14 @@ export default function RiderProfile({ user: initialUser, onLogout }) {
                     {savingHomeLoc ? '...' : 'Save'}
                   </button>
                 </div>
+                {homeAddressText && (
+                  <input
+                    type="text"
+                    value={homeAddressText}
+                    readOnly
+                    className="w-full bg-emerald-50/70 border border-emerald-200 rounded-xl px-3 py-2 text-xs font-bold text-emerald-900 outline-none"
+                  />
+                )}
                 <button
                   type="button"
                   onClick={handleSetHomeLocateMe}

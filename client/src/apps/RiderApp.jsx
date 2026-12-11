@@ -536,7 +536,7 @@ export default function RiderApp() {
   const renderProfile = () => (
     <ProtectedRoute requiredRole="Rider">
       <RiderLayout onLogout={handleClearAuth} user={user}>
-        <RiderProfile user={user} onLogout={handleClearAuth} />
+        <RiderProfile user={user} onLogout={handleClearAuth} onStatusChange={handleUserStatusChange} />
       </RiderLayout>
     </ProtectedRoute>
   );

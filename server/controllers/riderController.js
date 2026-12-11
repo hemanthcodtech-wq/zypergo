@@ -107,24 +107,18 @@ exports.getAvailableJobs = async (req, res) => {
 
       const riderToHomeKm = haversineKm(rLat, rLng, hLat, hLng);
 
-      // Auto-disable if Rider has already reached within 1.5 km of Home
-      if (riderToHomeKm !== null && riderToHomeKm <= 1.5) {
-        riderUser.riderDetails.onMyWayToHome = false;
-        await riderUser.save();
-      } else {
-        availableJobs = availableJobs.filter(job => {
-          const dropTarget = (job.deliveryMode === 'HUB_RELAY' && job.metadata?.sourceHub?.address?.lat != null)
-            ? { lat: job.metadata.sourceHub.address.lat, lng: job.metadata.sourceHub.address.lng }
-            : job.dropLocation;
-          const dropToHomeKm = haversineKm(dropTarget?.lat, dropTarget?.lng, hLat, hLng);
-          if (dropToHomeKm === null) return true;
-          if (dropToHomeKm <= 8) return true;
-          if (riderToHomeKm !== null) {
-            return dropToHomeKm < riderToHomeKm;
-          }
-          return true;
-        });
-      }
+      availableJobs = availableJobs.filter(job => {
+        const dropTarget = (job.deliveryMode === 'HUB_RELAY' && job.metadata?.sourceHub?.address?.lat != null)
+          ? { lat: job.metadata.sourceHub.address.lat, lng: job.metadata.sourceHub.address.lng }
+          : job.dropLocation;
+        const dropToHomeKm = haversineKm(dropTarget?.lat, dropTarget?.lng, hLat, hLng);
+        if (dropToHomeKm === null) return true;
+        if (dropToHomeKm <= 8) return true;
+        if (riderToHomeKm !== null) {
+          return dropToHomeKm < riderToHomeKm;
+        }
+        return true;
+      });
     }
 
     res.status(200).json({ success: true, data: availableJobs });
