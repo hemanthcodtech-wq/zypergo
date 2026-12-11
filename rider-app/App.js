@@ -191,6 +191,7 @@ export default function App() {
   const INJECTED_SUPPRESS_ALERTS = `
     (function() {
       try {
+        window.__ZYPERGO_NATIVE_MAILTO__ = true;
         window.alert = function(msg) {
           console.warn('[WebView Native Alert Suppressed]:', msg);
           if (typeof window !== 'undefined') {
@@ -716,10 +717,10 @@ export default function App() {
               return false;
             }
 
-            // 2. Open external UPI / payment apps in native Android handlers
-            const externalSchemes = ['upi:', 'tez:', 'phonepe:', 'paytmmp:', 'bhim:', 'credpay:', 'intent:'];
-            const isPaymentDeepLink = externalSchemes.some((scheme) => lowerUrl.startsWith(scheme));
-            if (isPaymentDeepLink) {
+            // 2. Open external UPI, mailto, tel, and messaging apps in native Android/iOS handlers
+            const externalSchemes = ['upi:', 'tez:', 'phonepe:', 'paytmmp:', 'bhim:', 'credpay:', 'intent:', 'mailto:', 'tel:', 'sms:', 'whatsapp:'];
+            const isExternalDeepLink = externalSchemes.some((scheme) => lowerUrl.startsWith(scheme));
+            if (isExternalDeepLink) {
               Linking.openURL(url).catch(() => {});
               return false;
             }

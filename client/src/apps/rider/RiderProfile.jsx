@@ -38,6 +38,7 @@ import {
 } from 'lucide-react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import api from '../../api';
+import { SUPPORT_EMAIL, openSupportEmail } from '../../utils/supportMail';
 import { getImageUrl } from '../../utils/imageUrl';
 import { sanitizeDigits, handleNumericKeyDown } from '../../utils/inputValidation';
 import { compressImage } from '../../utils/imageCompressor';
@@ -1814,9 +1815,10 @@ export default function RiderProfile({ user: initialUser, onLogout, onStatusChan
 
             <div className="space-y-2.5">
               {/* Email Support */}
-              <a 
-                href="mailto:zypergo2026@gmail.com?subject=ZyperGo%20Captain%20Support"
-                className="flex items-center justify-between p-3.5 rounded-2xl bg-teal-50 hover:bg-teal-100/80 border border-teal-200 transition-colors"
+              <button
+                type="button"
+                onClick={() => openSupportEmail('ZyperGo Captain Support')}
+                className="w-full flex items-center justify-between p-3.5 rounded-2xl bg-teal-50 hover:bg-teal-100/80 border border-teal-200 transition-colors text-left cursor-pointer"
               >
                 <div className="flex items-center gap-3 min-w-0">
                   <div className="w-10 h-10 rounded-xl bg-[#006D77] text-white flex items-center justify-center shrink-0 shadow-xs">
@@ -1824,11 +1826,11 @@ export default function RiderProfile({ user: initialUser, onLogout, onStatusChan
                   </div>
                   <div className="min-w-0">
                     <h4 className="text-xs font-black text-slate-900">Email Support</h4>
-                    <p className="text-[11px] font-bold text-[#006D77] mt-0.5 truncate">zypergo2026@gmail.com</p>
+                    <p className="text-[11px] font-bold text-[#006D77] mt-0.5 truncate">{SUPPORT_EMAIL}</p>
                   </div>
                 </div>
                 <span className="text-[10px] font-black uppercase bg-[#006D77] text-white px-2.5 py-1.5 rounded-lg shrink-0">Mail Us</span>
-              </a>
+              </button>
             </div>
 
             <button 

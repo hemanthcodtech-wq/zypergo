@@ -1,7 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ArrowLeft, ChevronDown, Mail } from 'lucide-react';
+import { ArrowLeft, ChevronDown, Mail, Copy, Check } from 'lucide-react';
 import api from '../../api';
+import { SUPPORT_EMAIL, openSupportEmail } from '../../utils/supportMail';
 
 const DEFAULT_FAQS = [
   {
@@ -30,6 +31,16 @@ export default function SupportCenter() {
   const navigate = useNavigate();
   const [faqs, setFaqs] = useState(DEFAULT_FAQS);
   const [openIndex, setOpenIndex] = useState(null);
+  const [copiedEmail, setCopiedEmail] = useState(false);
+
+  const handleCopyEmail = (e) => {
+    e.stopPropagation();
+    if (navigator.clipboard?.writeText) {
+      navigator.clipboard.writeText(SUPPORT_EMAIL).catch(() => {});
+    }
+    setCopiedEmail(true);
+    setTimeout(() => setCopiedEmail(false), 2000);
+  };
 
   useEffect(() => {
     api.get('/support/faqs')
@@ -91,9 +102,12 @@ export default function SupportCenter() {
 
         {/* Contact Options - Email Only */}
         <div className="space-y-3">
-          <a
-            href="mailto:zypergo2026@gmail.com?subject=ZyperGo%20Customer%20Support"
-            className="w-full bg-white rounded-3xl p-5 border border-slate-100 shadow-sm flex items-center justify-between gap-4 hover:bg-teal-50/40 active:scale-[0.98] transition-all"
+          <div
+            onClick={() => openSupportEmail('ZyperGo Customer Support')}
+            role="button"
+            tabIndex={0}
+            onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') openSupportEmail('ZyperGo Customer Support'); }}
+            className="w-full bg-white rounded-3xl p-5 border border-slate-100 shadow-sm flex items-center justify-between gap-3 hover:bg-teal-50/40 active:scale-[0.98] transition-all cursor-pointer"
           >
             <div className="flex items-center gap-4 min-w-0">
               <div className="w-11 h-11 bg-teal-50 rounded-2xl flex items-center justify-center shrink-0">
@@ -101,13 +115,23 @@ export default function SupportCenter() {
               </div>
               <div className="text-left min-w-0">
                 <h3 className="font-bold text-slate-900 text-sm">Email Support</h3>
-                <p className="text-xs font-bold text-[#006D77] truncate">zypergo2026@gmail.com</p>
+                <p className="text-xs font-bold text-[#006D77] truncate">{SUPPORT_EMAIL}</p>
               </div>
             </div>
-            <span className="text-[11px] font-black uppercase bg-[#006D77] text-white px-3.5 py-2 rounded-xl shrink-0">
-              Mail Us
-            </span>
-          </a>
+            <div className="flex items-center gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={handleCopyEmail}
+                className="p-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 transition cursor-pointer"
+                title="Copy Email"
+              >
+                {copiedEmail ? <Check size={16} className="text-emerald-600" /> : <Copy size={16} />}
+              </button>
+              <span className="text-[11px] font-black uppercase bg-[#006D77] text-white px-3.5 py-2 rounded-xl">
+                Mail Us
+              </span>
+            </div>
+          </div>
         </div>
 
       </div>
