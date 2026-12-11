@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Save, Settings, ShieldAlert, Truck, MapPin, UserPlus, Package, AlertTriangle, CheckCircle, Clock, Plus, Trash2 } from 'lucide-react';
+import { Save, Settings, ShieldAlert, Truck, MapPin, UserPlus, Package, AlertTriangle, CheckCircle, Clock, Plus, Trash2, HelpCircle } from 'lucide-react';
 import api from '../../api';
 
 export default function PlatformConfig() {
@@ -71,6 +71,11 @@ export default function PlatformConfig() {
   const [commSaving, setCommSaving] = useState(false);
   const [commMsg, setCommMsg] = useState('');
 
+  // Support & Help Popular Queries (FAQs) State
+  const [supportFaqs, setSupportFaqs] = useState([]);
+  const [faqsSaving, setFaqsSaving] = useState(false);
+  const [faqsMsg, setFaqsMsg] = useState('');
+
   useEffect(() => {
     api.get('/pricing/admin-additional-services')
       .then(res => {
@@ -111,7 +116,46 @@ export default function PlatformConfig() {
         }
       })
       .catch(() => {});
+
+    api.get('/support/faqs')
+      .then(res => {
+        if (res.data?.success && Array.isArray(res.data.data)) {
+          setSupportFaqs(res.data.data);
+        }
+      })
+      .catch(() => {});
   }, []);
+
+  const handleAddFaq = () => {
+    setSupportFaqs(prev => [...prev, { question: '', answer: '' }]);
+  };
+
+  const handleFaqChange = (index, field, value) => {
+    setSupportFaqs(prev => prev.map((item, i) => (i === index ? { ...item, [field]: value } : item)));
+  };
+
+  const handleDeleteFaq = (index) => {
+    setSupportFaqs(prev => prev.filter((_, i) => i !== index));
+  };
+
+  const handleSaveFaqs = async () => {
+    setFaqsSaving(true);
+    setFaqsMsg('');
+    try {
+      const res = await api.put('/support/faqs', { faqs: supportFaqs });
+      if (res.data?.success) {
+        setSupportFaqs(res.data.data || []);
+        setFaqsMsg('Popular Queries saved globally!');
+        setTimeout(() => setFaqsMsg(''), 3000);
+      } else {
+        setFaqsMsg('Failed to save Popular Queries');
+      }
+    } catch {
+      setFaqsMsg('Error saving Popular Queries');
+    } finally {
+      setFaqsSaving(false);
+    }
+  };
 
   const handleSaveCommissionConfig = async () => {
     setCommSaving(true);
@@ -660,6 +704,77 @@ export default function PlatformConfig() {
               {timeSlots.length === 0 && (
                 <div className="text-center py-8 text-slate-400 text-sm">
                   No time slots configured. Click "Add Slot" to create one.
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+
+        {/* Support & Help Popular Queries (Global FAQs) */}
+        <div className="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden md:col-span-2">
+          <div className="bg-slate-50 border-b border-slate-200 p-4 font-bold text-slate-700 flex items-center justify-between flex-wrap gap-3">
+            <span className="flex items-center gap-2">
+              <HelpCircle size={18} className="text-[#006D77]" /> Support &amp; Help — Popular Queries (Global FAQs)
+            </span>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={handleAddFaq}
+                className="flex items-center gap-1.5 bg-[#006D77] hover:bg-[#005a63] text-white px-3.5 py-1.5 rounded-lg text-xs font-bold shadow-xs transition cursor-pointer"
+              >
+                <Plus size={14} /> Add Query
+              </button>
+              <button
+                type="button"
+                onClick={handleSaveFaqs}
+                disabled={faqsSaving}
+                className="flex items-center gap-1.5 bg-slate-900 hover:bg-slate-800 text-white px-4 py-1.5 rounded-lg text-xs font-bold shadow-xs transition cursor-pointer disabled:opacity-50"
+              >
+                <Save size={14} /> {faqsSaving ? 'Saving...' : 'Save Queries'}
+              </button>
+            </div>
+          </div>
+          <div className="p-6 space-y-4">
+            <p className="text-xs text-slate-500">
+              Manage the Popular Queries displayed in Customer Support &amp; Help. Changes apply globally across all customer apps.
+            </p>
+            {faqsMsg && (
+              <div className="p-3 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-700 text-xs font-bold">
+                {faqsMsg}
+              </div>
+            )}
+            <div className="space-y-3">
+              {supportFaqs.map((faq, idx) => (
+                <div key={faq._id || idx} className="p-4 rounded-xl border border-slate-200 bg-slate-50/70 space-y-2.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[11px] font-black text-slate-500 uppercase">Query #{idx + 1}</span>
+                    <button
+                      type="button"
+                      onClick={() => handleDeleteFaq(idx)}
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold text-red-600 hover:bg-red-50 transition cursor-pointer"
+                    >
+                      <Trash2 size={14} /> Delete
+                    </button>
+                  </div>
+                  <input
+                    type="text"
+                    value={faq.question}
+                    onChange={(e) => handleFaqChange(idx, 'question', e.target.value)}
+                    placeholder="Question (e.g., How to book a parcel?)"
+                    className="w-full px-3 py-2 text-sm font-bold border border-slate-300 rounded-lg bg-white focus:ring-2 focus:ring-[#006D77] outline-none"
+                  />
+                  <textarea
+                    rows={2}
+                    value={faq.answer}
+                    onChange={(e) => handleFaqChange(idx, 'answer', e.target.value)}
+                    placeholder="Answer shown when customer taps this query..."
+                    className="w-full px-3 py-2 text-xs font-medium border border-slate-300 rounded-lg bg-white focus:ring-2 focus:ring-[#006D77] outline-none resize-y"
+                  />
+                </div>
+              ))}
+              {supportFaqs.length === 0 && (
+                <div className="text-center py-6 text-slate-400 text-sm">
+                  No queries configured. Click "Add Query" to add one.
                 </div>
               )}
             </div>

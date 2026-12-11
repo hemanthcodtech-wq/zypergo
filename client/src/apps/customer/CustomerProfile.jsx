@@ -839,14 +839,7 @@ export default function CustomerProfile({ defaultView = null }) {
             onClick={() => navigate(`${base}/booking-history`)} 
           />
 
-          {/* 3. Addresses */}
-          <OptionRow 
-            icon={<MapPin size={18} strokeWidth={2.4} />} 
-            label="Addresses" 
-            onClick={() => navigate(`${base}/addresses`)} 
-          />
-
-          {/* 4. Wallet & Payments (Functional Interactive Modal) */}
+          {/* 3. Wallet & Payments (Functional Interactive Modal) */}
           <OptionRow 
             icon={<CreditCard size={18} strokeWidth={2.4} />} 
             label="Wallet & Payments" 

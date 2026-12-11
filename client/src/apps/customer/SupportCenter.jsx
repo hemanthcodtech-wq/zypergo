@@ -1,16 +1,45 @@
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ArrowLeft, ChevronRight, Mail } from 'lucide-react';
+import { ArrowLeft, ChevronDown, Mail } from 'lucide-react';
+import api from '../../api';
+
+const DEFAULT_FAQS = [
+  {
+    question: 'How to book a parcel?',
+    answer:
+      'Go to the Home screen, enter your Pickup and Drop locations, enter parcel weight & type, choose a suitable delivery vehicle, and tap Proceed to confirm your booking.'
+  },
+  {
+    question: 'How to track my order?',
+    answer:
+      'Open "My Bookings" from your Profile or tap Track on an active order to view live GPS tracking for local deliveries or step-by-step shipment milestones for outstation Hub Relay orders.'
+  },
+  {
+    question: 'What is cash on delivery?',
+    answer:
+      'With To-Pay (COD), the receiver pays the delivery charges at the time of delivery. For outstation Hub Relay orders, pickup charges are paid by the sender and the remaining amount can be paid by the receiver on delivery.'
+  },
+  {
+    question: 'How are delivery charges calculated?',
+    answer:
+      'Delivery charges are calculated based on the distance (km) between pickup and drop locations, parcel weight, selected vehicle type, and any optional add-ons such as Fragile Handling or Secure Packaging.'
+  }
+];
 
 export default function SupportCenter() {
   const navigate = useNavigate();
+  const [faqs, setFaqs] = useState(DEFAULT_FAQS);
+  const [openIndex, setOpenIndex] = useState(null);
 
-  const faqs = [
-    "How to book a parcel?",
-    "How to track my order?",
-    "What is cash on delivery?",
-    "How are delivery charges calculated?"
-  ];
+  useEffect(() => {
+    api.get('/support/faqs')
+      .then((res) => {
+        if (res.data?.success && Array.isArray(res.data.data)) {
+          setFaqs(res.data.data);
+        }
+      })
+      .catch(() => {});
+  }, []);
 
   return (
     <div className="flex flex-col bg-slate-50 min-h-full animate-in fade-in zoom-in-95 duration-300 relative pb-24">
@@ -29,19 +58,38 @@ export default function SupportCenter() {
         <div>
           <h2 className="text-sm font-black text-slate-900 mb-4 ml-2">Popular Queries</h2>
           <div className="bg-white rounded-3xl border border-slate-100 shadow-sm overflow-hidden">
-            {faqs.map((faq, index) => (
-              <button 
-                key={index} 
-                className="w-full p-4 flex items-center justify-between border-b border-slate-50 last:border-0 hover:bg-slate-50 transition-colors active:scale-[0.99]"
-              >
-                <span className="text-sm font-bold text-slate-700 text-left pr-4">{faq}</span>
-                <ChevronRight size={18} className="text-slate-400 shrink-0" />
-              </button>
-            ))}
+            {faqs.map((faq, index) => {
+              const isOpen = openIndex === index;
+              return (
+                <div key={faq._id || index} className="border-b border-slate-100 last:border-0">
+                  <button 
+                    type="button"
+                    onClick={() => setOpenIndex(isOpen ? null : index)}
+                    className="w-full p-4 flex items-center justify-between hover:bg-slate-50 transition-colors active:scale-[0.99] cursor-pointer"
+                  >
+                    <span className="text-sm font-bold text-slate-700 text-left pr-4">{faq.question}</span>
+                    <ChevronDown
+                      size={18}
+                      className={`text-slate-400 shrink-0 transition-transform duration-200 ${isOpen ? 'rotate-180 text-[#006D77]' : ''}`}
+                    />
+                  </button>
+                  {isOpen && (
+                    <div className="px-4 pb-4 pt-0 text-xs font-medium text-slate-600 leading-relaxed bg-slate-50/60">
+                      {faq.answer}
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+            {faqs.length === 0 && (
+              <div className="p-6 text-center text-xs font-medium text-slate-400">
+                No popular queries available right now. Email us below for help.
+              </div>
+            )}
           </div>
         </div>
 
-        {/* Contact Options */}
+        {/* Contact Options - Email Only */}
         <div className="space-y-3">
           <a
             href="mailto:zypergo2026@gmail.com?subject=ZyperGo%20Customer%20Support"
