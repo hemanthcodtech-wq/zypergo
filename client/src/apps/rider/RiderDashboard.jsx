@@ -997,28 +997,50 @@ export default function RiderDashboard({ user, onLogout, onStatusChange }) {
              style={{ backgroundImage: 'radial-gradient(circle at center, #FFB703 1px, transparent 1px)', backgroundSize: '40px 40px' }}>
         </div>
 
-        {/* Active "On My Way to Home" Status Pill (Only shown when toggle is ON) */}
-        {!activeJob && riderDetails.onMyWayToHome && (
-          <div className="w-full max-w-sm md:max-w-md mx-auto px-4 pt-3 z-20 shrink-0">
-            <div className="bg-emerald-50/95 backdrop-blur-md border border-emerald-200 rounded-2xl px-3.5 py-2 shadow-xs flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2 min-w-0">
-                <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse shrink-0" />
-                <Home size={14} className="text-emerald-700 shrink-0" />
-                <div className="min-w-0">
-                  <p className="text-[11px] font-black text-emerald-900 leading-tight">On My Way to Home Active</p>
-                  {riderDetails.homeLocation?.address && (
-                    <p className="text-[10px] font-semibold text-emerald-700 truncate">{riderDetails.homeLocation.address}</p>
-                  )}
+        {/* Active Ride Preference Pills (Only shown when respective toggle is ON) */}
+        {!activeJob && (riderDetails.onMyWayToHome || riderDetails.localAndHubOnly) && (
+          <div className="w-full max-w-sm md:max-w-md mx-auto px-4 pt-3 z-20 shrink-0 space-y-2">
+            {riderDetails.localAndHubOnly && (
+              <div className="bg-blue-50/95 backdrop-blur-md border border-blue-200 rounded-2xl px-3.5 py-2 shadow-xs flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2 min-w-0">
+                  <span className="w-2 h-2 rounded-full bg-[#0052CC] animate-pulse shrink-0" />
+                  <Truck size={14} className="text-[#0052CC] shrink-0" />
+                  <div className="min-w-0">
+                    <p className="text-[11px] font-black text-blue-950 leading-tight">Local &amp; Hub Trips Only Active</p>
+                    <p className="text-[10px] font-semibold text-blue-700 truncate">Receiving Local &amp; Hub Relay orders only</p>
+                  </div>
                 </div>
+                <button
+                  type="button"
+                  onClick={() => navigate(window.location.pathname.startsWith('/rider') ? '/rider/profile' : '/profile')}
+                  className="text-[10px] font-black text-[#0052CC] bg-white border border-blue-200 px-2.5 py-1 rounded-lg hover:bg-blue-100 shrink-0 cursor-pointer"
+                >
+                  Manage
+                </button>
               </div>
-              <button
-                type="button"
-                onClick={() => navigate(window.location.pathname.startsWith('/rider') ? '/rider/profile' : '/profile')}
-                className="text-[10px] font-black text-emerald-800 bg-white border border-emerald-200 px-2.5 py-1 rounded-lg hover:bg-emerald-100 shrink-0 cursor-pointer"
-              >
-                Manage
-              </button>
-            </div>
+            )}
+
+            {riderDetails.onMyWayToHome && (
+              <div className="bg-emerald-50/95 backdrop-blur-md border border-emerald-200 rounded-2xl px-3.5 py-2 shadow-xs flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2 min-w-0">
+                  <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse shrink-0" />
+                  <Home size={14} className="text-emerald-700 shrink-0" />
+                  <div className="min-w-0">
+                    <p className="text-[11px] font-black text-emerald-900 leading-tight">On My Way to Home Active</p>
+                    {riderDetails.homeLocation?.address && (
+                      <p className="text-[10px] font-semibold text-emerald-700 truncate">{riderDetails.homeLocation.address}</p>
+                    )}
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => navigate(window.location.pathname.startsWith('/rider') ? '/rider/profile' : '/profile')}
+                  className="text-[10px] font-black text-emerald-800 bg-white border border-emerald-200 px-2.5 py-1 rounded-lg hover:bg-emerald-100 shrink-0 cursor-pointer"
+                >
+                  Manage
+                </button>
+              </div>
+            )}
           </div>
         )}
 
