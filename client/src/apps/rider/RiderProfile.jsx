@@ -1192,7 +1192,7 @@ export default function RiderProfile({ user: initialUser, onLogout, onStatusChan
         {/* 3-Column KPI Metrics Row (Live Database Driven) */}
         <div className="grid grid-cols-3 gap-2">
           <div className="bg-white rounded-2xl p-3 border border-slate-100 shadow-xs text-center">
-            <p className="text-[9px] font-black uppercase tracking-wider text-slate-400">Total Trips</p>
+            <p className="text-[9px] font-black uppercase tracking-wider text-slate-400">{isHelper ? 'Total Orders' : 'Total Trips'}</p>
             <h3 className="text-lg font-black text-slate-900 mt-0.5">
               {riderStats.loading ? (
                 <span className="text-slate-300 text-sm">...</span>
