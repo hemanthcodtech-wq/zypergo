@@ -42,7 +42,6 @@ export default function SignupScreen({ role = 'Customer', initialMode = null, on
   // Basic Info State
   const [partnerMode, setPartnerMode] = useState(resolvedDefaultMode);
   const [helperWorkType, setHelperWorkType] = useState('Load & Unload');
-  const [captainPhone, setCaptainPhone] = useState('');
   const [helpers, setHelpers] = useState([]);
   const [uploadingHelperIdx, setUploadingHelperIdx] = useState(null);
 
@@ -237,10 +236,6 @@ export default function SignupScreen({ role = 'Customer', initialMode = null, on
 
     if (role === 'Rider') {
       if (partnerMode === 'Helper') {
-        if (captainPhone && captainPhone.length !== 10) {
-          setError('Captain mobile number must be 10 digits (or leave blank).');
-          return;
-        }
         if (!aadhaarCardUrl || !panCardUrl) {
           setError('Please upload both Aadhaar Card and PAN Card');
           return;
@@ -281,7 +276,6 @@ export default function SignupScreen({ role = 'Customer', initialMode = null, on
               profilePhoto,
               partnerMode: 'Helper',
               helperWorkType,
-              captainPhone: captainPhone ? sanitizeDigits(captainPhone, 10) : undefined,
               aadhaarCardUrl,
               panCardUrl,
               bankDetails: {
@@ -772,25 +766,6 @@ export default function SignupScreen({ role = 'Customer', initialMode = null, on
                   <p className="text-[10px] text-slate-400 font-medium mt-1">
                     Choose whether you do Loading only, Unloading only, or both.
                   </p>
-                </div>
-
-                <div>
-                  <label className="block text-[11px] font-black text-slate-600 uppercase tracking-wider mb-1">
-                    Captain Mobile Number (Optional)
-                  </label>
-                  <div className="relative">
-                    <Phone className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" size={17} />
-                    <input
-                      type="tel"
-                      inputMode="numeric"
-                      maxLength={10}
-                      value={captainPhone}
-                      onChange={(e) => setCaptainPhone(sanitizeDigits(e.target.value, 10))}
-                      onKeyDown={(e) => handleNumericKeyDown(e, captainPhone, 10)}
-                      placeholder="Link under Captain's 10-digit phone (if any)"
-                      className="w-full pl-10 pr-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:border-[#006D77] outline-none font-semibold text-xs text-slate-900 transition-all"
-                    />
-                  </div>
                 </div>
 
                 {/* Aadhaar Card Upload for Helper */}
