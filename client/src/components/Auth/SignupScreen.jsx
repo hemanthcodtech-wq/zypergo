@@ -514,7 +514,7 @@ export default function SignupScreen({ role = 'Customer', initialMode = null, on
                 </div>
                 <p className="text-[10px] text-slate-500 font-medium mt-1.5">
                   {partnerMode === 'Captain'
-                    ? 'Register with your vehicle and optionally add Helpers under your account.'
+                    ? 'Register with your vehicle to start receiving delivery trips.'
                     : 'Choose Helper mode if you handle parcel loading and/or unloading.'}
                 </p>
               </div>
@@ -1280,123 +1280,6 @@ export default function SignupScreen({ role = 'Customer', initialMode = null, on
                     />
                   </div>
                 </div>
-
-                {/* Register Helpers Under Captain (Only for 3-Wheeler and Trucks; Hidden for 2-Wheeler / Bike) */}
-                {!['scooter', 'bike', '2-wheeler'].some((s) => (vehicleType || '').toLowerCase().includes(s)) && (
-                <div className="pt-3 border-t border-slate-100 space-y-3">
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-1.5 text-xs font-black text-slate-900 uppercase tracking-wider">
-                      <Users size={15} className="text-[#006D77]" />
-                      <span>Helpers Under You (Optional)</span>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => setHelpers((prev) => [
-                        ...prev,
-                        { id: Date.now() + Math.random(), name: '', phone: '', email: '', helperWorkType: 'Load & Unload', profilePhoto: '' }
-                      ])}
-                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-teal-50 hover:bg-teal-100 text-[#006D77] border border-teal-200 text-[11px] font-black cursor-pointer transition-colors"
-                    >
-                      <Plus size={13} />
-                      <span>Add Helper</span>
-                    </button>
-                  </div>
-
-                  {helpers.length === 0 ? (
-                    <p className="text-[11px] text-slate-400 font-medium bg-slate-50 border border-dashed border-slate-200 rounded-xl p-3">
-                      You can register loading/unloading Helpers now or later from your Captain Profile. They can sign in using &ldquo;Login as Helper&rdquo;.
-                    </p>
-                  ) : (
-                    <div className="space-y-3">
-                      {helpers.map((helper, idx) => (
-                        <div key={helper.id || idx} className="p-3 bg-slate-50 border border-slate-200 rounded-xl space-y-2.5">
-                          <div className="flex items-center justify-between">
-                            <span className="text-[11px] font-black text-slate-700 uppercase tracking-wider">
-                              Helper #{idx + 1}
-                            </span>
-                            <button
-                              type="button"
-                              onClick={() => setHelpers((prev) => prev.filter((_, i) => i !== idx))}
-                              className="text-red-500 hover:text-red-700 p-1 rounded-lg hover:bg-red-50 cursor-pointer"
-                              title="Remove Helper"
-                            >
-                              <Trash2 size={14} />
-                            </button>
-                          </div>
-
-                          {/* Helper Photo Upload */}
-                          <div className="flex items-center gap-3">
-                            <label className="w-12 h-12 rounded-full bg-white border-2 border-dashed border-slate-300 flex items-center justify-center overflow-hidden cursor-pointer shrink-0 relative">
-                              <input
-                                type="file"
-                                accept="image/*"
-                                className="hidden"
-                                onChange={(e) => handleHelperPhotoUpload(e, idx)}
-                              />
-                              {helper.profilePhoto ? (
-                                <img src={getImageUrl(helper.profilePhoto)} alt="Helper" className="w-full h-full object-cover" />
-                              ) : uploadingHelperIdx === idx ? (
-                                <Loader2 size={16} className="animate-spin text-[#006D77]" />
-                              ) : (
-                                <Camera size={16} className="text-slate-400" />
-                              )}
-                            </label>
-                            <div className="flex-1 min-w-0">
-                              <p className="text-[11px] font-bold text-slate-700">Helper Profile Photo</p>
-                              <p className="text-[10px] text-slate-400">Tap camera circle to upload helper photo</p>
-                            </div>
-                          </div>
-
-                          <input
-                            type="text"
-                            value={helper.name}
-                            onChange={(e) => setHelpers((prev) => prev.map((h, i) => (i === idx ? { ...h, name: e.target.value } : h)))}
-                            placeholder="Helper Full Name"
-                            className="w-full px-3 py-2 bg-white border border-slate-200 rounded-lg text-xs font-semibold outline-none focus:border-[#006D77]"
-                          />
-
-                          <input
-                            type="tel"
-                            inputMode="numeric"
-                            maxLength={10}
-                            value={helper.phone}
-                            onChange={(e) => {
-                              const cleaned = sanitizeDigits(e.target.value, 10);
-                              setHelpers((prev) => prev.map((h, i) => (i === idx ? { ...h, phone: cleaned } : h)));
-                            }}
-                            onKeyDown={(e) => handleNumericKeyDown(e, helper.phone, 10)}
-                            placeholder="Helper 10-digit Mobile Number"
-                            className="w-full px-3 py-2 bg-white border border-slate-200 rounded-lg text-xs font-semibold outline-none focus:border-[#006D77]"
-                          />
-
-                          <input
-                            type="email"
-                            value={helper.email}
-                            onChange={(e) => setHelpers((prev) => prev.map((h, i) => (i === idx ? { ...h, email: e.target.value } : h)))}
-                            placeholder="Helper Email (Optional)"
-                            className="w-full px-3 py-2 bg-white border border-slate-200 rounded-lg text-xs font-semibold outline-none focus:border-[#006D77]"
-                          />
-
-                          <div>
-                            <label className="block text-[10px] font-black text-slate-600 uppercase tracking-wider mb-1">
-                              Helper Work Type
-                            </label>
-                            <select
-                              value={helper.helperWorkType}
-                              onChange={(e) => setHelpers((prev) => prev.map((h, i) => (i === idx ? { ...h, helperWorkType: e.target.value } : h)))}
-                              className="w-full px-3 py-2 bg-white border border-slate-200 rounded-lg text-xs font-bold outline-none focus:border-[#006D77] cursor-pointer"
-                            >
-                              <option value="Load & Unload">Load &amp; Unload Both</option>
-                              <option value="Load Only">Load Only</option>
-                              <option value="Unload Only">Unload Only</option>
-                            </select>
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-                  )}
-                </div>
-                )}
               </div>
             )}
 
