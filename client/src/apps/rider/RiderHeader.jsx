@@ -205,11 +205,6 @@ export default function RiderHeader({ user, onLogout, onShowEarnings, onStatusCh
             className="h-7.5 sm:h-8 w-auto max-w-[110px] object-contain cursor-pointer active:scale-95 transition-transform" 
             onClick={() => navigate(isPrefix ? '/rider/dashboard' : '/dashboard')} 
           />
-          {isHelper && (
-            <span className="px-2 py-0.5 rounded-full bg-teal-50 text-[#006D77] border border-teal-200 text-[9px] font-black uppercase tracking-wider">
-              Helper · {helperWorkType}
-            </span>
-          )}
         </div>
 
         {/* Live Status Pill & Right Actions */}

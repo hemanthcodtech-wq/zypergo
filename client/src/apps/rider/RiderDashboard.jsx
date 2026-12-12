@@ -834,54 +834,6 @@ export default function RiderDashboard({ user, onLogout, onStatusChange }) {
         )}
 
         <main className="flex-1 w-full max-w-md md:max-w-4xl mx-auto px-4 pt-4 space-y-4">
-          {/* Helper Mode Banner Card */}
-          <div className="bg-gradient-to-br from-[#006D77] to-[#004E56] rounded-3xl p-5 text-white shadow-lg relative overflow-hidden">
-            <div className="absolute -right-6 -top-6 w-28 h-28 bg-white/10 rounded-full blur-xl pointer-events-none" />
-            <div className="flex items-start justify-between gap-3">
-              <div>
-                <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-white/20 text-[10px] font-black uppercase tracking-wider mb-2">
-                  Helper Panel
-                </span>
-                <h2 className="text-xl font-black leading-tight capitalize">{user?.name || 'ZyperGo Helper'}</h2>
-                <p className="text-xs text-teal-100 font-semibold mt-1">
-                  Work Scope: <span className="text-amber-300 font-black">{helperWorkType}</span>
-                </p>
-              </div>
-              <div className="w-11 h-11 rounded-2xl bg-white/15 border border-white/20 flex items-center justify-center shrink-0">
-                <Package size={22} className="text-amber-300" />
-              </div>
-            </div>
-
-            {(captainDisplayName || captainDisplayPhone) && (
-              <div className="mt-4 pt-3 border-t border-white/15 flex items-center justify-between text-xs">
-                <div>
-                  <p className="text-[10px] uppercase tracking-wider text-teal-200 font-bold">Assigned Captain</p>
-                  <p className="font-black text-white">{captainDisplayName || 'Captain'} {captainDisplayPhone ? `· ${captainDisplayPhone}` : ''}</p>
-                </div>
-                {captainDisplayPhone && (
-                  <a
-                    href={`tel:${captainDisplayPhone}`}
-                    className="px-3 py-1.5 rounded-xl bg-white text-[#006D77] font-black text-[11px] flex items-center gap-1 shadow-xs"
-                  >
-                    <Phone size={12} /> Call
-                  </a>
-                )}
-              </div>
-            )}
-          </div>
-
-          {/* Work Scope Summary Pills */}
-          <div className="grid grid-cols-2 gap-2.5">
-            <div className={`p-3.5 rounded-2xl border ${canLoad ? 'bg-white border-teal-200 shadow-xs' : 'bg-slate-100/70 border-slate-200 opacity-55'}`}>
-              <p className="text-[10px] font-black uppercase tracking-wider text-slate-400">Loading Work</p>
-              <p className="text-sm font-black text-slate-900 mt-0.5">{canLoad ? 'Active' : 'Not Assigned'}</p>
-            </div>
-            <div className={`p-3.5 rounded-2xl border ${canUnload ? 'bg-white border-teal-200 shadow-xs' : 'bg-slate-100/70 border-slate-200 opacity-55'}`}>
-              <p className="text-[10px] font-black uppercase tracking-wider text-slate-400">Unloading Work</p>
-              <p className="text-sm font-black text-slate-900 mt-0.5">{canUnload ? 'Active' : 'Not Assigned'}</p>
-            </div>
-          </div>
-
           {helperActionNotice && (
             <div className="p-3 bg-emerald-50 border border-emerald-200 text-emerald-800 rounded-2xl text-xs font-bold flex items-center gap-2">
               <CheckCircle2 size={15} className="text-emerald-600 shrink-0" />
@@ -911,11 +863,23 @@ export default function RiderDashboard({ user, onLogout, onStatusChange }) {
                 </p>
               </div>
             ) : helperQueue.length === 0 ? (
-              <div className="bg-white rounded-2xl border border-dashed border-teal-200 p-6 text-center">
-                <Package size={26} className="mx-auto text-[#006D77] mb-2" />
-                <h4 className="text-sm font-black text-slate-800">Ready for {helperWorkType}</h4>
-                <p className="text-xs text-slate-500 mt-1">
-                  New parcels assigned for {helperWorkType.toLowerCase()} will appear here automatically.
+              <div className="bg-white rounded-3xl border border-slate-100 shadow-xs py-14 px-4 overflow-hidden flex flex-col items-center justify-center relative select-none">
+                {/* Pulsing Radar Rings in Amber/Orange */}
+                <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-72 h-72 border-2 border-[#FFB703] rounded-full animate-ping opacity-20 pointer-events-none"></div>
+                <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-52 h-52 border-2 border-[#FFB703] rounded-full animate-ping opacity-35 pointer-events-none" style={{ animationDelay: '400ms' }}></div>
+                <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-36 h-36 border-2 border-[#FFB703] rounded-full animate-ping opacity-50 pointer-events-none" style={{ animationDelay: '800ms' }}></div>
+
+                <div className="w-20 h-20 bg-white/90 backdrop-blur-md rounded-full mx-auto mb-4 flex items-center justify-center relative z-10 shadow-[0_0_35px_rgba(255,183,3,0.45)] border-4 border-[#FFB703]">
+                  <div className="w-14 h-14 bg-[#FFB703] rounded-full flex items-center justify-center shadow-inner">
+                    <Activity size={28} className="text-slate-950 animate-pulse" />
+                  </div>
+                </div>
+
+                <h2 className="text-xl sm:text-2xl font-black uppercase tracking-widest text-slate-900 mb-2 drop-shadow-sm relative z-10 text-center">
+                  Searching for Orders...
+                </h2>
+                <p className="text-[11px] text-amber-900 font-black tracking-wider uppercase bg-amber-100/90 backdrop-blur-xl px-4 py-1.5 rounded-full border border-amber-300 shadow-xs relative z-10 text-center">
+                  Radar Active • Searching nearby {helperWorkType.toLowerCase()} tasks
                 </p>
               </div>
             ) : (
