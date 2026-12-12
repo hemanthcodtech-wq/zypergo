@@ -1226,7 +1226,8 @@ export default function RiderProfile({ user: initialUser, onLogout, onStatusChan
           </div>
         </div>
 
-        {/* Ride Preferences (Local & Hub Only + On My Way to Home) */}
+        {/* Ride Preferences (Local & Hub Only + On My Way to Home) — Captains Only */}
+        {!isHelper && (
         <div className="bg-white rounded-3xl p-4 border border-slate-100 shadow-xs space-y-3">
           <h3 className="text-[11px] font-black uppercase tracking-wider text-slate-400">Ride Preferences</h3>
 
@@ -1388,6 +1389,7 @@ export default function RiderProfile({ user: initialUser, onLogout, onStatusChan
             )}
           </div>
         </div>
+        )}
 
         {isHelper ? (
           /* Helper Work Type & Linked Captain Card */
