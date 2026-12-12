@@ -64,10 +64,9 @@ export default function App() {
   };
 
   const handleWebViewLoadEnd = () => {
-    // Give React bundle a brief moment to mount; APP_READY will dismiss instantly
-    setTimeout(() => {
-      dismissSplash();
-    }, 400);
+    // Wait for React's APP_READY message (posted after first full painted frame)
+    // so the UI appears all at once with zero progressive pop-in.
+    // Safety fallback timer (4.5s) in useEffect guarantees splash always dismisses.
   };
 
   // 1. Splash screen animation with safety fallback timer (zero white screen)
@@ -80,7 +79,7 @@ export default function App() {
 
     const timer = setTimeout(() => {
       dismissSplash();
-    }, 3500);
+    }, 4500);
 
     return () => clearTimeout(timer);
   }, []);

@@ -1,35 +1,34 @@
 import React, { useEffect, useState } from 'react';
 import { Navigate, Outlet, useLocation } from 'react-router-dom';
 
+function checkLocalAuth(requiredRole) {
+  try {
+    const token = localStorage.getItem('zypergo_token');
+    const userStr = localStorage.getItem('zypergo_user');
+    const user = userStr ? JSON.parse(userStr) : null;
+    const hasToken = !!token;
+    const hasRole = requiredRole ? user?.role === requiredRole : true;
+    return hasToken && hasRole;
+  } catch {
+    return false;
+  }
+}
+
 export function ProtectedRoute({ requiredRole, children }) {
-  const [isAuth, setIsAuth] = useState(false);
-  const [isChecking, setIsChecking] = useState(true);
+  const [isAuth, setIsAuth] = useState(() => checkLocalAuth(requiredRole));
   const location = useLocation();
 
   useEffect(() => {
-    const checkAuth = () => {
-      const token = localStorage.getItem('zypergo_token');
-      const userStr = localStorage.getItem('zypergo_user');
-      const user = userStr ? JSON.parse(userStr) : null;
-      
-      const hasToken = !!token;
-      const hasRole = requiredRole ? user?.role === requiredRole : true;
-      
-      setIsAuth(hasToken && hasRole);
-      setIsChecking(false);
-    };
-
-    checkAuth();
-    window.addEventListener('focus', checkAuth);
-    window.addEventListener('pageshow', checkAuth);
+    const syncAuth = () => setIsAuth(checkLocalAuth(requiredRole));
+    syncAuth();
+    window.addEventListener('focus', syncAuth);
+    window.addEventListener('pageshow', syncAuth);
 
     return () => {
-      window.removeEventListener('focus', checkAuth);
-      window.removeEventListener('pageshow', checkAuth);
+      window.removeEventListener('focus', syncAuth);
+      window.removeEventListener('pageshow', syncAuth);
     };
   }, [location.pathname, requiredRole]);
-
-  if (isChecking) return null;
 
   if (!isAuth) {
     const p = location.pathname.toLowerCase();
@@ -43,34 +42,20 @@ export function ProtectedRoute({ requiredRole, children }) {
 }
 
 export function PublicRoute({ requiredRole, children }) {
-  const [isAuth, setIsAuth] = useState(false);
-  const [isChecking, setIsChecking] = useState(true);
+  const [isAuth, setIsAuth] = useState(() => checkLocalAuth(requiredRole));
   const location = useLocation();
 
   useEffect(() => {
-    const checkAuth = () => {
-      const token = localStorage.getItem('zypergo_token');
-      const userStr = localStorage.getItem('zypergo_user');
-      const user = userStr ? JSON.parse(userStr) : null;
-      
-      const hasToken = !!token;
-      const hasRole = requiredRole ? user?.role === requiredRole : true;
-      
-      setIsAuth(hasToken && hasRole);
-      setIsChecking(false);
-    };
-
-    checkAuth();
-    window.addEventListener('focus', checkAuth);
-    window.addEventListener('pageshow', checkAuth);
+    const syncAuth = () => setIsAuth(checkLocalAuth(requiredRole));
+    syncAuth();
+    window.addEventListener('focus', syncAuth);
+    window.addEventListener('pageshow', syncAuth);
 
     return () => {
-      window.removeEventListener('focus', checkAuth);
-      window.removeEventListener('pageshow', checkAuth);
+      window.removeEventListener('focus', syncAuth);
+      window.removeEventListener('pageshow', syncAuth);
     };
   }, [location.pathname, requiredRole]);
-
-  if (isChecking) return null;
 
   if (isAuth) {
     const p = location.pathname.toLowerCase();

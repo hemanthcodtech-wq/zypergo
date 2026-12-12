@@ -14,7 +14,15 @@ import { useLocation } from 'react-router-dom';
 import api from '../api';
 
 function AppRouter() {
-  const [authChecked, setAuthChecked] = useState(false);
+  const [authChecked, setAuthChecked] = useState(() => {
+    try {
+      const token = new URLSearchParams(window.location.search).get('token') || localStorage.getItem('zypergo_token');
+      const cachedUser = localStorage.getItem('zypergo_user');
+      return !token || Boolean(cachedUser);
+    } catch {
+      return true;
+    }
+  });
   const location = useLocation();
 
   useEffect(() => {
@@ -54,15 +62,36 @@ function AppRouter() {
         }
       }
       setAuthChecked(true);
-      try {
-        if (window.ReactNativeWebView && window.ReactNativeWebView.postMessage) {
-          window.ReactNativeWebView.postMessage(JSON.stringify({ type: 'APP_READY' }));
-        }
-      } catch (e) {}
     };
     
     verifyAuth();
   }, []);
+
+  // Signal native WebView to dismiss splash ONLY after React has painted the full first frame
+  useEffect(() => {
+    if (!authChecked) return;
+    let cancelled = false;
+    const notifyReady = () => {
+      if (cancelled) return;
+      requestAnimationFrame(() => {
+        requestAnimationFrame(() => {
+          if (cancelled) return;
+          try {
+            if (window.ReactNativeWebView && window.ReactNativeWebView.postMessage) {
+              window.ReactNativeWebView.postMessage(JSON.stringify({ type: 'APP_READY' }));
+            }
+          } catch (e) {}
+        });
+      });
+    };
+
+    const fontsReady = document.fonts && document.fonts.ready
+      ? Promise.race([document.fonts.ready, new Promise((resolve) => setTimeout(resolve, 600))])
+      : Promise.resolve();
+
+    fontsReady.then(notifyReady).catch(notifyReady);
+    return () => { cancelled = true; };
+  }, [authChecked]);
 
   const subdomain = useMemo(() => {
     const validPortals = ['admin', 'customer', 'rider', 'hub', 'hamali', 'partner'];

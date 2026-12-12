@@ -277,12 +277,11 @@ export default function App() {
   };
 
   const handleWebViewLoadEnd = () => {
-    setTimeout(() => {
-      dismissSplash();
-      if (tokenRef.current) {
-        sendTokenToWebView(tokenRef.current);
-      }
-    }, 400);
+    // Sync token immediately; let React's APP_READY message (posted after first full painted frame)
+    // dismiss the splash so the UI appears all at once with zero progressive pop-in.
+    if (tokenRef.current) {
+      sendTokenToWebView(tokenRef.current);
+    }
   };
 
   // 1. Splash screen animation with safety fallback timer (zero white screen)
