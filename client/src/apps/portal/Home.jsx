@@ -138,9 +138,9 @@ export default function Home() {
                   When time is critical. Guaranteed sub-4 hour delivery windows with real-time GPS tracking.
                 </p>
               </div>
-              <a href="#" className="text-[#006D77] font-black text-[11px] uppercase tracking-widest inline-flex items-center gap-2 hover:gap-3 transition-all relative z-10">
+              <Link to="/features" className="text-[#006D77] font-black text-[11px] uppercase tracking-widest inline-flex items-center gap-2 hover:gap-3 transition-all relative z-10">
                 View SLAs <ArrowRight size={16} strokeWidth={3} />
-              </a>
+              </Link>
             </motion.div>
           </div>
           

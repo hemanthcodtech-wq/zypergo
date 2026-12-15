@@ -77,8 +77,8 @@ function PortalLayout({ children }) {
           <div>
             <h3 className="text-slate-900 font-black mb-6 text-sm uppercase tracking-widest">Partner</h3>
             <ul className="space-y-4 text-sm font-medium mb-8">
-              <li><Link to="/partner" className="hover:text-[#fb5c00] transition-colors flex items-center gap-2"><span className="w-1.5 h-1.5 rounded-full bg-slate-300"></span>Partner With Us</Link></li>
-              <li><Link to="/rider" className="hover:text-[#fb5c00] transition-colors flex items-center gap-2"><span className="w-1.5 h-1.5 rounded-full bg-slate-300"></span>Become a Rider</Link></li>
+              <li><Link to="/partner-enquiry" className="hover:text-[#fb5c00] transition-colors flex items-center gap-2"><span className="w-1.5 h-1.5 rounded-full bg-slate-300"></span>Partner With Us</Link></li>
+              <li><Link to="/rider-enquiry" className="hover:text-[#fb5c00] transition-colors flex items-center gap-2"><span className="w-1.5 h-1.5 rounded-full bg-slate-300"></span>Become a Rider</Link></li>
               <li><Link to="/business" className="hover:text-[#fb5c00] transition-colors flex items-center gap-2"><span className="w-1.5 h-1.5 rounded-full bg-slate-300"></span>Business Enquiry</Link></li>
             </ul>
             <h3 className="text-slate-900 font-black mb-6 text-sm uppercase tracking-widest">Legal</h3>
@@ -126,11 +126,14 @@ export default function PortalApp() {
         <Route path="/features" element={<FeaturesPage />} />
         <Route path="/contact" element={<ContactPage />} />
         <Route path="/partner" element={<PartnerEnquiryPage />} />
+        <Route path="/partner-enquiry" element={<PartnerEnquiryPage />} />
         <Route path="/rider" element={<RiderEnquiryPage />} />
+        <Route path="/rider-enquiry" element={<RiderEnquiryPage />} />
         <Route path="/business" element={<BusinessEnquiryPage />} />
 
         {/* Auth */}
         <Route path="/login" element={<LoginPage />} />
+        <Route path="/booking" element={<LoginPage />} />
         <Route path="/signup" element={<SignupPage />} />
 
         {/* Legal */}

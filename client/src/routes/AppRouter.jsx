@@ -161,8 +161,18 @@ function AppRouter() {
       }
     }
 
-    // 4. If visiting root or public landing pages, default to public portal
-    const isPublicPath = pathname.startsWith('/track') || ['/', '/login', '/signup', '/about', '/contact', '/features', '/cities', '/faq', '/calculate', '/intracity-delivery', '/intercity-delivery', '/how-it-works'].includes(pathname);
+    // 4. If visiting root or public/legal landing pages, always stay in public portal
+    const isPublicPath =
+      pathname.startsWith('/track') ||
+      pathname.startsWith('/blog') ||
+      pathname.startsWith('/city/') ||
+      [
+        '/', '/login', '/signup', '/booking',
+        '/about', '/contact', '/features', '/cities', '/faq', '/calculate',
+        '/intracity-delivery', '/intercity-delivery', '/how-it-works',
+        '/partner-enquiry', '/rider-enquiry', '/business',
+        '/privacy', '/terms', '/refund', '/prohibited-items'
+      ].includes(pathname);
     if (isPublicPath) {
       return 'portal';
     }

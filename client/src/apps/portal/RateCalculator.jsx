@@ -102,7 +102,7 @@ export default function RateCalculator() {
                     <span className="font-bold text-slate-900">{estimate.eta}</span>
                   </div>
                 </div>
-                <Link to="/booking" className="w-full block text-center bg-[#0052CC] text-white font-black py-3.5 rounded-xl shadow-lg hover:bg-[#0047cc] active:scale-95 transition-all">
+                <Link to="/login" className="w-full block text-center bg-[#0052CC] text-white font-black py-3.5 rounded-xl shadow-lg hover:bg-[#0047cc] active:scale-95 transition-all">
                   Proceed to Book
                 </Link>
               </div>

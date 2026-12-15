@@ -28,16 +28,17 @@ export default function Footer() {
         <div>
           <h4 className="font-bold text-white mb-4">Services</h4>
           <ul className="space-y-2 text-sm">
-            <li><a href="#" className="hover:text-primary transition-colors">Local Delivery</a></li>
-            <li><a href="#" className="hover:text-primary transition-colors">Intercity Freight</a></li>
-            <li><a href="#" className="hover:text-primary transition-colors">Enterprise Solutions</a></li>
+            <li><Link to="/intracity-delivery" className="hover:text-primary transition-colors">Local Delivery</Link></li>
+            <li><Link to="/intercity-delivery" className="hover:text-primary transition-colors">Intercity Freight</Link></li>
+            <li><Link to="/business" className="hover:text-primary transition-colors">Enterprise Solutions</Link></li>
           </ul>
         </div>
         <div>
           <h4 className="font-bold text-white mb-4">Legal</h4>
           <ul className="space-y-2 text-sm">
-            <li><a href="#" className="hover:text-primary transition-colors">Privacy Policy</a></li>
-            <li><a href="#" className="hover:text-primary transition-colors">Terms of Service</a></li>
+            <li><Link to="/privacy" className="hover:text-primary transition-colors">Privacy Policy</Link></li>
+            <li><Link to="/terms" className="hover:text-primary transition-colors">Terms of Service</Link></li>
+            <li><Link to="/refund" className="hover:text-primary transition-colors">Refund Policy</Link></li>
           </ul>
         </div>
       </div>
