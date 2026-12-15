@@ -6,6 +6,19 @@ const { logAction } = require('../middleware/auditMiddleware');
 
 router.use(protect);
 
+// Preview full A-to-Z order & payment details from Rider QR or Handoff Code
+router.post(
+  '/preview',
+  authorize('SuperAdmin', 'OperationsAdmin', 'OperationsStaff', 'HubManager', 'HubOperator', 'DispatchManager'),
+  scanController.previewScan
+);
+
+router.get(
+  '/preview/:code',
+  authorize('SuperAdmin', 'OperationsAdmin', 'OperationsStaff', 'HubManager', 'HubOperator', 'DispatchManager'),
+  scanController.previewScan
+);
+
 // Main scan endpoint — Hub operators, managers, dispatch
 router.post(
   '/',

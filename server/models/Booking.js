@@ -182,6 +182,7 @@ const bookingSchema = new mongoose.Schema({
     default: 'Pending'
   },
   trackingId: { type: String, unique: true },
+  hubHandoffCode: { type: String, index: true },
   eta: { type: String },
   pickupOtp: { type: String },
   proofOfDelivery: {
@@ -212,5 +213,18 @@ const bookingSchema = new mongoose.Schema({
     parcelCondition: { type: String, default: 'Good' }
   }]
 }, { timestamps: true });
+
+bookingSchema.pre('save', function (next) {
+  const isHubOrder =
+    this.deliveryMode === 'HUB_RELAY' ||
+    this.metadata?.deliveryType === 'Intercity Hub-and-Spoke' ||
+    Boolean(this.metadata?.sourceHub);
+  if (isHubOrder && !this.hubHandoffCode) {
+    const suffix = String(this._id || '').slice(-4).toUpperCase();
+    const rand = Math.floor(10 + Math.random() * 90);
+    this.hubHandoffCode = `HB${rand}${suffix}`;
+  }
+  if (typeof next === 'function') next();
+});
 
 module.exports = mongoose.model('Booking', bookingSchema);

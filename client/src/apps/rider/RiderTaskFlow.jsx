@@ -1,7 +1,9 @@
 import React, { useState, useEffect } from 'react';
-import { Navigation, MapPin, Camera, Key, CheckCircle, Package, ArrowRight, Upload, XCircle, ScanBarcode, Banknote, Phone, CreditCard, FileText, QrCode, X, Loader2 } from 'lucide-react';
+import { Navigation, MapPin, Camera, Key, CheckCircle, Package, ArrowRight, Upload, XCircle, ScanBarcode, Banknote, Phone, CreditCard, FileText, QrCode, X, Loader2, Copy, Check } from 'lucide-react';
+import { io } from 'socket.io-client';
 import api from '../../api';
 import { openTurnByTurnNavigation } from '../../utils/navigationHelper';
+import HubQrCode from '../../components/common/HubQrCode';
 
 export default function RiderTaskFlow({ activeJob, onCompleteJob }) {
   const [taskStep, setTaskStep] = useState(() => {
@@ -31,6 +33,8 @@ export default function RiderTaskFlow({ activeJob, onCompleteJob }) {
   const [confirmingPay, setConfirmingPay] = useState(false);
   const [qrModal, setQrModal] = useState(null);
   const [qrLoading, setQrLoading] = useState(false);
+  const [copiedHandoffCode, setCopiedHandoffCode] = useState(false);
+  const [hubHandoffAccepted, setHubHandoffAccepted] = useState(false);
 
   const pf = paymentFlowState || activeJob?.paymentFlow;
 
@@ -256,6 +260,63 @@ export default function RiderTaskFlow({ activeJob, onCompleteJob }) {
   const sourceHubCity = sHub?.address?.city ?? sHub?.city;
   const sourceHubAddr = sHub?.address?.line1 || sHub?.addressLine1 || sHub?.name || 'ZyperGo Hub';
   const sourceHubPhone = sHub?.contactDetails?.phone ?? sHub?.managerPhone;
+
+  // Hub Handoff QR + Manual Code (ONLY for Hub Drop orders, never for within-city direct deliveries)
+  const hubHandoffCode = isHubDrop
+    ? (activeJob.hubHandoffCode || `HUB-${String(activeJob.trackingId || activeJob._id || '').slice(-6).toUpperCase()}`)
+    : '';
+  const hubQrPayload = isHubDrop
+    ? JSON.stringify({
+        trackingId: activeJob.trackingId,
+        code: hubHandoffCode
+      })
+    : '';
+
+  // Real-time listener: when Hub staff scans the Rider QR or enters the Handoff Code & accepts the order
+  useEffect(() => {
+    if (!isHubDrop || !activeJob?._id || hubHandoffAccepted) return;
+    if (taskStep < 4) return;
+
+    const socketUrl = import.meta.env.VITE_SOCKET_URL || window.location.origin;
+    const socket = io(socketUrl, { transports: ['websocket', 'polling'] });
+    const savedUser = JSON.parse(localStorage.getItem('zypergo_user') || '{}');
+    const riderId = savedUser._id || savedUser.id;
+
+    socket.on('connect', () => {
+      if (riderId) socket.emit('join_rider', { riderId });
+      if (activeJob.trackingId || activeJob._id) {
+        socket.emit('join_tracking', { trackingId: activeJob.trackingId, orderId: activeJob._id });
+      }
+      if (activeJob._id) socket.emit('join_order', { orderId: activeJob._id });
+    });
+
+    const handleHubAccepted = (payload) => {
+      const matchesOrder =
+        (payload?.bookingId && String(payload.bookingId) === String(activeJob._id)) ||
+        (payload?.trackingId && payload.trackingId === activeJob.trackingId);
+      if (!matchesOrder) return;
+      if (payload?.status && payload.status !== 'Source Hub Received') return;
+
+      setHubHandoffAccepted(true);
+      try {
+        if (window.ReactNativeWebView && typeof window.ReactNativeWebView.postMessage === 'function') {
+          window.ReactNativeWebView.postMessage(JSON.stringify({ type: 'ORDER_COMPLETED', orderId: activeJob._id }));
+        }
+      } catch (_) {}
+      setTimeout(() => {
+        onCompleteJob();
+      }, 1600);
+    };
+
+    socket.on('hub_handoff_completed', handleHubAccepted);
+    socket.on('order_status_update', handleHubAccepted);
+
+    return () => {
+      socket.off('hub_handoff_completed', handleHubAccepted);
+      socket.off('order_status_update', handleHubAccepted);
+      socket.disconnect();
+    };
+  }, [isHubDrop, activeJob?._id, activeJob?.trackingId, taskStep, hubHandoffAccepted, onCompleteJob]);
 
   return (
     <div className="h-full bg-transparent font-sans flex flex-col relative rounded-[2rem]">
@@ -638,7 +699,8 @@ export default function RiderTaskFlow({ activeJob, onCompleteJob }) {
                   disabled={loading}
                   className="w-full bg-gradient-to-r from-[#0F172A] to-slate-800 text-white font-black py-4 rounded-2xl text-sm sm:text-base flex justify-center items-center gap-2 mb-4 shadow-[0_8px_20px_-6px_rgba(15,23,42,0.5)] hover:shadow-[0_12px_25px_-6px_rgba(15,23,42,0.6)] hover:-translate-y-0.5 transition-all disabled:opacity-50 cursor-pointer"
                 >
-                  <span>REACHED DELIVERY LOCATION</span> <ArrowRight size={18}/>
+                  {isHubDrop ? <QrCode size={18} /> : null}
+                  <span>{isHubDrop ? 'ARRIVED AT HUB — SHOW QR CODE' : 'REACHED DELIVERY LOCATION'}</span> <ArrowRight size={18}/>
                 </button>
                 
                 <button 
@@ -651,7 +713,87 @@ export default function RiderTaskFlow({ activeJob, onCompleteJob }) {
               </div>
             )}
 
-            {taskStep === 5 && (
+            {taskStep === 5 && isHubDrop && (
+              <div className="text-center animate-in fade-in zoom-in-95 duration-300">
+                {hubHandoffAccepted ? (
+                  <div className="py-8">
+                    <div className="w-20 h-20 bg-emerald-100 text-emerald-600 rounded-full flex items-center justify-center mx-auto mb-4 shadow-inner">
+                      <CheckCircle size={40} />
+                    </div>
+                    <h2 className="text-2xl font-black text-emerald-700 mb-2">Accepted by Hub!</h2>
+                    <p className="text-slate-500 text-sm font-medium">
+                      Hub staff scanned and received parcel <span className="font-mono font-bold text-slate-800">{activeJob.trackingId}</span>. Completing your trip...
+                    </p>
+                  </div>
+                ) : (
+                  <>
+                    <div className="w-16 h-16 bg-gradient-to-br from-teal-100 to-emerald-50 text-[#006D77] rounded-full flex items-center justify-center mx-auto mb-3 shadow-inner border border-teal-100">
+                      <QrCode size={32} />
+                    </div>
+                    <h2 className="text-2xl font-black text-slate-900 mb-1 tracking-tight">Hub Handoff QR</h2>
+                    <p className="text-slate-500 text-xs sm:text-sm mb-5 font-medium">
+                      Show this QR code to <span className="font-bold text-slate-700">{sHub?.name || 'Source Hub'}</span> staff, or give them the Handoff Code below to receive this parcel.
+                    </p>
+
+                    {/* OPTION 1 (TOP): Scannable QR Code */}
+                    <div className="bg-white border-2 border-[#006D77]/20 rounded-3xl p-5 shadow-md inline-flex flex-col items-center mb-4">
+                      <span className="text-[10px] font-black uppercase tracking-widest text-[#006D77] bg-teal-50 px-3 py-1 rounded-full mb-3">
+                        Option 1 • Scan QR Code
+                      </span>
+                      <div className="p-2 bg-white rounded-2xl border border-slate-100">
+                        <HubQrCode value={hubQrPayload} size={200} />
+                      </div>
+                      <p className="text-[11px] font-mono font-bold text-slate-500 mt-2.5">
+                        {activeJob.trackingId}
+                      </p>
+                    </div>
+
+                    {/* OPTION 2 (BOTTOM): Manual Handoff Code */}
+                    <div className="bg-gradient-to-br from-amber-50 to-orange-50/50 border border-amber-200 rounded-2xl p-4 mb-5 text-left">
+                      <div className="flex items-center justify-between gap-2 mb-1.5">
+                        <span className="text-[10px] font-black uppercase tracking-widest text-amber-700">
+                          Option 2 • Hub Handoff Code
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            try {
+                              navigator.clipboard?.writeText(hubHandoffCode);
+                              setCopiedHandoffCode(true);
+                              setTimeout(() => setCopiedHandoffCode(false), 2000);
+                            } catch (_) {}
+                          }}
+                          className="text-[11px] font-bold text-[#006D77] bg-white border border-teal-200 px-2.5 py-1 rounded-lg flex items-center gap-1 hover:bg-teal-50 cursor-pointer"
+                        >
+                          {copiedHandoffCode ? <><Check size={12} /> Copied</> : <><Copy size={12} /> Copy</>}
+                        </button>
+                      </div>
+                      <div className="font-mono text-2xl sm:text-3xl font-black tracking-[0.2em] text-slate-900 text-center bg-white rounded-xl py-3 border border-amber-200/80 shadow-inner select-all">
+                        {hubHandoffCode}
+                      </div>
+                      <p className="text-[11px] text-slate-500 font-medium text-center mt-2">
+                        Hub staff can enter this code or Tracking ID to view A-to-Z order & payment details.
+                      </p>
+                    </div>
+
+                    {/* Live Waiting Indicator */}
+                    <div className="flex items-center justify-center gap-2 text-xs font-bold text-[#006D77] bg-teal-50 border border-teal-100 rounded-xl py-2.5 px-4 mb-4">
+                      <Loader2 size={14} className="animate-spin" />
+                      <span>Waiting for Hub Staff to scan & accept parcel...</span>
+                    </div>
+
+                    <button
+                      onClick={() => { setExceptionType('Failed'); setShowExceptionModal(true); }}
+                      className="text-red-500 font-bold text-xs hover:text-red-600 transition-colors bg-red-50 px-4 py-2 rounded-lg"
+                    >
+                      Report Issue (Hub Handoff Failed)
+                    </button>
+                  </>
+                )}
+              </div>
+            )}
+
+            {taskStep === 5 && !isHubDrop && (
               <div className="text-center animate-in fade-in zoom-in-95 duration-300">
                 <div className="w-20 h-20 bg-gradient-to-br from-amber-100 to-amber-50 text-amber-500 rounded-full flex items-center justify-center mx-auto mb-5 shadow-inner border border-amber-100">
                   <Key size={36} />

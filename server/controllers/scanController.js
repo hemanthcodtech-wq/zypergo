@@ -1,5 +1,158 @@
+const mongoose = require('mongoose');
 const Booking = require('../models/Booking');
 const ScanEvent = require('../models/ScanEvent');
+const User = require('../models/User');
+
+// Parse QR JSON payload or plain trackingId / hubHandoffCode string
+function parseScanPayload(rawInput) {
+  if (!rawInput) return { code: '', bookingId: null, trackingId: null };
+  const trimmed = String(rawInput).trim();
+  if (trimmed.startsWith('{') && trimmed.endsWith('}')) {
+    try {
+      const parsed = JSON.parse(trimmed);
+      return {
+        code: (parsed.code || parsed.hubHandoffCode || parsed.trackingId || '').trim(),
+        bookingId: parsed.bookingId || parsed.id || null,
+        trackingId: parsed.trackingId ? String(parsed.trackingId).trim() : null
+      };
+    } catch (_) {
+      // Fallback to raw string
+    }
+  }
+  return { code: trimmed, bookingId: null, trackingId: trimmed };
+}
+
+function isHubEligibleBooking(booking) {
+  if (!booking) return false;
+  return Boolean(
+    booking.deliveryMode === 'HUB_RELAY' ||
+    booking.metadata?.deliveryType === 'Intercity Hub-and-Spoke' ||
+    booking.metadata?.sourceHub ||
+    booking.metadata?.destinationHub
+  );
+}
+
+async function findBookingByCode(rawInput, explicitBookingId, populateDetails = false) {
+  const { code, bookingId: parsedBookingId, trackingId } = parseScanPayload(rawInput);
+  const targetBookingId = explicitBookingId || parsedBookingId;
+
+  const buildQuery = (filter) => {
+    let q = Booking.findOne(filter);
+    if (populateDetails) {
+      q = q
+        .populate('sender', 'name phone email')
+        .populate('currentRider', 'name phone riderDetails')
+        .populate('assignedRider', 'name phone riderDetails')
+        .populate('assignedRiders.riderId', 'name phone riderDetails')
+        .populate('metadata.sourceHub')
+        .populate('metadata.destinationHub');
+    }
+    return q;
+  };
+
+  if (targetBookingId && mongoose.Types.ObjectId.isValid(targetBookingId)) {
+    const byId = await buildQuery({ _id: targetBookingId });
+    if (byId) return byId;
+  }
+
+  const lookup = (code || trackingId || '').trim();
+  if (!lookup) return null;
+
+  const escaped = lookup.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const exactRegex = new RegExp(`^${escaped}$`, 'i');
+
+  // 1. Exact match on trackingId or hubHandoffCode
+  let booking = await buildQuery({
+    $or: [
+      { trackingId: exactRegex },
+      { hubHandoffCode: exactRegex }
+    ]
+  });
+  if (booking) return booking;
+
+  // 2. Valid ObjectId passed as code
+  if (mongoose.Types.ObjectId.isValid(lookup)) {
+    booking = await buildQuery({ _id: lookup });
+    if (booking) return booking;
+  }
+
+  // 3. Fallback: short suffix code (e.g. HUB-XXXXXX or last 6 chars of trackingId)
+  const cleanCode = lookup.replace(/^HUB-/i, '').trim();
+  if (cleanCode.length >= 4) {
+    const suffixRegex = new RegExp(`${cleanCode.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, 'i');
+    booking = await buildQuery({ trackingId: suffixRegex });
+    if (booking) return booking;
+  }
+
+  return null;
+}
+
+function formatBookingSummary(booking) {
+  const activeRider =
+    booking.currentRider ||
+    booking.assignedRider ||
+    (booking.assignedRiders && booking.assignedRiders.length > 0
+      ? booking.assignedRiders[booking.assignedRiders.length - 1]?.riderId
+      : null);
+
+  const computedHandoffCode =
+    booking.hubHandoffCode ||
+    `HUB-${String(booking.trackingId || booking._id || '').slice(-6).toUpperCase()}`;
+
+  return {
+    bookingId: booking._id,
+    trackingId: booking.trackingId,
+    hubHandoffCode: computedHandoffCode,
+    status: booking.status,
+    deliveryMode: booking.deliveryMode,
+    deliveryType: booking.metadata?.deliveryType || (booking.deliveryMode === 'HUB_RELAY' ? 'Intercity Hub-and-Spoke' : 'Direct'),
+    isHubOrder: isHubEligibleBooking(booking),
+    createdAt: booking.createdAt,
+    sender: {
+      name: booking.senderDetails?.name || booking.sender?.name || 'N/A',
+      phone: booking.senderDetails?.phone || booking.sender?.phone || 'N/A',
+      email: booking.senderDetails?.email || booking.sender?.email || ''
+    },
+    receiver: {
+      name: booking.receiver?.name || 'N/A',
+      phone: booking.receiver?.phone || 'N/A',
+      email: booking.receiver?.email || ''
+    },
+    pickupLocation: booking.pickupLocation || {},
+    dropLocation: booking.dropLocation || {},
+    sourceHub: booking.metadata?.sourceHub
+      ? {
+          _id: booking.metadata.sourceHub._id || booking.metadata.sourceHub,
+          name: booking.metadata.sourceHub.name || 'Origin Hub',
+          city: booking.metadata.sourceHub.address?.city || booking.metadata.sourceHub.city || '',
+          address: booking.metadata.sourceHub.address?.line1 || booking.metadata.sourceHub.addressLine1 || ''
+        }
+      : null,
+    destinationHub: booking.metadata?.destinationHub
+      ? {
+          _id: booking.metadata.destinationHub._id || booking.metadata.destinationHub,
+          name: booking.metadata.destinationHub.name || 'Destination Hub',
+          city: booking.metadata.destinationHub.address?.city || booking.metadata.destinationHub.city || '',
+          address: booking.metadata.destinationHub.address?.line1 || booking.metadata.destinationHub.addressLine1 || ''
+        }
+      : null,
+    packageDetails: booking.packageDetails || {},
+    preferences: booking.preferences || {},
+    pricing: booking.pricing || {},
+    payment: booking.payment || {},
+    paymentFlow: booking.paymentFlow || null,
+    rider: activeRider
+      ? {
+          _id: activeRider._id || activeRider,
+          name: activeRider.name || 'Assigned Rider',
+          phone: activeRider.phone || 'N/A',
+          vehicleType: activeRider.riderDetails?.vehicleType || booking.metadata?.vehicleType || '',
+          vehicleNumber: activeRider.riderDetails?.vehicleNumber || ''
+        }
+      : null,
+    alreadyReceivedAtSourceHub: ['Source Hub Received', 'Sorted', 'Partner Handover', 'In Transit', 'Destination Hub Received', 'Out for Delivery', 'Delivered'].includes(booking.status)
+  };
+}
 
 // Map scan types to booking statuses
 const SCAN_STATUS_MAP = {
@@ -33,11 +186,19 @@ exports.processscan = async (req, res) => {
       return res.status(400).json({ success: false, error: 'Invalid scan type.' });
     }
 
-    // 1. Lookup booking
-    const query = trackingId ? { trackingId } : { _id: bookingId };
-    const booking = await Booking.findOne(query);
+    // 1. Lookup booking (supports QR JSON payload, hubHandoffCode, trackingId, or bookingId)
+    const booking = await findBookingByCode(trackingId || req.body.code, bookingId, true);
     if (!booking) {
-      return res.status(404).json({ success: false, error: 'Parcel not found. Check tracking ID.' });
+      return res.status(404).json({ success: false, error: 'Parcel not found. Check QR code or Handoff/Tracking ID.' });
+    }
+
+    // 1.1 Enforce Hub-only rule for Hub Receive scans (Within-City Direct Deliveries skip hub)
+    if ((scanType === 'SourceHubReceive' || scanType === 'DestinationHubReceive') && !isHubEligibleBooking(booking)) {
+      return res.status(400).json({
+        success: false,
+        isDirectCityOrder: true,
+        error: 'This is a Within-City Direct Delivery order. Hub QR scan is not required for direct city deliveries.'
+      });
     }
 
     // 2. Duplicate scan detection
@@ -124,7 +285,54 @@ exports.processscan = async (req, res) => {
     }
 
     // 6. Update booking status and trackingHistory
+    const previousRiderId =
+      booking.currentRider?._id ||
+      booking.currentRider ||
+      booking.assignedRider?._id ||
+      booking.assignedRider ||
+      null;
+
+    // 6.1 If Hub is receiving from Rider (SourceHubReceive), complete rider's 1st-mile handoff & credit payout
+    let riderPayoutCredited = 0;
+    if (scanType === 'SourceHubReceive' && previousRiderId) {
+      try {
+        const { ensureCommissionConfig } = require('../models/CommissionConfig');
+        const commCfg = await ensureCommissionConfig();
+        const riderCommPct = Number(commCfg?.riderCommissionPercent ?? 20);
+        const grossStage =
+          Number(booking.paymentFlow?.pickup_charge) ||
+          Math.round((booking.pricing?.total || 300) * 0.15);
+        const adminCut = Math.round(grossStage * (riderCommPct / 100));
+        riderPayoutCredited = Math.max(0, grossStage - adminCut);
+
+        if (!booking.commissionSplit) booking.commissionSplit = {};
+        booking.commissionSplit.riderCommission = (Number(booking.commissionSplit.riderCommission) || 0) + adminCut;
+        booking.commissionSplit.totalAdminCommission = (Number(booking.commissionSplit.totalAdminCommission) || 0) + adminCut;
+
+        await User.findByIdAndUpdate(previousRiderId, {
+          $inc: {
+            'riderDetails.earnings.totalEarnings': riderPayoutCredited,
+            'riderDetails.earnings.walletBalance': riderPayoutCredited
+          }
+        });
+      } catch (payoutErr) {
+        console.warn('[Scan] Rider handoff payout fallback:', payoutErr.message);
+      }
+
+      if (Array.isArray(booking.assignedRiders)) {
+        booking.assignedRiders.forEach((entry) => {
+          if (entry.status === 'Active') entry.status = 'Handed Over';
+        });
+      }
+      booking.currentRider = null;
+      booking.assignedRider = null;
+    }
+
     booking.status = newStatus;
+    if (hubId && scanType === 'SourceHubReceive' && !booking.metadata?.sourceHub) {
+      booking.metadata = booking.metadata || {};
+      booking.metadata.sourceHub = hubId;
+    }
     booking.trackingHistory.push({
       status: newStatus,
       scanType,
@@ -137,6 +345,32 @@ exports.processscan = async (req, res) => {
     });
     await booking.save();
 
+    // 6.2 Real-Time Socket Notification to Rider & Customer
+    try {
+      const socketService = require('../socket');
+      const io = socketService.getIO();
+      const eventPayload = {
+        bookingId: booking._id,
+        trackingId: booking.trackingId,
+        status: newStatus,
+        scanType,
+        hubId,
+        riderPayoutCredited,
+        scannedAt: new Date().toISOString()
+      };
+      io.to(`track_${booking.trackingId}`).emit('order_status_update', eventPayload);
+      io.to(`order_${booking._id}`).emit('order_status_update', eventPayload);
+      if (scanType === 'SourceHubReceive') {
+        io.to(`order_${booking._id}`).emit('hub_handoff_completed', eventPayload);
+        io.to(`track_${booking.trackingId}`).emit('hub_handoff_completed', eventPayload);
+        if (previousRiderId) {
+          io.to(`rider_${previousRiderId}`).emit('hub_handoff_completed', eventPayload);
+        }
+      }
+    } catch (sockErr) {
+      console.warn('[Scan] Socket broadcast skipped:', sockErr.message);
+    }
+
     return res.status(200).json({
       success: true,
       data: {
@@ -146,7 +380,9 @@ exports.processscan = async (req, res) => {
         isMismatch,
         mismatchReason,
         parcelCondition: parcelCondition || 'Good',
-        scannedAt: new Date().toISOString()
+        riderPayoutCredited,
+        scannedAt: new Date().toISOString(),
+        booking: formatBookingSummary(booking)
       },
       warning: isMismatch ? mismatchReason : null
     });
@@ -301,5 +537,38 @@ exports.verifyHubWeight = async (req, res) => {
   } catch (error) {
     console.error('verifyHubWeight error:', error);
     res.status(500).json({ success: false, error: 'Failed to verify weight.' });
+  }
+};
+
+// --- PREVIEW ORDER A-TO-Z DETAILS FROM QR CODE OR HANDOFF CODE ---
+exports.previewScan = async (req, res) => {
+  try {
+    const rawCode = req.body?.code || req.body?.trackingId || req.params?.code || req.query?.code;
+    const explicitBookingId = req.body?.bookingId;
+
+    if (!rawCode && !explicitBookingId) {
+      return res.status(400).json({ success: false, error: 'QR code or Handoff/Tracking code is required.' });
+    }
+
+    const booking = await findBookingByCode(rawCode, explicitBookingId, true);
+    if (!booking) {
+      return res.status(404).json({ success: false, error: 'Order not found. Please check the QR code or Handoff Code.' });
+    }
+
+    if (!isHubEligibleBooking(booking)) {
+      return res.status(400).json({
+        success: false,
+        isDirectCityOrder: true,
+        error: 'This is a Within-City Direct Delivery order. Hub QR/Code scan is only for Hub Relay / Outstation orders.'
+      });
+    }
+
+    return res.status(200).json({
+      success: true,
+      data: formatBookingSummary(booking)
+    });
+  } catch (error) {
+    console.error('[Scan Preview] Error:', error.message);
+    res.status(500).json({ success: false, error: 'Failed to fetch order details for scan.' });
   }
 };
