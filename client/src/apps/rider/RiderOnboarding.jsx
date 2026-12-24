@@ -145,7 +145,7 @@ export default function RiderOnboarding({ onComplete }) {
         {step === 3 && (
           <form onSubmit={handleSubmit} className="space-y-6 animate-in fade-in slide-in-from-right-4 duration-300">
             <div className="mb-6">
-              <h2 className="text-2xl font-extrabold text-slate-900 mb-2">Banking & Emergency</h2>
+              <h2 className="text-2xl font-extrabold text-slate-900 mb-2">Preferences & Emergency</h2>
               <p className="text-sm text-slate-600">Final details to get you started.</p>
             </div>
 
@@ -158,17 +158,6 @@ export default function RiderOnboarding({ onComplete }) {
                   <option value="Delivery Only">Delivery Only</option>
                 </select>
                 <p className="text-[10px] text-slate-500 mt-2 leading-tight">Flexibility allows you to choose what type of trips you want to receive.</p>
-              </div>
-
-              <div className="bg-white p-4 rounded-xl border border-slate-200 space-y-4">
-                <div>
-                  <label className="block text-xs font-bold text-slate-500 uppercase mb-1">Account Number</label>
-                  <input type="text" name="accountNumber" value={formData.accountNumber} onChange={handleInputChange} required className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-[#fb5c00] outline-none text-sm font-mono" />
-                </div>
-                <div>
-                  <label className="block text-xs font-bold text-slate-500 uppercase mb-1">IFSC Code</label>
-                  <input type="text" name="ifscCode" value={formData.ifscCode} onChange={handleInputChange} required className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-[#fb5c00] outline-none text-sm uppercase font-mono" />
-                </div>
               </div>
 
               <div className="bg-white p-4 rounded-xl border border-slate-200 space-y-4">

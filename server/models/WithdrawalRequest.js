@@ -1,15 +1,29 @@
 const mongoose = require('mongoose');
 
 const withdrawalRequestSchema = new mongoose.Schema({
+  requesterRole: {
+    type: String,
+    enum: ['Rider', 'Hub', 'Customer'],
+    default: 'Rider'
+  },
   rider: {
     type: mongoose.Schema.Types.ObjectId,
     ref: 'User',
     required: true
   },
+  hub: {
+    type: mongoose.Schema.Types.ObjectId,
+    ref: 'Hub'
+  },
   amount: {
     type: Number,
     required: true,
     min: 1
+  },
+  payoutMethod: {
+    type: String,
+    enum: ['UPI', 'BANK', 'QR'],
+    default: 'UPI'
   },
   status: {
     type: String,
@@ -22,6 +36,10 @@ const withdrawalRequestSchema = new mongoose.Schema({
     accountNumber: String,
     ifscCode: String,
     upiId: String
+  },
+  qrCodeUrl: {
+    type: String,
+    default: ''
   },
   paymentProofUrl: {
     type: String,

@@ -1,7 +1,9 @@
 import React, { useState, useEffect } from 'react';
-import { Package, Archive, FileText, AlertTriangle, Scan, ChevronRight, MapPin, Truck, Send, CheckCircle2, Navigation } from 'lucide-react';
+import { Package, Archive, FileText, AlertTriangle, Scan, ChevronRight, MapPin, Truck, Send, CheckCircle2, Navigation, Wallet, ArrowUpRight, ExternalLink } from 'lucide-react';
 import { useOutletContext, useNavigate } from 'react-router-dom';
 import api from '../../api';
+import { getImageUrl } from '../../utils/imageUrl';
+import WithdrawalFormPanel from '../../components/common/WithdrawalFormPanel';
 
 function calcHubDistKm(lat1, lng1, lat2, lng2) {
   if (lat1 == null || lng1 == null || lat2 == null || lng2 == null) return null;
@@ -24,6 +26,24 @@ export default function HubHome() {
   const [actionBusyId, setActionBusyId] = useState(null);
   const [relayNotice, setRelayNotice] = useState('');
   const [hubEarnings, setHubEarnings] = useState({ balance: 0, totalEarned: 0, adminCommissionDeducted: 0, transactions: [] });
+  const [hubWithdrawals, setHubWithdrawals] = useState([]);
+  const [showHubWithdraw, setShowHubWithdraw] = useState(false);
+  const [hubWithdrawBusy, setHubWithdrawBusy] = useState(false);
+  const [hubWithdrawNotice, setHubWithdrawNotice] = useState(null);
+
+  const fetchHubWallet = (hubId) => {
+    if (!hubId) return;
+    api.get(`/hub/${hubId}/earnings`)
+      .then(r => {
+        if (r.data?.success && r.data?.data) setHubEarnings(r.data.data);
+      })
+      .catch(() => {});
+    api.get(`/hub/${hubId}/withdrawals`)
+      .then(r => {
+        if (r.data?.success && Array.isArray(r.data?.data)) setHubWithdrawals(r.data.data);
+      })
+      .catch(() => {});
+  };
 
   useEffect(() => {
     fetchManifests();
@@ -32,13 +52,29 @@ export default function HubHome() {
   useEffect(() => {
     if (selectedHub?._id) {
       fetchHubRelayOrders(selectedHub._id);
-      api.get(`/hub/${selectedHub._id}/earnings`)
-        .then(r => {
-          if (r.data?.success && r.data?.data) setHubEarnings(r.data.data);
-        })
-        .catch(() => {});
+      fetchHubWallet(selectedHub._id);
     }
   }, [selectedHub?._id]);
+
+  const handleHubWithdraw = async (payload) => {
+    if (!selectedHub?._id) return false;
+    setHubWithdrawBusy(true);
+    setHubWithdrawNotice(null);
+    try {
+      const res = await api.post(`/hub/${selectedHub._id}/withdraw`, payload);
+      if (res.data?.success) {
+        setHubWithdrawNotice({ type: 'success', text: res.data.message || 'Hub withdrawal request submitted!' });
+        fetchHubWallet(selectedHub._id);
+        return true;
+      }
+      return false;
+    } catch (err) {
+      setHubWithdrawNotice({ type: 'error', text: err.response?.data?.error || 'Failed to submit hub withdrawal.' });
+      return false;
+    } finally {
+      setHubWithdrawBusy(false);
+    }
+  };
 
   const fetchHubRelayOrders = async (hubId = selectedHub?._id || 'all') => {
     try {
@@ -255,21 +291,92 @@ export default function HubHome() {
         </div>
       </div>
 
-      {/* Hub Earnings & Admin Commission Summary */}
+      {/* Hub Earnings, Withdrawal Request & Admin Commission Summary */}
       {selectedHub && (
-        <div className="bg-white rounded-xl border border-slate-200/80 shadow-xs p-4 flex flex-wrap items-center justify-between gap-4">
-          <div>
-            <p className="text-[10px] font-black uppercase tracking-wider text-slate-400">Hub Net Wallet Balance</p>
-            <p className="text-2xl font-black text-emerald-700 mt-0.5">₹{Number(hubEarnings.balance || 0).toLocaleString('en-IN')}</p>
-            <p className="text-[11px] font-semibold text-slate-500 mt-0.5">
-              Total Earned: ₹{Number(hubEarnings.totalEarned || 0).toLocaleString('en-IN')} • Admin Commission Deducted: ₹{Number(hubEarnings.adminCommissionDeducted || 0).toLocaleString('en-IN')}
-            </p>
+        <div className="bg-white rounded-xl border border-slate-200/80 shadow-xs p-4 space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-4">
+            <div>
+              <p className="text-[10px] font-black uppercase tracking-wider text-slate-400">Hub Net Wallet Balance</p>
+              <p className="text-2xl font-black text-emerald-700 mt-0.5">₹{Number(hubEarnings.balance || 0).toLocaleString('en-IN')}</p>
+              <p className="text-[11px] font-semibold text-slate-500 mt-0.5">
+                Total Earned: ₹{Number(hubEarnings.totalEarned || 0).toLocaleString('en-IN')} • Admin Commission Deducted: ₹{Number(hubEarnings.adminCommissionDeducted || 0).toLocaleString('en-IN')}
+              </p>
+            </div>
+            <div className="flex items-center gap-3 flex-wrap">
+              {hubEarnings.transactions?.length > 0 && (
+                <div className="text-right">
+                  <p className="text-[10px] font-black uppercase text-slate-400">Latest Credit</p>
+                  <p className="text-xs font-bold text-slate-800">{hubEarnings.transactions[0].title}</p>
+                  <p className="text-xs font-black text-emerald-600">+₹{hubEarnings.transactions[0].netAmount} (Comm: ₹{hubEarnings.transactions[0].commissionAmount})</p>
+                </div>
+              )}
+              <button
+                type="button"
+                onClick={() => setShowHubWithdraw((v) => !v)}
+                className="px-4 py-2.5 rounded-xl bg-[#006D77] hover:bg-[#005a63] text-white font-black text-xs flex items-center gap-1.5 shadow-xs cursor-pointer"
+              >
+                <Wallet size={14} />
+                <span>{showHubWithdraw ? 'Close Withdraw' : 'Withdraw Earnings'}</span>
+              </button>
+            </div>
           </div>
-          {hubEarnings.transactions?.length > 0 && (
-            <div className="text-right">
-              <p className="text-[10px] font-black uppercase text-slate-400">Latest Credit</p>
-              <p className="text-xs font-bold text-slate-800">{hubEarnings.transactions[0].title}</p>
-              <p className="text-xs font-black text-emerald-600">+₹{hubEarnings.transactions[0].netAmount} (Comm: ₹{hubEarnings.transactions[0].commissionAmount})</p>
+
+          {showHubWithdraw && (
+            <div className="pt-3 border-t border-slate-100 space-y-3">
+              <p className="text-xs font-bold text-slate-700">
+                Choose how you want to receive payout (UPI ID, Bank Transfer, or Upload Payment QR Code):
+              </p>
+              <WithdrawalFormPanel
+                balance={Number(hubEarnings.balance || 0)}
+                defaultHolderName={selectedHub?.contactDetails?.managerName || selectedHub?.name || user?.name || ''}
+                theme="light"
+                onSubmit={handleHubWithdraw}
+                submitting={hubWithdrawBusy}
+                notice={hubWithdrawNotice}
+              />
+            </div>
+          )}
+
+          {hubWithdrawals.length > 0 && (
+            <div className="pt-3 border-t border-slate-100 space-y-2">
+              <p className="text-[10px] font-black uppercase tracking-wider text-slate-400 flex items-center gap-1">
+                <ArrowUpRight size={12} className="text-[#006D77]" /> Recent Hub Withdrawal Requests
+              </p>
+              <div className="space-y-1.5 max-h-44 overflow-y-auto pr-1">
+                {hubWithdrawals.slice(0, 5).map((wd) => (
+                  <div key={wd._id} className="p-2.5 rounded-xl bg-slate-50 border border-slate-200/70 flex items-center justify-between gap-2 text-xs">
+                    <div>
+                      <span className="font-black text-slate-900">₹{Number(wd.amount || 0).toLocaleString('en-IN')}</span>
+                      <span className="ml-2 text-[10px] font-bold px-1.5 py-0.5 rounded bg-slate-200 text-slate-700">{wd.payoutMethod || 'UPI'}</span>
+                      <span className="block text-[10px] text-slate-500 mt-0.5">
+                        {new Date(wd.createdAt).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}
+                        {wd.transactionRef ? ` • Ref: ${wd.transactionRef}` : ''}
+                      </span>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      {wd.paymentProofUrl && (
+                        <a
+                          href={getImageUrl(wd.paymentProofUrl)}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="text-[10px] font-bold text-[#006D77] underline flex items-center gap-0.5"
+                        >
+                          Proof <ExternalLink size={10} />
+                        </a>
+                      )}
+                      <span className={`text-[10px] font-black uppercase px-2 py-0.5 rounded-full ${
+                        wd.status === 'Approved'
+                          ? 'bg-emerald-100 text-emerald-700'
+                          : wd.status === 'Rejected'
+                          ? 'bg-red-100 text-red-700'
+                          : 'bg-amber-100 text-amber-700'
+                      }`}>
+                        {wd.status}
+                      </span>
+                    </div>
+                  </div>
+                ))}
+              </div>
             </div>
           )}
         </div>

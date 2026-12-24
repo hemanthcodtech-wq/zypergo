@@ -928,3 +928,106 @@ exports.getHubEarnings = async (req, res) => {
     res.status(500).json({ success: false, error: 'Failed to fetch hub earnings' });
   }
 };
+
+exports.withdrawHubEarnings = async (req, res) => {
+  try {
+    const WithdrawalRequest = require('../models/WithdrawalRequest');
+    const hubId = req.params.id;
+    const {
+      amount,
+      payoutMethod,
+      vpa,
+      upiId,
+      accountNumber,
+      ifscCode,
+      accountHolderName,
+      bankName,
+      qrCodeUrl
+    } = req.body || {};
+
+    const withdrawAmount = Number(amount);
+    if (!Number.isFinite(withdrawAmount) || withdrawAmount <= 0) {
+      return res.status(400).json({ success: false, error: 'Valid withdrawal amount is required.' });
+    }
+
+    const hub = await Hub.findById(hubId);
+    if (!hub) return res.status(404).json({ success: false, error: 'Hub not found' });
+
+    const currentBalance = Number(hub.wallet?.balance) || 0;
+    if (currentBalance <= 0) {
+      return res.status(400).json({ success: false, error: 'Hub wallet balance is zero or negative.' });
+    }
+
+    const pendingRequests = await WithdrawalRequest.find({ hub: hub._id, requesterRole: 'Hub', status: 'Pending' });
+    const pendingSum = pendingRequests.reduce((sum, r) => sum + (Number(r.amount) || 0), 0);
+
+    if (currentBalance - pendingSum < withdrawAmount) {
+      return res.status(400).json({
+        success: false,
+        error: pendingSum > 0
+          ? 'Insufficient available hub balance (some amount is already pending Admin approval).'
+          : 'Amount exceeds available hub wallet balance.'
+      });
+    }
+
+    const cleanUpi = (upiId || vpa || '').trim();
+    const cleanQr = (qrCodeUrl || '').trim();
+    const cleanAcc = (accountNumber || '').trim();
+    const cleanIfsc = (ifscCode || '').toUpperCase().trim();
+    const cleanHolder = (accountHolderName || hub.contactDetails?.managerName || hub.name || '').trim();
+    const cleanBank = (bankName || '').trim();
+
+    let resolvedMethod = (payoutMethod || '').toUpperCase();
+    if (!['UPI', 'BANK', 'QR'].includes(resolvedMethod)) {
+      if (cleanQr) resolvedMethod = 'QR';
+      else if (cleanUpi) resolvedMethod = 'UPI';
+      else resolvedMethod = 'BANK';
+    }
+
+    if (resolvedMethod === 'UPI' && !cleanUpi) {
+      return res.status(400).json({ success: false, error: 'Please enter a valid UPI ID.' });
+    }
+    if (resolvedMethod === 'BANK' && (!cleanAcc || !cleanIfsc)) {
+      return res.status(400).json({ success: false, error: 'Please enter Bank Account Number and IFSC Code.' });
+    }
+    if (resolvedMethod === 'QR' && !cleanQr) {
+      return res.status(400).json({ success: false, error: 'Please upload your Payment QR Code image.' });
+    }
+
+    const requestDoc = await WithdrawalRequest.create({
+      requesterRole: 'Hub',
+      rider: req.user?.id || hub.managerId,
+      hub: hub._id,
+      amount: withdrawAmount,
+      payoutMethod: resolvedMethod,
+      status: 'Pending',
+      bankDetails: {
+        accountHolderName: cleanHolder,
+        bankName: cleanBank,
+        accountNumber: cleanAcc,
+        ifscCode: cleanIfsc,
+        upiId: cleanUpi
+      },
+      qrCodeUrl: cleanQr
+    });
+
+    res.status(201).json({
+      success: true,
+      data: requestDoc,
+      message: 'Hub withdrawal request of Rs.' + withdrawAmount + ' submitted! Admin will transfer and upload payment proof.'
+    });
+  } catch (error) {
+    console.error('withdrawHubEarnings error:', error);
+    res.status(500).json({ success: false, error: 'Failed to submit hub withdrawal request' });
+  }
+};
+
+exports.getHubWithdrawals = async (req, res) => {
+  try {
+    const WithdrawalRequest = require('../models/WithdrawalRequest');
+    const list = await WithdrawalRequest.find({ hub: req.params.id, requesterRole: 'Hub' }).sort({ createdAt: -1 });
+    res.status(200).json({ success: true, data: list });
+  } catch (error) {
+    res.status(500).json({ success: false, error: 'Failed to fetch hub withdrawal requests' });
+  }
+};

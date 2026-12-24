@@ -19,6 +19,7 @@ import { useNavigate, useLocation } from 'react-router-dom';
 import api from '../../api';
 import { getImageUrl } from '../../utils/imageUrl';
 import { addRiderNotification } from '../../utils/riderNotificationService';
+import WithdrawalFormPanel from '../../components/common/WithdrawalFormPanel';
 
 export default function RiderEarnings({ user, onLogout }) {
   const [loading, setLoading] = useState(false);
@@ -90,27 +91,16 @@ export default function RiderEarnings({ user, onLogout }) {
     }
   };
 
-  const handleWithdraw = async () => {
-    const withdrawAmt = Number(amount);
-    if (!amount || Number.isNaN(withdrawAmt) || withdrawAmt <= 0) {
-      setPayoutNotice({ type: 'error', text: 'Please enter a valid withdrawal amount.' });
-      return;
-    }
-    if (withdrawAmt > walletBalance) {
-      setPayoutNotice({ type: 'error', text: 'Amount exceeds your available balance.' });
-      return;
-    }
-    
+  const handleWithdraw = async (payload) => {
+    const withdrawAmt = Number(payload?.amount);
     setLoading(true);
     setPayoutNotice(null);
     try {
       const res = await api.post('/rider/withdraw', {
         userId: user?._id || user?.id,
-        amount: withdrawAmt,
-        ...(vpa.trim() ? { vpa: vpa.trim() } : {})
+        ...payload
       });
       if (res.data.success) {
-        setAmount('');
         const successMsg = res.data.message || `Withdrawal request of ₹${withdrawAmt} sent to Admin.`;
         setPayoutNotice({
           type: 'success',
@@ -124,12 +114,15 @@ export default function RiderEarnings({ user, onLogout }) {
           amount: withdrawAmt
         });
         fetchWalletData();
+        return true;
       }
+      return false;
     } catch (err) {
       setPayoutNotice({
         type: 'error',
         text: err.response?.data?.error || 'Failed to submit withdrawal request.'
       });
+      return false;
     } finally {
       setLoading(false);
     }
@@ -201,45 +194,15 @@ export default function RiderEarnings({ user, onLogout }) {
             </div>
           </div>
 
-          {/* Compact Cashout Input & Button */}
-          <div className="space-y-2">
-            <div className="bg-white/10 backdrop-blur-md border border-white/15 rounded-2xl p-2 flex items-center gap-2">
-              <div className="relative flex-1">
-                <span className="absolute left-3 top-1/2 -translate-y-1/2 text-white/50 text-xs font-bold">₹</span>
-                <input 
-                  type="number" 
-                  value={amount}
-                  onChange={(e) => setAmount(e.target.value)}
-                  placeholder="Amount to withdraw" 
-                  className="w-full bg-transparent text-white font-bold text-xs py-2 pl-7 pr-2 outline-none placeholder:text-white/40"
-                />
-              </div>
-              <button 
-                type="button"
-                onClick={handleWithdraw}
-                disabled={loading || !amount || walletBalance <= 0}
-                className="px-4 py-2 bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-xs rounded-xl shadow-xs transition-all active:scale-95 disabled:opacity-40 whitespace-nowrap cursor-pointer"
-              >
-                {loading ? 'Processing...' : 'Cash Out'}
-              </button>
-            </div>
-            <input
-              type="text"
-              value={vpa}
-              onChange={(e) => setVpa(e.target.value)}
-              placeholder="Optional UPI ID (e.g. captain@upi) — uses bank if blank"
-              className="w-full bg-white/10 backdrop-blur-md border border-white/15 rounded-xl px-3 py-2 text-white font-semibold text-[11px] outline-none placeholder:text-white/40"
-            />
-            {payoutNotice && (
-              <div className={`px-3 py-2 rounded-xl text-[11px] font-bold ${
-                payoutNotice.type === 'success'
-                  ? 'bg-emerald-500/20 text-emerald-200 border border-emerald-400/30'
-                  : 'bg-red-500/20 text-red-200 border border-red-400/30'
-              }`}>
-                {payoutNotice.text}
-              </div>
-            )}
-          </div>
+          {/* 3-Method Withdrawal Form (UPI ID / Bank Transfer / Upload QR) */}
+          <WithdrawalFormPanel
+            balance={walletBalance}
+            defaultHolderName={user?.name || ''}
+            theme="dark"
+            onSubmit={handleWithdraw}
+            submitting={loading}
+            notice={payoutNotice}
+          />
         </div>
 
         {/* 2-Column Stats Row */}
@@ -261,20 +224,14 @@ export default function RiderEarnings({ user, onLogout }) {
           </div>
         </div>
 
-        {/* Registered Bank Details Banner */}
+        {/* Manual Payout Info Banner */}
         <div className="bg-blue-50/80 border border-blue-100 rounded-2xl p-3 flex items-start gap-2.5 text-xs text-blue-900">
           <Building2 size={18} className="text-[#0052CC] shrink-0 mt-0.5" />
           <div className="flex-1 min-w-0">
-            <p className="font-black text-[11px] leading-tight">Registered Bank Payout Account</p>
-            {savedBank.accountNumber ? (
-              <p className="text-[10px] text-blue-800 font-semibold mt-0.5 leading-snug">
-                {savedBank.accountHolderName || user?.name} • {savedBank.bankName || 'Bank'} ({savedBank.accountNumber}) • IFSC: {savedBank.ifscCode}
-              </p>
-            ) : (
-              <p className="text-[10px] text-blue-700 font-medium mt-0.5">
-                Withdrawals are verified &amp; transferred manually by Admin with payment proof.
-              </p>
-            )}
+            <p className="font-black text-[11px] leading-tight">Flexible Withdrawal Options</p>
+            <p className="text-[10px] text-blue-700 font-medium mt-0.5">
+              Choose UPI ID, Bank Transfer, or upload your Payment QR Code above. Admin verifies and transfers manually with payment proof.
+            </p>
           </div>
         </div>
 

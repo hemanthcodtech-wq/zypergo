@@ -1,18 +1,37 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { Banknote, CheckCircle2, XCircle, Upload, ExternalLink, Building2, User, Phone, Clock, X, Loader2 } from 'lucide-react';
+import {
+  Banknote,
+  CheckCircle2,
+  XCircle,
+  Upload,
+  ExternalLink,
+  Building2,
+  User,
+  Phone,
+  Clock,
+  X,
+  Loader2,
+  Copy,
+  Check,
+  QrCode,
+  Smartphone
+} from 'lucide-react';
 import api from '../../api';
 import { getImageUrl } from '../../utils/imageUrl';
+import HubQrCode from '../../components/common/HubQrCode';
 
 export default function WithdrawalRequestsPage() {
   const [requests, setRequests] = useState([]);
   const [loading, setLoading] = useState(true);
   const [filterStatus, setFilterStatus] = useState('Pending');
+  const [filterRole, setFilterRole] = useState('All');
   const [activeRequest, setActiveRequest] = useState(null);
   const [paymentProofUrl, setPaymentProofUrl] = useState('');
   const [transactionRef, setTransactionRef] = useState('');
   const [adminNote, setAdminNote] = useState('');
   const [uploadingProof, setUploadingProof] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const [copiedKey, setCopiedKey] = useState('');
   const proofInputRef = useRef(null);
 
   const fetchRequests = async () => {
@@ -32,6 +51,15 @@ export default function WithdrawalRequestsPage() {
   useEffect(() => {
     fetchRequests();
   }, []);
+
+  const copyText = (key, text) => {
+    if (!text) return;
+    try {
+      navigator.clipboard?.writeText(String(text));
+      setCopiedKey(key);
+      setTimeout(() => setCopiedKey(''), 1500);
+    } catch (_) {}
+  };
 
   const handleUploadProof = async (e) => {
     const file = e.target.files?.[0];
@@ -55,7 +83,7 @@ export default function WithdrawalRequestsPage() {
     e.preventDefault();
     if (!activeRequest) return;
     if (!paymentProofUrl) {
-      alert('Please upload the bank transfer payment proof screenshot first.');
+      alert('Please upload the payment proof screenshot first.');
       return;
     }
     setSubmitting(true);
@@ -80,7 +108,7 @@ export default function WithdrawalRequestsPage() {
   };
 
   const handleReject = async (reqItem) => {
-    const reason = window.prompt('Enter rejection reason:', 'Bank details mismatch or insufficient verification');
+    const reason = window.prompt('Enter rejection reason:', 'Payment details mismatch or insufficient verification');
     if (reason === null) return;
     try {
       const res = await api.put(`/admin/withdrawals/${reqItem._id}/reject`, { adminNote: reason });
@@ -92,34 +120,62 @@ export default function WithdrawalRequestsPage() {
     }
   };
 
-  const filtered = requests.filter((r) => filterStatus === 'All' || r.status === filterStatus);
+  const filtered = requests.filter((r) => {
+    const statusOk = filterStatus === 'All' || r.status === filterStatus;
+    const role = r.requesterRole || 'Rider';
+    const roleOk = filterRole === 'All' || role === filterRole;
+    return statusOk && roleOk;
+  });
+
+  const buildUpiPayUri = (upiId, name, amount) => {
+    if (!upiId) return '';
+    return `upi://pay?pa=${encodeURIComponent(upiId)}&pn=${encodeURIComponent(name || 'ZyperGo Partner')}&am=${Number(amount || 0)}&cu=INR`;
+  };
 
   return (
     <div className="space-y-6">
-      <div className="flex justify-between items-center">
+      <div className="flex justify-between items-center flex-wrap gap-3">
         <div>
           <h1 className="text-2xl font-extrabold text-slate-900">Payment Withdrawal Requests</h1>
           <p className="text-slate-500 text-sm mt-1">
-            Verify Captain bank details, transfer payout manually, upload payment proof, and debit wallet.
+            Pay Riders &amp; Hubs manually via UPI QR, Bank Transfer, or Uploaded QR Code, then upload payment proof.
           </p>
         </div>
       </div>
 
       <div className="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
-        <div className="p-4 border-b border-slate-200 flex gap-3 bg-slate-50">
-          {['Pending', 'Approved', 'Rejected', 'All'].map((tab) => (
-            <button
-              key={tab}
-              onClick={() => setFilterStatus(tab)}
-              className={`px-4 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer ${
-                filterStatus === tab
-                  ? 'bg-[#006D77] text-white shadow-xs'
-                  : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-100'
-              }`}
-            >
-              {tab}
-            </button>
-          ))}
+        <div className="p-4 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3 bg-slate-50">
+          <div className="flex gap-2 flex-wrap">
+            {['Pending', 'Approved', 'Rejected', 'All'].map((tab) => (
+              <button
+                key={tab}
+                onClick={() => setFilterStatus(tab)}
+                className={`px-4 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer ${
+                  filterStatus === tab
+                    ? 'bg-[#006D77] text-white shadow-xs'
+                    : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-100'
+                }`}
+              >
+                {tab}
+              </button>
+            ))}
+          </div>
+
+          <div className="flex gap-1.5 flex-wrap">
+            {['All', 'Rider', 'Hub', 'Customer'].map((roleTab) => (
+              <button
+                key={roleTab}
+                onClick={() => setFilterRole(roleTab)}
+                className={`px-3 py-1.5 rounded-lg text-[11px] font-bold transition cursor-pointer ${
+                  filterRole === roleTab
+                    ? 'bg-slate-900 text-white'
+                    : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-100'
+                }`}
+              >
+                {roleTab === 'All' ? 'All Roles' : `${roleTab}s`}
+              </button>
+            ))}
+          </div>
         </div>
 
         <div className="p-4">
@@ -130,20 +186,41 @@ export default function WithdrawalRequestsPage() {
           ) : (
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
               {filtered.map((reqItem) => {
+                const role = reqItem.requesterRole || 'Rider';
                 const rider = reqItem.rider || {};
+                const hub = reqItem.hub || null;
                 const bank = reqItem.bankDetails || rider.riderDetails?.bankDetails || {};
-                const walletBal = rider.riderDetails?.earnings?.walletBalance ?? 0;
+                const method = reqItem.payoutMethod || (reqItem.qrCodeUrl ? 'QR' : bank.upiId ? 'UPI' : 'BANK');
+                const walletBal =
+                  role === 'Hub'
+                    ? (hub?.wallet?.balance ?? 0)
+                    : role === 'Customer'
+                    ? (rider.customerWallet?.balance ?? 0)
+                    : (rider.riderDetails?.earnings?.walletBalance ?? 0);
+                const displayName = role === 'Hub' ? (hub?.name || rider.name || 'Hub') : (rider.name || 'Captain');
+                const displayPhone = role === 'Hub' ? (hub?.contactDetails?.phone || rider.phone || 'N/A') : (rider.phone || 'N/A');
+                const upiPayUri = method === 'UPI' && bank.upiId ? buildUpiPayUri(bank.upiId, displayName, reqItem.amount) : '';
 
                 return (
                   <div key={reqItem._id} className="border border-slate-200 rounded-xl p-4 bg-white shadow-xs space-y-3">
-                    <div className="flex items-start justify-between">
+                    <div className="flex items-start justify-between gap-2">
                       <div>
-                        <h3 className="font-black text-slate-900 text-base flex items-center gap-1.5">
-                          <User size={15} className="text-[#006D77]" />
-                          {rider.name || 'Captain'}
-                        </h3>
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <h3 className="font-black text-slate-900 text-base flex items-center gap-1.5">
+                            {role === 'Hub' ? <Building2 size={15} className="text-indigo-600" /> : <User size={15} className="text-[#006D77]" />}
+                            {displayName}
+                          </h3>
+                          <span className={`px-2 py-0.5 rounded-md text-[10px] font-black uppercase ${
+                            role === 'Hub' ? 'bg-indigo-100 text-indigo-700' : role === 'Customer' ? 'bg-blue-100 text-blue-700' : 'bg-teal-100 text-teal-700'
+                          }`}>
+                            {role}
+                          </span>
+                          <span className="px-2 py-0.5 rounded-md text-[10px] font-black uppercase bg-slate-100 text-slate-700">
+                            {method === 'QR' ? 'Uploaded QR' : method === 'UPI' ? 'UPI ID' : 'Bank Transfer'}
+                          </span>
+                        </div>
                         <p className="text-xs text-slate-500 font-medium flex items-center gap-1 mt-0.5">
-                          <Phone size={12} /> {rider.phone || 'N/A'} • Wallet Balance: <b className="text-slate-800">₹{walletBal.toLocaleString()}</b>
+                          <Phone size={12} /> {displayPhone} • Wallet: <b className="text-slate-800">₹{Number(walletBal).toLocaleString()}</b>
                         </p>
                       </div>
                       <div className="text-right">
@@ -160,16 +237,95 @@ export default function WithdrawalRequestsPage() {
                       </div>
                     </div>
 
-                    <div className="bg-slate-50 border border-slate-200 rounded-xl p-3 text-xs space-y-1">
-                      <p className="font-black text-slate-700 uppercase tracking-wider text-[10px] flex items-center gap-1 mb-1">
-                        <Building2 size={12} className="text-[#006D77]" /> Bank Transfer Details
-                      </p>
-                      <p><span className="text-slate-400 font-bold">Holder:</span> <b className="text-slate-800">{bank.accountHolderName || 'N/A'}</b></p>
-                      <p><span className="text-slate-400 font-bold">Bank:</span> <b className="text-slate-800">{bank.bankName || 'N/A'}</b></p>
-                      <p><span className="text-slate-400 font-bold">Account No:</span> <b className="text-slate-900 tracking-wider">{bank.accountNumber || 'N/A'}</b></p>
-                      <p><span className="text-slate-400 font-bold">IFSC:</span> <b className="text-slate-900 uppercase">{bank.ifscCode || 'N/A'}</b></p>
-                      {bank.upiId && (
-                        <p><span className="text-slate-400 font-bold">UPI ID:</span> <b className="text-slate-800">{bank.upiId}</b></p>
+                    {/* Payout Method Details Box */}
+                    <div className="bg-slate-50 border border-slate-200 rounded-xl p-3 text-xs space-y-2">
+                      {method === 'QR' && reqItem.qrCodeUrl ? (
+                        <div className="flex items-center gap-4">
+                          <a href={getImageUrl(reqItem.qrCodeUrl)} target="_blank" rel="noreferrer" className="shrink-0">
+                            <img
+                              src={getImageUrl(reqItem.qrCodeUrl)}
+                              alt="Uploaded Payout QR"
+                              className="w-28 h-28 object-contain rounded-xl border border-slate-200 bg-white p-1"
+                            />
+                          </a>
+                          <div className="space-y-1.5">
+                            <p className="font-black text-slate-700 uppercase tracking-wider text-[10px] flex items-center gap-1">
+                              <QrCode size={12} className="text-[#006D77]" /> Uploaded Payment QR Code
+                            </p>
+                            <p className="text-[11px] text-slate-600 font-medium">
+                              Scan this QR directly with PhonePe / GPay / Paytm and transfer <b>₹{Number(reqItem.amount).toLocaleString()}</b>.
+                            </p>
+                            <a
+                              href={getImageUrl(reqItem.qrCodeUrl)}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="inline-flex items-center gap-1 text-[11px] font-bold text-[#006D77] underline"
+                            >
+                              Open Full Size QR <ExternalLink size={11} />
+                            </a>
+                          </div>
+                        </div>
+                      ) : method === 'UPI' && bank.upiId ? (
+                        <div className="flex items-center justify-between gap-3 flex-wrap">
+                          <div className="space-y-1.5 flex-1 min-w-[160px]">
+                            <p className="font-black text-slate-700 uppercase tracking-wider text-[10px] flex items-center gap-1">
+                              <Smartphone size={12} className="text-[#006D77]" /> UPI Payout Details
+                            </p>
+                            <div className="flex items-center gap-2">
+                              <b className="text-sm font-mono text-slate-900 select-all">{bank.upiId}</b>
+                              <button
+                                type="button"
+                                onClick={() => copyText(`upi-${reqItem._id}`, bank.upiId)}
+                                className="p-1 rounded bg-white border border-slate-200 text-slate-600 hover:text-[#006D77] cursor-pointer"
+                                title="Copy UPI ID"
+                              >
+                                {copiedKey === `upi-${reqItem._id}` ? <Check size={12} className="text-emerald-600" /> : <Copy size={12} />}
+                              </button>
+                            </div>
+                            <p className="text-[10px] text-slate-500 font-medium">
+                              Scan QR on right with any UPI app to pay exact ₹{Number(reqItem.amount).toLocaleString()}.
+                            </p>
+                          </div>
+                          {upiPayUri && (
+                            <div className="p-1.5 bg-white rounded-xl border border-slate-200 shrink-0">
+                              <HubQrCode value={upiPayUri} size={108} />
+                            </div>
+                          )}
+                        </div>
+                      ) : (
+                        <div className="space-y-1">
+                          <p className="font-black text-slate-700 uppercase tracking-wider text-[10px] flex items-center gap-1 mb-1">
+                            <Building2 size={12} className="text-[#006D77]" /> Bank Transfer Details
+                          </p>
+                          <p><span className="text-slate-400 font-bold">Holder:</span> <b className="text-slate-800">{bank.accountHolderName || 'N/A'}</b></p>
+                          <p><span className="text-slate-400 font-bold">Bank:</span> <b className="text-slate-800">{bank.bankName || 'N/A'}</b></p>
+                          <div className="flex items-center gap-2">
+                            <span><span className="text-slate-400 font-bold">Account No:</span> <b className="text-slate-900 font-mono tracking-wider">{bank.accountNumber || 'N/A'}</b></span>
+                            {bank.accountNumber && (
+                              <button
+                                type="button"
+                                onClick={() => copyText(`acc-${reqItem._id}`, bank.accountNumber)}
+                                className="p-1 rounded bg-white border border-slate-200 text-slate-600 hover:text-[#006D77] cursor-pointer"
+                                title="Copy Account Number"
+                              >
+                                {copiedKey === `acc-${reqItem._id}` ? <Check size={11} className="text-emerald-600" /> : <Copy size={11} />}
+                              </button>
+                            )}
+                          </div>
+                          <div className="flex items-center gap-2">
+                            <span><span className="text-slate-400 font-bold">IFSC:</span> <b className="text-slate-900 font-mono uppercase">{bank.ifscCode || 'N/A'}</b></span>
+                            {bank.ifscCode && (
+                              <button
+                                type="button"
+                                onClick={() => copyText(`ifsc-${reqItem._id}`, bank.ifscCode)}
+                                className="p-1 rounded bg-white border border-slate-200 text-slate-600 hover:text-[#006D77] cursor-pointer"
+                                title="Copy IFSC Code"
+                              >
+                                {copiedKey === `ifsc-${reqItem._id}` ? <Check size={11} className="text-emerald-600" /> : <Copy size={11} />}
+                              </button>
+                            )}
+                          </div>
+                        </div>
                       )}
                     </div>
 
@@ -288,7 +444,7 @@ export default function WithdrawalRequestsPage() {
                   type="text"
                   value={adminNote}
                   onChange={(e) => setAdminNote(e.target.value)}
-                  placeholder="Transferred via IMPS / UPI"
+                  placeholder="Transferred via UPI / IMPS"
                   className="w-full px-3.5 py-2 border border-slate-200 rounded-xl text-xs font-semibold outline-none focus:border-[#006D77]"
                 />
               </div>

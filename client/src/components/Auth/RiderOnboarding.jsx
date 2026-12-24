@@ -206,14 +206,6 @@ export default function RiderOnboarding({ user, onComplete }) {
                 </div>
               </div>
 
-              <div className="pt-4 border-t border-slate-100">
-                <h4 className="text-sm font-bold text-slate-800 mb-3">Bank Details (For Payouts)</h4>
-                <div className="grid grid-cols-2 gap-4">
-                  <input type="text" placeholder="Account Number" className="w-full p-3 border border-slate-200 rounded-lg text-sm" value={formData.bankDetails.accountNumber} onChange={e => setFormData({...formData, bankDetails: {...formData.bankDetails, accountNumber: e.target.value}})} />
-                  <input type="text" placeholder="IFSC Code" className="w-full p-3 border border-slate-200 rounded-lg text-sm" value={formData.bankDetails.ifscCode} onChange={e => setFormData({...formData, bankDetails: {...formData.bankDetails, ifscCode: e.target.value}})} />
-                </div>
-              </div>
-
             </div>
           )}
         </div>

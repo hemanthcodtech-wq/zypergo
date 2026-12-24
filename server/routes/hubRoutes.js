@@ -25,6 +25,8 @@ router.post('/:id/riders', authorize('SuperAdmin', 'OperationsAdmin', 'HubManage
 router.get('/:id/inventory', authorize('SuperAdmin', 'OperationsAdmin', 'HubManager', 'HubOperator'), hubController.getHubInventory);
 router.get('/:id/orders', authorize('SuperAdmin', 'OperationsAdmin', 'HubManager', 'HubOperator'), hubController.getHubOrders);
 router.get('/:id/earnings', authorize('SuperAdmin', 'OperationsAdmin', 'HubManager', 'HubOperator'), hubController.getHubEarnings);
+router.post('/:id/withdraw', authorize('SuperAdmin', 'OperationsAdmin', 'HubManager', 'HubOperator'), logAction('Hub'), hubController.withdrawHubEarnings);
+router.get('/:id/withdrawals', authorize('SuperAdmin', 'OperationsAdmin', 'HubManager', 'HubOperator'), hubController.getHubWithdrawals);
 router.get('/:id/records', authorize('SuperAdmin', 'OperationsAdmin', 'HubManager', 'HubOperator'), hubController.getHubRecords);
 
 // --- HUB OPERATIONS (HubManager, HubOperator) ---

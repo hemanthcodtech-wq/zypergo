@@ -806,7 +806,18 @@ exports.updateShift = async (req, res) => {
 
 exports.withdrawEarnings = async (req, res) => {
   try {
-    const { userId, amount, vpa, accountNumber, ifscCode, accountHolderName, bankName } = req.body;
+    const {
+      userId,
+      amount,
+      payoutMethod,
+      vpa,
+      upiId,
+      accountNumber,
+      ifscCode,
+      accountHolderName,
+      bankName,
+      qrCodeUrl
+    } = req.body;
     const withdrawAmount = Number(amount);
 
     if (!Number.isFinite(withdrawAmount) || withdrawAmount <= 0) {
@@ -817,7 +828,11 @@ exports.withdrawEarnings = async (req, res) => {
     if (!user) return res.status(404).json({ success: false, error: 'User not found' });
 
     const currentBalance = user.riderDetails?.earnings?.walletBalance || 0;
-    const pendingRequests = await WithdrawalRequest.find({ rider: userId, status: 'Pending' });
+    if (currentBalance <= 0) {
+      return res.status(400).json({ success: false, error: 'Wallet balance is zero or negative. Clear pending dues first.' });
+    }
+
+    const pendingRequests = await WithdrawalRequest.find({ rider: userId, requesterRole: 'Rider', status: 'Pending' });
     const pendingSum = pendingRequests.reduce((sum, r) => sum + (Number(r.amount) || 0), 0);
 
     if (currentBalance - pendingSum < withdrawAmount) {
@@ -829,27 +844,44 @@ exports.withdrawEarnings = async (req, res) => {
       });
     }
 
-    const savedBank = user.riderDetails?.bankDetails || {};
-    const targetBank = {
-      accountHolderName: accountHolderName || savedBank.accountHolderName || user.name || '',
-      bankName: bankName || savedBank.bankName || '',
-      accountNumber: accountNumber || savedBank.accountNumber || '',
-      ifscCode: (ifscCode || savedBank.ifscCode || '').toUpperCase(),
-      upiId: vpa || savedBank.upiId || ''
-    };
+    const cleanUpi = (upiId || vpa || '').trim();
+    const cleanQr = (qrCodeUrl || '').trim();
+    const cleanAcc = (accountNumber || '').trim();
+    const cleanIfsc = (ifscCode || '').toUpperCase().trim();
+    const cleanHolder = (accountHolderName || user.name || '').trim();
+    const cleanBank = (bankName || '').trim();
 
-    if (!targetBank.upiId && (!targetBank.accountNumber || !targetBank.ifscCode)) {
-      return res.status(400).json({
-        success: false,
-        error: 'Bank account details (Account Number & IFSC) or UPI ID are required to withdraw.'
-      });
+    let resolvedMethod = (payoutMethod || '').toUpperCase();
+    if (!['UPI', 'BANK', 'QR'].includes(resolvedMethod)) {
+      if (cleanQr) resolvedMethod = 'QR';
+      else if (cleanUpi) resolvedMethod = 'UPI';
+      else resolvedMethod = 'BANK';
+    }
+
+    if (resolvedMethod === 'UPI' && !cleanUpi) {
+      return res.status(400).json({ success: false, error: 'Please enter a valid UPI ID (e.g. name@upi).' });
+    }
+    if (resolvedMethod === 'BANK' && (!cleanAcc || !cleanIfsc)) {
+      return res.status(400).json({ success: false, error: 'Please enter Bank Account Number and IFSC Code.' });
+    }
+    if (resolvedMethod === 'QR' && !cleanQr) {
+      return res.status(400).json({ success: false, error: 'Please upload your Payment QR Code image.' });
     }
 
     const requestDoc = await WithdrawalRequest.create({
+      requesterRole: 'Rider',
       rider: user._id,
       amount: withdrawAmount,
+      payoutMethod: resolvedMethod,
       status: 'Pending',
-      bankDetails: targetBank
+      bankDetails: {
+        accountHolderName: cleanHolder,
+        bankName: cleanBank,
+        accountNumber: cleanAcc,
+        ifscCode: cleanIfsc,
+        upiId: cleanUpi
+      },
+      qrCodeUrl: cleanQr
     });
 
     res.status(201).json({

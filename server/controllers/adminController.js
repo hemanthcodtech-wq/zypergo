@@ -496,7 +496,8 @@ exports.getWithdrawalRequests = async (req, res) => {
   try {
     const WithdrawalRequest = require('../models/WithdrawalRequest');
     const requests = await WithdrawalRequest.find()
-      .populate('rider', 'name phone email photoUrl riderDetails.bankDetails riderDetails.earnings')
+      .populate('rider', 'name phone email role photoUrl riderDetails.bankDetails riderDetails.earnings customerWallet.balance')
+      .populate('hub', 'name address.city contactDetails wallet.balance')
       .sort({ createdAt: -1 });
     res.status(200).json({ success: true, data: requests });
   } catch (error) {
@@ -524,14 +525,82 @@ exports.approveWithdrawalRequest = async (req, res) => {
       return res.status(400).json({ success: false, error: `Request is already ${requestDoc.status}` });
     }
 
-    const updatedRider = await User.findOneAndUpdate(
-      { _id: requestDoc.rider, 'riderDetails.earnings.walletBalance': { $gte: requestDoc.amount } },
-      { $inc: { 'riderDetails.earnings.walletBalance': -requestDoc.amount } },
-      { new: true }
-    );
+    let newBalance = 0;
 
-    if (!updatedRider) {
-      return res.status(400).json({ success: false, error: 'Insufficient wallet balance on Captain account.' });
+    if (requestDoc.requesterRole === 'Hub' && requestDoc.hub) {
+      const Hub = require('../models/Hub');
+      const updatedHub = await Hub.findOneAndUpdate(
+        { _id: requestDoc.hub, 'wallet.balance': { $gte: requestDoc.amount } },
+        {
+          $inc: { 'wallet.balance': -requestDoc.amount },
+          $push: {
+            'wallet.transactions': {
+              type: 'DEBIT',
+              amount: requestDoc.amount,
+              description: `Manual Payout Approved${transactionRef ? ` (Ref: ${transactionRef})` : ''}`,
+              createdAt: new Date()
+            }
+          }
+        },
+        { new: true }
+      );
+      if (!updatedHub) {
+        return res.status(400).json({ success: false, error: 'Insufficient wallet balance on Hub account.' });
+      }
+      newBalance = updatedHub.wallet?.balance ?? 0;
+
+      await Settlement.create({
+        entityType: 'Hub',
+        entityId: requestDoc.hub,
+        entityTypeModel: 'Hub',
+        type: 'Payout',
+        amount: requestDoc.amount,
+        status: 'Settled',
+        notes: `Manual Hub Payout Approved${transactionRef ? ` (Ref: ${transactionRef})` : ''}`,
+        processedBy: req.user?.id || requestDoc.rider
+      });
+    } else if (requestDoc.requesterRole === 'Customer') {
+      const updatedCustomer = await User.findOneAndUpdate(
+        { _id: requestDoc.rider, 'customerWallet.balance': { $gte: requestDoc.amount } },
+        {
+          $inc: { 'customerWallet.balance': -requestDoc.amount },
+          $push: {
+            'customerWallet.transactions': {
+              title: `Wallet Withdrawal Paid${transactionRef ? ` (Ref: ${transactionRef})` : ''}`,
+              amount: requestDoc.amount,
+              type: 'debit',
+              createdAt: new Date()
+            }
+          }
+        },
+        { new: true }
+      );
+      if (!updatedCustomer) {
+        return res.status(400).json({ success: false, error: 'Insufficient wallet balance on Customer account.' });
+      }
+      newBalance = updatedCustomer.customerWallet?.balance ?? 0;
+    } else {
+      const updatedRider = await User.findOneAndUpdate(
+        { _id: requestDoc.rider, 'riderDetails.earnings.walletBalance': { $gte: requestDoc.amount } },
+        { $inc: { 'riderDetails.earnings.walletBalance': -requestDoc.amount } },
+        { new: true }
+      );
+
+      if (!updatedRider) {
+        return res.status(400).json({ success: false, error: 'Insufficient wallet balance on Captain account.' });
+      }
+      newBalance = updatedRider.riderDetails?.earnings?.walletBalance ?? 0;
+
+      await Settlement.create({
+        entityType: 'Rider',
+        entityId: requestDoc.rider,
+        entityTypeModel: 'User',
+        type: 'Payout',
+        amount: requestDoc.amount,
+        status: 'Settled',
+        notes: `Manual Payout Approved${transactionRef ? ` (Ref: ${transactionRef})` : ''}`,
+        processedBy: req.user?.id || requestDoc.rider
+      });
     }
 
     requestDoc.status = 'Approved';
@@ -542,21 +611,10 @@ exports.approveWithdrawalRequest = async (req, res) => {
     requestDoc.reviewedAt = new Date();
     await requestDoc.save();
 
-    await Settlement.create({
-      entityType: 'Rider',
-      entityId: requestDoc.rider,
-      entityTypeModel: 'User',
-      type: 'Payout',
-      amount: requestDoc.amount,
-      status: 'Settled',
-      notes: `Manual Payout Approved${transactionRef ? ` (Ref: ${transactionRef})` : ''}`,
-      processedBy: req.user?.id || requestDoc.rider
-    });
-
     res.status(200).json({
       success: true,
       data: requestDoc,
-      newBalance: updatedRider.riderDetails?.earnings?.walletBalance ?? 0,
+      newBalance,
       message: 'Withdrawal approved, payment proof attached, and wallet debited!'
     });
   } catch (error) {
