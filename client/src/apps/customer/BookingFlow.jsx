@@ -1,9 +1,9 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { io } from 'socket.io-client';
-import { 
-  ArrowLeft, ArrowRight, MapPin, Package, CheckCircle2, ChevronDown, ChevronRight, Check, Truck, Zap, 
-  Calendar as CalendarIcon, FileText, AlertCircle, X, XCircle, Bike, Car, CarFront, 
+import {
+  ArrowLeft, ArrowRight, MapPin, Package, CheckCircle2, ChevronDown, ChevronRight, Check, Truck, Zap,
+  Calendar as CalendarIcon, FileText, AlertCircle, X, XCircle, Bike, Car, CarFront,
   Map, Bookmark, Home, Building2, Search, Navigation, Sparkles, Info, Clock,
   Users, Minus, Plus, Phone, Camera, UploadCloud, RefreshCw,
   Ban, BookOpen, Leaf, Banknote, CreditCard, BatteryCharging, Skull, FlaskConical, Gem, Flame, Wine, Pill, Milk
@@ -16,13 +16,14 @@ import L from 'leaflet';
 import icon from 'leaflet/dist/images/marker-icon.png';
 import iconShadow from 'leaflet/dist/images/marker-shadow.png';
 let DefaultIcon = L.icon({
-    iconUrl: icon,
-    shadowUrl: iconShadow,
-    iconSize: [25, 41],
-    iconAnchor: [12, 41]
+  iconUrl: icon,
+  shadowUrl: iconShadow,
+  iconSize: [25, 41],
+  iconAnchor: [12, 41]
 });
 L.Marker.prototype.options.icon = DefaultIcon;
 import api from '../../api';
+import { requestForegroundLocationConsent } from '../../utils/locationDisclosure';
 import { addCustomerNotification } from '../../utils/customerNotificationService';
 import { reverseGeocode, searchPlaces, forwardGeocode } from '../../utils/locationService';
 import { createLiveVehicleMarkerIcon, getVehicleConfig } from '../../utils/mapVehicleIcons';
@@ -296,7 +297,7 @@ export default function BookingFlow() {
           packagingEnabled: packaging ? packaging.isEnabled !== false : true,
         };
       }
-    } catch (e) {}
+    } catch (e) { }
     return { fragileFee: 50, securePackagingFee: 80, fragileEnabled: true, packagingEnabled: true };
   });
 
@@ -316,7 +317,7 @@ export default function BookingFlow() {
           localStorage.setItem('zypergo_additional_services', JSON.stringify(res.data.data));
         }
       })
-      .catch(() => {});
+      .catch(() => { });
   }, []);
 
   // Fetch Dynamic Vehicle Pricing from Backend Database
@@ -345,7 +346,7 @@ export default function BookingFlow() {
           }));
         }
       })
-      .catch(() => {});
+      .catch(() => { });
   }, []);
 
   // Rapido-Style Captain Assignment Timer, Instant Socket Listener & Auto Polling
@@ -385,7 +386,7 @@ export default function BookingFlow() {
               orderId: data?.booking?._id || trackIdForNotif,
             });
           }
-        } catch (e) {}
+        } catch (e) { }
         if (data?.booking) {
           setLiveBookingState(data.booking);
           setBookingResult(data.booking);
@@ -415,7 +416,7 @@ export default function BookingFlow() {
           gain.connect(audioCtx.destination);
           osc.start();
           osc.stop(audioCtx.currentTime + 0.5);
-        } catch (e) {}
+        } catch (e) { }
 
         // Automatically redirect to Live Tracking Map screen on Captain Assignment
         const assignedTrackId = data?.booking?.trackingId || data?.trackingId || trackingId;
@@ -433,7 +434,7 @@ export default function BookingFlow() {
           }
         }
       });
-    } catch (e) {}
+    } catch (e) { }
 
     const timer = setInterval(() => {
       setAssignCountdown((prev) => (prev > 0 ? prev - 1 : 0));
@@ -445,7 +446,7 @@ export default function BookingFlow() {
         if (res.data?.success && res.data?.data) {
           const fresh = res.data.data;
           setLiveBookingState(fresh);
-          const isAssigned = 
+          const isAssigned =
             ['Rider Assigned', 'Rider On the Way', 'Arrived at Pickup', 'Picked Up', 'In Transit', 'Out for Delivery'].includes(fresh.status) ||
             (Array.isArray(fresh.assignedRiders) && fresh.assignedRiders.length > 0) ||
             fresh.currentRider;
@@ -456,7 +457,7 @@ export default function BookingFlow() {
             }
           }
         }
-      } catch (e) {}
+      } catch (e) { }
     }, 2500);
 
     return () => {
@@ -465,7 +466,7 @@ export default function BookingFlow() {
       if (socket) socket.disconnect();
     };
   }, [step, bookingResult?._id, bookingResult?.trackingId]);
-  
+
   // Rapido-Style Map Picker Modal State
   const [mapModal, setMapModal] = useState({ show: false, targetField: '' });
   const [mapSearchQuery, setMapSearchQuery] = useState('');
@@ -512,7 +513,7 @@ export default function BookingFlow() {
   const [showProhibitedModal, setShowProhibitedModal] = useState(false);
   const [prohibitedConfirmed, setProhibitedConfirmed] = useState(true);
   const [showCancelModal, setShowCancelModal] = useState(false);
-  
+
   const [savedAddresses, setSavedAddresses] = useState([]);
   const [savedAddressModal, setSavedAddressModal] = useState({ show: false, targetField: '' });
   const [pickupLocationLink, setPickupLocationLink] = useState('');
@@ -537,14 +538,14 @@ export default function BookingFlow() {
     fragile: false,
     cashOnDelivery: false,
     parcelImage: '',
-    
+
     // Step 2: Vehicle & Helpers
     vehicle: 'Scooter',
     outstationDeliveryMode: '',
     helpersNeeded: false,
     helperWorkType: 'Both Load & Unload', // 'Load Only', 'Unload Only', 'Both Load & Unload'
     helperCount: 1,
-    
+
     // Step 3: Schedule (Instant vs Scheduled)
     pickupMode: 'instant', // 'instant' | 'scheduled'
     pickupDate: 'Today',
@@ -567,7 +568,7 @@ export default function BookingFlow() {
           });
         }
       })
-      .catch(() => {});
+      .catch(() => { });
   }, []);
 
   useEffect(() => {
@@ -584,29 +585,10 @@ export default function BookingFlow() {
           }
           return;
         }
-      } catch (e) {}
+      } catch (e) { }
     }
 
-    // 2. Otherwise auto-detect via GPS & reverseGeocode
-    if (navigator.geolocation) {
-      navigator.geolocation.getCurrentPosition(async (position) => {
-        try {
-          const { latitude, longitude } = position.coords;
-          setUserLocation([latitude, longitude]);
-          const loc = await reverseGeocode(latitude, longitude);
-          setFormData(prev => ({
-            ...prev,
-            pickupAddress: loc?.formattedAddress || `${latitude}, ${longitude}`
-          }));
-        } catch (error) {
-          setFormData(prev => ({ ...prev, pickupAddress: 'Location Unavailable' }));
-        }
-      }, () => {
-        setFormData(prev => ({ ...prev, pickupAddress: 'Manual Entry Required' }));
-      }, { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 });
-    } else {
-      setFormData(prev => ({ ...prev, pickupAddress: 'Manual Entry Required' }));
-    }
+    // 2. Do NOT auto-request GPS on screen mount (Play Store Policy: only on Locate Me tap)
 
     // Fetch Saved Addresses
     const fetchSavedAddresses = async () => {
@@ -702,7 +684,7 @@ export default function BookingFlow() {
       setCameraStream(stream);
       if (videoRef.current) {
         videoRef.current.srcObject = stream;
-        videoRef.current.play().catch(() => {});
+        videoRef.current.play().catch(() => { });
       }
     } catch (err) {
       console.warn('Camera stream error, using native camera picker fallback:', err);
@@ -749,7 +731,7 @@ export default function BookingFlow() {
   useEffect(() => {
     if (cameraOpen && cameraStream && videoRef.current) {
       videoRef.current.srcObject = cameraStream;
-      videoRef.current.play().catch(() => {});
+      videoRef.current.play().catch(() => { });
     }
   }, [cameraOpen, cameraStream]);
 
@@ -780,7 +762,7 @@ export default function BookingFlow() {
           setIntercityQuote(res.data.data);
           setEstimatedFare(res.data.data.totalAmount);
         }
-      }).catch(() => {});
+      }).catch(() => { });
     } else {
       setIntercityQuote(null);
     }
@@ -796,7 +778,7 @@ export default function BookingFlow() {
           category: formData.parcelType || 'General Parcel',
           speed: 'Standard'
         };
-        
+
         const res = await api.post('/bookings/estimate', { ...basePayload, vehicle: formData.vehicle });
         if (res.data.success && res.data.data?.breakdown) {
           setFareBreakdown(res.data.data.breakdown);
@@ -805,7 +787,7 @@ export default function BookingFlow() {
         console.error("Failed to estimate fare:", err);
       }
     };
-    
+
     if (formData.dropAddress) {
       fetchEstimate();
     }
@@ -826,31 +808,31 @@ export default function BookingFlow() {
       const totalBookingAmount = estimatedFare + calculatedHelperFee + calculatedFragileFee + calculatedPackagingFee;
 
       const payload = {
-        pickupLocation: { 
-          address: formData.pickupAddress, 
+        pickupLocation: {
+          address: formData.pickupAddress,
           lat: (Array.isArray(pickupCoords) && Number.isFinite(pickupCoords[0])) ? Number(pickupCoords[0]) : 17.3850,
           lng: (Array.isArray(pickupCoords) && Number.isFinite(pickupCoords[1])) ? Number(pickupCoords[1]) : 78.4867,
           pincode: formData.pickupPincode || '500097'
         },
-        dropLocation: { 
-          address: formData.dropAddress || 'Destination Point', 
+        dropLocation: {
+          address: formData.dropAddress || 'Destination Point',
           lat: (Array.isArray(dropCoords) && Number.isFinite(dropCoords[0])) ? Number(dropCoords[0]) : 17.4120,
           lng: (Array.isArray(dropCoords) && Number.isFinite(dropCoords[1])) ? Number(dropCoords[1]) : 78.5040,
           pincode: formData.dropPincode || '500001'
         },
         sender: currentUser._id || currentUser.id || undefined,
-        senderDetails: { 
-          name: currentUser.name || 'John Doe', 
+        senderDetails: {
+          name: currentUser.name || 'John Doe',
           phone: currentUser.phone || '9876543210',
           email: currentUser.email || undefined
         },
-        receiver: { 
-          name: formData.receiverName, 
+        receiver: {
+          name: formData.receiverName,
           phone: formData.receiverPhone
         },
         packageDetails: {
-          category: formData.parcelType || 'General Parcel', 
-          weight: parseFloat(formData.weight) || 5, 
+          category: formData.parcelType || 'General Parcel',
+          weight: parseFloat(formData.weight) || 5,
           ...(formData.serviceType === 'Outstation' && (parseFloat(formData.lengthCm) > 0 || parseFloat(formData.widthCm) > 0 || parseFloat(formData.heightCm) > 0) ? {
             dimensions: {
               length: parseFloat(formData.lengthCm) || 0,
@@ -863,9 +845,9 @@ export default function BookingFlow() {
           description: `Packaging: ${formData.securePackaging ? 'Secure' : 'Standard'}`,
           prohibitedDeclared: true
         },
-        scheduling: { 
-          type: formData.pickupMode === 'instant' ? 'Now' : 'Later', 
-          date: formData.pickupMode === 'instant' ? 'Today' : formData.pickupDate, 
+        scheduling: {
+          type: formData.pickupMode === 'instant' ? 'Now' : 'Later',
+          date: formData.pickupMode === 'instant' ? 'Today' : formData.pickupDate,
           timeSlot: formData.pickupMode === 'instant' ? 'Instant (Now)' : formData.pickupTimeSlot,
           fromTime: formData.pickupFromTime,
           endTime: formData.pickupEndTime
@@ -873,9 +855,9 @@ export default function BookingFlow() {
         photos: {
           parcelUrl: formData.parcelImage || undefined
         },
-        preferences: { 
-          speed: 'Standard', 
-          handlingNotes: formData.instructions 
+        preferences: {
+          speed: 'Standard',
+          handlingNotes: formData.instructions
         },
         metadata: {
           vehicleType: formData.vehicle,
@@ -904,8 +886,8 @@ export default function BookingFlow() {
           securePackagingFee: calculatedPackagingFee
         },
         useWallet: Boolean(useWallet && walletInfo.balance > 0),
-        payment: { 
-          mode: formData.cashOnDelivery ? 'Cash' : (paymentDetails?.mode || paymentMethod || 'UPI'), 
+        payment: {
+          mode: formData.cashOnDelivery ? 'Cash' : (paymentDetails?.mode || paymentMethod || 'UPI'),
           payer: (formData.serviceType === 'Outstation' && formData.paymentFlowMode === 'TO_PAY') || formData.cashOnDelivery ? 'Receiver' : 'Sender',
           ...(paymentDetails?.razorpay_payment_id ? {
             status: 'Completed',
@@ -938,7 +920,7 @@ export default function BookingFlow() {
           type: 'order',
           orderId: createdBooking?._id || createdBooking?.trackingId,
         });
-      } catch (e) {}
+      } catch (e) { }
       if (createdBooking?.pickupOtp && currentUser && !currentUser.pickupOtp) {
         const updatedUser = { ...currentUser, pickupOtp: createdBooking.pickupOtp };
         localStorage.setItem('zypergo_user', JSON.stringify(updatedUser));
@@ -1101,7 +1083,9 @@ export default function BookingFlow() {
     }
   };
 
-  const handleLocateMeField = (targetField) => {
+  const handleLocateMeField = async (targetField) => {
+    const allowed = await requestForegroundLocationConsent();
+    if (!allowed) return;
     if (!navigator.geolocation) {
       alert('GPS location is not supported on this device.');
       return;
@@ -1136,7 +1120,7 @@ export default function BookingFlow() {
         if (res.data?.success && res.data.lat && res.data.lng) {
           coords = { lat: Number(res.data.lat), lng: Number(res.data.lng) };
         }
-      } catch (e) {}
+      } catch (e) { }
       setLocatingField('');
     }
     if (coords) {
@@ -1199,361 +1183,360 @@ export default function BookingFlow() {
   return (
     <div className="bg-slate-50 min-h-full flex flex-col font-sans relative">
       <div className="w-full md:max-w-4xl flex-1 bg-white flex flex-col relative mx-auto md:my-4 md:rounded-2xl md:border md:border-slate-200/80 md:shadow-sm">
-      
-      {step === 0 && (
-        <div 
-          onClick={handleClose}
-          className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex flex-col justify-end md:justify-center md:items-center md:p-4 animate-in fade-in duration-200"
-        >
-          <div 
-            onClick={(e) => e.stopPropagation()}
-            className="bg-white rounded-t-[2.5rem] md:rounded-3xl w-full md:max-w-md p-6 pb-8 md:pb-6 shadow-2xl relative animate-in slide-in-from-bottom md:zoom-in-95 duration-300"
-          >
-            <button 
-              type="button"
-              onClick={handleClose} 
-              className="absolute top-6 right-6 text-slate-400 hover:text-slate-600 bg-slate-100 hover:bg-slate-200 p-2 rounded-full transition-colors cursor-pointer"
-            >
-              <X size={18} strokeWidth={2.5} />
-            </button>
-            <h2 className="text-2xl font-black text-slate-900 mb-6 tracking-tight">Choose your service</h2>
-            
-            <div className="space-y-3.5 mb-2">
-              <button 
-                type="button"
-                onClick={() => { setFormData(prev => ({...prev, serviceType: 'Within City', pickupMode: 'instant', pickupDate: 'Today', pickupTimeSlot: 'Instant (Now)'})); setStep(1); }}
-                className="w-full bg-white border border-slate-200/80 hover:border-blue-200 hover:shadow-md rounded-2xl p-3.5 flex items-center justify-between transition-all group active:scale-[0.98] cursor-pointer"
-              >
-                <div className="flex items-center gap-4">
-                  <div className="w-14 h-13 bg-[#F0F5FF] rounded-2xl flex items-center justify-center shrink-0">
-                     <Truck size={24} className="text-[#0052CC]" strokeWidth={2} />
-                  </div>
-                  <span className="font-black text-base text-slate-800 tracking-tight">Within City</span>
-                </div>
-                <ChevronDown size={18} className="text-slate-400 group-hover:text-blue-500 -rotate-90 transition-colors mr-2" />
-              </button>
 
-              <button 
+        {step === 0 && (
+          <div
+            onClick={handleClose}
+            className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex flex-col justify-end md:justify-center md:items-center md:p-4 animate-in fade-in duration-200"
+          >
+            <div
+              onClick={(e) => e.stopPropagation()}
+              className="bg-white rounded-t-[2.5rem] md:rounded-3xl w-full md:max-w-md p-6 pb-8 md:pb-6 shadow-2xl relative animate-in slide-in-from-bottom md:zoom-in-95 duration-300"
+            >
+              <button
                 type="button"
-                onClick={() => { setFormData(prev => ({...prev, serviceType: 'Outstation', pickupMode: 'scheduled', pickupDate: 'Tomorrow', pickupTimeSlot: '09:00 AM - 12:00 PM'})); setStep(1); }}
-                className="w-full bg-white border border-slate-200/80 hover:border-green-200 hover:shadow-md rounded-2xl p-3.5 flex items-center justify-between transition-all group active:scale-[0.98] cursor-pointer"
+                onClick={handleClose}
+                className="absolute top-6 right-6 text-slate-400 hover:text-slate-600 bg-slate-100 hover:bg-slate-200 p-2 rounded-full transition-colors cursor-pointer"
               >
-                <div className="flex items-center gap-4">
-                  <div className="w-14 h-13 bg-[#F0FDF4] rounded-2xl flex items-center justify-center shrink-0">
-                     <Map size={24} className="text-green-600" strokeWidth={2} />
-                  </div>
-                  <span className="font-black text-base text-slate-800 tracking-tight">Outstation</span>
-                </div>
-                <ChevronDown size={18} className="text-slate-400 group-hover:text-green-600 -rotate-90 transition-colors mr-2" />
+                <X size={18} strokeWidth={2.5} />
               </button>
+              <h2 className="text-2xl font-black text-slate-900 mb-6 tracking-tight">Choose your service</h2>
+
+              <div className="space-y-3.5 mb-2">
+                <button
+                  type="button"
+                  onClick={() => { setFormData(prev => ({ ...prev, serviceType: 'Within City', pickupMode: 'instant', pickupDate: 'Today', pickupTimeSlot: 'Instant (Now)' })); setStep(1); }}
+                  className="w-full bg-white border border-slate-200/80 hover:border-blue-200 hover:shadow-md rounded-2xl p-3.5 flex items-center justify-between transition-all group active:scale-[0.98] cursor-pointer"
+                >
+                  <div className="flex items-center gap-4">
+                    <div className="w-14 h-13 bg-[#F0F5FF] rounded-2xl flex items-center justify-center shrink-0">
+                      <Truck size={24} className="text-[#0052CC]" strokeWidth={2} />
+                    </div>
+                    <span className="font-black text-base text-slate-800 tracking-tight">Within City</span>
+                  </div>
+                  <ChevronDown size={18} className="text-slate-400 group-hover:text-blue-500 -rotate-90 transition-colors mr-2" />
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => { setFormData(prev => ({ ...prev, serviceType: 'Outstation', pickupMode: 'scheduled', pickupDate: 'Tomorrow', pickupTimeSlot: '09:00 AM - 12:00 PM' })); setStep(1); }}
+                  className="w-full bg-white border border-slate-200/80 hover:border-green-200 hover:shadow-md rounded-2xl p-3.5 flex items-center justify-between transition-all group active:scale-[0.98] cursor-pointer"
+                >
+                  <div className="flex items-center gap-4">
+                    <div className="w-14 h-13 bg-[#F0FDF4] rounded-2xl flex items-center justify-center shrink-0">
+                      <Map size={24} className="text-green-600" strokeWidth={2} />
+                    </div>
+                    <span className="font-black text-base text-slate-800 tracking-tight">Outstation</span>
+                  </div>
+                  <ChevronDown size={18} className="text-slate-400 group-hover:text-green-600 -rotate-90 transition-colors mr-2" />
+                </button>
+              </div>
             </div>
           </div>
-        </div>
-      )}
+        )}
 
-      {(step === 0 || step === 1) && (
-        <div className="flex flex-col h-full animate-in fade-in zoom-in-95 duration-300">
-          <BookingHeader title={`Book Parcel ${formData.serviceType ? `(${formData.serviceType})` : ''}`} onBack={handleHeaderBack} />
-          
-          <div className="p-4 flex-1 overflow-y-auto pb-24 space-y-4">
-            <div>
-              {/* Rapido-Style From/To Address Box with Dedicated Choose from Map Buttons */}
-              <div className="border border-slate-200 rounded-2xl p-4 mb-6 shadow-sm bg-white">
-                
-                {/* Pickup Address */}
-                <div className="relative pl-8 pb-5 border-b border-slate-100">
-                  <div className="absolute left-0 top-1 w-6 h-6 flex items-center justify-center">
-                    <MapPin size={16} className="text-[#0052CC]" />
-                  </div>
-                  <div className="absolute left-3 top-7 bottom-3 w-px bg-slate-200 border-dashed border-l-2"></div>
-                  <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-1">From (Pickup Location)</p>
-                  
-                  <div className="flex gap-2">
-                    <input 
-                      type="text" 
-                      name="pickupAddress"
-                      value={formData.pickupAddress}
-                      onChange={handleChange}
-                      className="w-full font-bold text-sm text-slate-800 outline-none" 
-                      placeholder="Pickup address..."
-                    />
-                    <button 
-                      type="button"
-                      onClick={() => { setSavedAddressModal({ show: true, targetField: 'pickupAddress' }); }} 
-                      className="text-[#FFB703] p-2 bg-amber-50 rounded-xl hover:bg-amber-100 transition-colors shrink-0" 
-                      title="Saved Addresses"
-                    >
-                      <Bookmark size={16}/>
-                    </button>
-                    <button 
-                      type="button"
-                      onClick={() => openMapPicker('pickupAddress')} 
-                      className="text-[#0052CC] p-2 bg-blue-50 rounded-xl hover:bg-blue-100 transition-colors shrink-0" 
-                      title="Choose on Map"
-                    >
-                      <Map size={16}/>
-                    </button>
-                  </div>
+        {(step === 0 || step === 1) && (
+          <div className="flex flex-col h-full animate-in fade-in zoom-in-95 duration-300">
+            <BookingHeader title={`Book Parcel ${formData.serviceType ? `(${formData.serviceType})` : ''}`} onBack={handleHeaderBack} />
 
-                  {/* Prominent "Choose from Map" & "Locate Me" Buttons */}
-                  <div className="mt-2.5 flex flex-wrap items-center gap-2">
-                    <button 
-                      type="button" 
-                      onClick={() => openMapPicker('pickupAddress')}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-blue-50 hover:bg-blue-100 border border-blue-200 text-[#0052CC] text-xs font-black transition-all active:scale-95 cursor-pointer shadow-2xs"
-                    >
-                      <Map size={13} className="text-[#0052CC]" />
-                      <span>Choose from Map</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => handleLocateMeField('pickupAddress')}
-                      disabled={locatingField === 'pickupAddress'}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-emerald-700 text-xs font-black transition-all active:scale-95 cursor-pointer shadow-2xs disabled:opacity-60"
-                    >
-                      <Navigation size={13} className="text-emerald-600" />
-                      <span>{locatingField === 'pickupAddress' ? 'Locating...' : 'Locate Me'}</span>
-                    </button>
-                  </div>
+            <div className="p-4 flex-1 overflow-y-auto pb-24 space-y-4">
+              <div>
+                {/* Rapido-Style From/To Address Box with Dedicated Choose from Map Buttons */}
+                <div className="border border-slate-200 rounded-2xl p-4 mb-6 shadow-sm bg-white">
 
-                  {/* Paste or View Current Location Link */}
-                  <div className="mt-2">
-                    <input
-                      type="text"
-                      value={pickupLocationLink}
-                      onChange={(e) => handleLocationLinkInput('pickupAddress', e.target.value)}
-                      placeholder="Paste Google Maps link to autofill pickup address"
-                      className="w-full px-3 py-1.5 rounded-xl bg-slate-50 border border-slate-200 text-[11px] font-semibold text-slate-700 placeholder:text-slate-400 outline-none focus:border-[#0052CC] focus:bg-white transition-all"
-                    />
-                  </div>
-                </div>
-
-                {/* Drop Address */}
-                <div className="relative pl-8 pt-4">
-                  <div className="absolute left-0 top-5 w-6 h-6 flex items-center justify-center">
-                     <div className="w-2.5 h-2.5 bg-[#FF6B00] rounded-full ring-4 ring-orange-100"></div>
-                  </div>
-                  <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-1">To (Drop Location)</p>
-                  
-                  <div className="flex gap-2">
-                    <input 
-                      type="text" 
-                      name="dropAddress"
-                      value={formData.dropAddress}
-                      onChange={handleChange}
-                      className="w-full font-bold text-sm text-slate-800 outline-none placeholder:text-slate-300" 
-                      placeholder="Drop address..."
-                    />
-                    <button 
-                      type="button"
-                      onClick={() => { setSavedAddressModal({ show: true, targetField: 'dropAddress' }); }} 
-                      className="text-[#FFB703] p-2 bg-amber-50 rounded-xl hover:bg-amber-100 transition-colors shrink-0" 
-                      title="Saved Addresses"
-                    >
-                      <Bookmark size={16}/>
-                    </button>
-                    <button 
-                      type="button"
-                      onClick={() => openMapPicker('dropAddress')} 
-                      className="text-[#FF6B00] p-2 bg-orange-50 rounded-xl hover:bg-orange-100 transition-colors shrink-0" 
-                      title="Choose on Map"
-                    >
-                      <Map size={16}/>
-                    </button>
-                  </div>
-
-                  {/* Prominent "Choose from Map" & "Locate Me" Buttons */}
-                  <div className="mt-2.5 flex flex-wrap items-center gap-2">
-                    <button 
-                      type="button" 
-                      onClick={() => openMapPicker('dropAddress')}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-orange-50 hover:bg-orange-100 border border-orange-200 text-[#FF6B00] text-xs font-black transition-all active:scale-95 cursor-pointer shadow-2xs"
-                    >
-                      <Map size={13} className="text-[#FF6B00]" />
-                      <span>Choose from Map</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => handleLocateMeField('dropAddress')}
-                      disabled={locatingField === 'dropAddress'}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-emerald-700 text-xs font-black transition-all active:scale-95 cursor-pointer shadow-2xs disabled:opacity-60"
-                    >
-                      <Navigation size={13} className="text-emerald-600" />
-                      <span>{locatingField === 'dropAddress' ? 'Locating...' : 'Locate Me'}</span>
-                    </button>
-                  </div>
-
-                  {/* Paste or View Current Location Link */}
-                  <div className="mt-2">
-                    <input
-                      type="text"
-                      value={dropLocationLink}
-                      onChange={(e) => handleLocationLinkInput('dropAddress', e.target.value)}
-                      placeholder="Paste Google Maps link to autofill drop address"
-                      className="w-full px-3 py-1.5 rounded-xl bg-slate-50 border border-slate-200 text-[11px] font-semibold text-slate-700 placeholder:text-slate-400 outline-none focus:border-[#FF6B00] focus:bg-white transition-all"
-                    />
-                  </div>
-                </div>
-
-              </div>
-            </div>
-            
-            <div className="md:col-span-1">
-
-            {/* Recipient Details */}
-            <h3 className="text-sm font-black text-slate-900 mb-3">Recipient Details</h3>
-            <div className="flex gap-4 mb-6">
-              <div className="flex-1">
-                <input 
-                  type="text" 
-                  name="receiverName"
-                  value={formData.receiverName}
-                  onChange={handleChange}
-                  placeholder="Recipient Name"
-                  className="w-full border border-slate-200 rounded-xl px-4 py-3 shadow-sm bg-slate-50 font-bold text-sm outline-none focus:border-[#0052CC]"
-                />
-              </div>
-              <div className="flex-1">
-                <input 
-                  type="tel" 
-                  inputMode="numeric"
-                  pattern="[0-9]{10}"
-                  maxLength={10}
-                  name="receiverPhone"
-                  value={formData.receiverPhone}
-                  onChange={handleChange}
-                  onKeyDown={(e) => handleNumericKeyDown(e, formData.receiverPhone, 10)}
-                  placeholder="10-digit Mobile Number"
-                  className="w-full border border-slate-200 rounded-xl px-4 py-3 shadow-sm bg-slate-50 font-bold text-sm outline-none focus:border-[#0052CC]"
-                />
-                {formData.receiverPhone.length > 0 && formData.receiverPhone.length < 10 && (
-                  <p className="text-[10px] font-bold text-amber-600 mt-1">Enter 10 digits ({formData.receiverPhone.length}/10)</p>
-                )}
-              </div>
-            </div>
-
-            {/* Parcel Details */}
-            <h3 className="text-sm font-black text-slate-900 mb-3">Parcel Details</h3>
-            <div className="flex gap-4 mb-4">
-              <div className="flex-1">
-                {formData.serviceType === 'Outstation' ? (
-                  <>
-                    <label className="block text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-1">Approx. Weight (kg)</label>
-                    <div className="relative border border-slate-200 rounded-xl px-4 py-3 shadow-sm bg-slate-50 flex items-center">
-                      <input
-                        type="number"
-                        name="weight"
-                        min="0.5"
-                        max="500"
-                        step="0.5"
-                        value={formData.weight ? String(parseFloat(formData.weight) || '') : ''}
-                        onChange={handleChange}
-                        placeholder="e.g. 8"
-                        className="w-full bg-transparent font-bold text-sm text-slate-800 outline-none pr-8"
-                      />
-                      <span className="absolute right-4 text-xs font-extrabold text-slate-400">kg</span>
+                  {/* Pickup Address */}
+                  <div className="relative pl-8 pb-5 border-b border-slate-100">
+                    <div className="absolute left-0 top-1 w-6 h-6 flex items-center justify-center">
+                      <MapPin size={16} className="text-[#0052CC]" />
                     </div>
-                  </>
-                ) : (
-                  <>
-                    <label className="block text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-1">Weight</label>
+                    <div className="absolute left-3 top-7 bottom-3 w-px bg-slate-200 border-dashed border-l-2"></div>
+                    <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-1">From (Pickup Location)</p>
+
+                    <div className="flex gap-2">
+                      <input
+                        type="text"
+                        name="pickupAddress"
+                        value={formData.pickupAddress}
+                        onChange={handleChange}
+                        className="w-full font-bold text-sm text-slate-800 outline-none"
+                        placeholder="Pickup address..."
+                      />
+                      <button
+                        type="button"
+                        onClick={() => { setSavedAddressModal({ show: true, targetField: 'pickupAddress' }); }}
+                        className="text-[#FFB703] p-2 bg-amber-50 rounded-xl hover:bg-amber-100 transition-colors shrink-0"
+                        title="Saved Addresses"
+                      >
+                        <Bookmark size={16} />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => openMapPicker('pickupAddress')}
+                        className="text-[#0052CC] p-2 bg-blue-50 rounded-xl hover:bg-blue-100 transition-colors shrink-0"
+                        title="Choose on Map"
+                      >
+                        <Map size={16} />
+                      </button>
+                    </div>
+
+                    {/* Prominent "Choose from Map" & "Locate Me" Buttons */}
+                    <div className="mt-2.5 flex flex-wrap items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => openMapPicker('pickupAddress')}
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-blue-50 hover:bg-blue-100 border border-blue-200 text-[#0052CC] text-xs font-black transition-all active:scale-95 cursor-pointer shadow-2xs"
+                      >
+                        <Map size={13} className="text-[#0052CC]" />
+                        <span>Choose from Map</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleLocateMeField('pickupAddress')}
+                        disabled={locatingField === 'pickupAddress'}
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-emerald-700 text-xs font-black transition-all active:scale-95 cursor-pointer shadow-2xs disabled:opacity-60"
+                      >
+                        <Navigation size={13} className="text-emerald-600" />
+                        <span>{locatingField === 'pickupAddress' ? 'Locating...' : 'Locate Me'}</span>
+                      </button>
+                    </div>
+
+                    {/* Paste or View Current Location Link */}
+                    <div className="mt-2">
+                      <input
+                        type="text"
+                        value={pickupLocationLink}
+                        onChange={(e) => handleLocationLinkInput('pickupAddress', e.target.value)}
+                        placeholder="Paste Google Maps link to autofill pickup address"
+                        className="w-full px-3 py-1.5 rounded-xl bg-slate-50 border border-slate-200 text-[11px] font-semibold text-slate-700 placeholder:text-slate-400 outline-none focus:border-[#0052CC] focus:bg-white transition-all"
+                      />
+                    </div>
+                  </div>
+
+                  {/* Drop Address */}
+                  <div className="relative pl-8 pt-4">
+                    <div className="absolute left-0 top-5 w-6 h-6 flex items-center justify-center">
+                      <div className="w-2.5 h-2.5 bg-[#FF6B00] rounded-full ring-4 ring-orange-100"></div>
+                    </div>
+                    <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-1">To (Drop Location)</p>
+
+                    <div className="flex gap-2">
+                      <input
+                        type="text"
+                        name="dropAddress"
+                        value={formData.dropAddress}
+                        onChange={handleChange}
+                        className="w-full font-bold text-sm text-slate-800 outline-none placeholder:text-slate-300"
+                        placeholder="Drop address..."
+                      />
+                      <button
+                        type="button"
+                        onClick={() => { setSavedAddressModal({ show: true, targetField: 'dropAddress' }); }}
+                        className="text-[#FFB703] p-2 bg-amber-50 rounded-xl hover:bg-amber-100 transition-colors shrink-0"
+                        title="Saved Addresses"
+                      >
+                        <Bookmark size={16} />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => openMapPicker('dropAddress')}
+                        className="text-[#FF6B00] p-2 bg-orange-50 rounded-xl hover:bg-orange-100 transition-colors shrink-0"
+                        title="Choose on Map"
+                      >
+                        <Map size={16} />
+                      </button>
+                    </div>
+
+                    {/* Prominent "Choose from Map" & "Locate Me" Buttons */}
+                    <div className="mt-2.5 flex flex-wrap items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => openMapPicker('dropAddress')}
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-orange-50 hover:bg-orange-100 border border-orange-200 text-[#FF6B00] text-xs font-black transition-all active:scale-95 cursor-pointer shadow-2xs"
+                      >
+                        <Map size={13} className="text-[#FF6B00]" />
+                        <span>Choose from Map</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleLocateMeField('dropAddress')}
+                        disabled={locatingField === 'dropAddress'}
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-emerald-700 text-xs font-black transition-all active:scale-95 cursor-pointer shadow-2xs disabled:opacity-60"
+                      >
+                        <Navigation size={13} className="text-emerald-600" />
+                        <span>{locatingField === 'dropAddress' ? 'Locating...' : 'Locate Me'}</span>
+                      </button>
+                    </div>
+
+                    {/* Paste or View Current Location Link */}
+                    <div className="mt-2">
+                      <input
+                        type="text"
+                        value={dropLocationLink}
+                        onChange={(e) => handleLocationLinkInput('dropAddress', e.target.value)}
+                        placeholder="Paste Google Maps link to autofill drop address"
+                        className="w-full px-3 py-1.5 rounded-xl bg-slate-50 border border-slate-200 text-[11px] font-semibold text-slate-700 placeholder:text-slate-400 outline-none focus:border-[#FF6B00] focus:bg-white transition-all"
+                      />
+                    </div>
+                  </div>
+
+                </div>
+              </div>
+
+              <div className="md:col-span-1">
+
+                {/* Recipient Details */}
+                <h3 className="text-sm font-black text-slate-900 mb-3">Recipient Details</h3>
+                <div className="flex gap-4 mb-6">
+                  <div className="flex-1">
+                    <input
+                      type="text"
+                      name="receiverName"
+                      value={formData.receiverName}
+                      onChange={handleChange}
+                      placeholder="Recipient Name"
+                      className="w-full border border-slate-200 rounded-xl px-4 py-3 shadow-sm bg-slate-50 font-bold text-sm outline-none focus:border-[#0052CC]"
+                    />
+                  </div>
+                  <div className="flex-1">
+                    <input
+                      type="tel"
+                      inputMode="numeric"
+                      pattern="[0-9]{10}"
+                      maxLength={10}
+                      name="receiverPhone"
+                      value={formData.receiverPhone}
+                      onChange={handleChange}
+                      onKeyDown={(e) => handleNumericKeyDown(e, formData.receiverPhone, 10)}
+                      placeholder="10-digit Mobile Number"
+                      className="w-full border border-slate-200 rounded-xl px-4 py-3 shadow-sm bg-slate-50 font-bold text-sm outline-none focus:border-[#0052CC]"
+                    />
+                    {formData.receiverPhone.length > 0 && formData.receiverPhone.length < 10 && (
+                      <p className="text-[10px] font-bold text-amber-600 mt-1">Enter 10 digits ({formData.receiverPhone.length}/10)</p>
+                    )}
+                  </div>
+                </div>
+
+                {/* Parcel Details */}
+                <h3 className="text-sm font-black text-slate-900 mb-3">Parcel Details</h3>
+                <div className="flex gap-4 mb-4">
+                  <div className="flex-1">
+                    {formData.serviceType === 'Outstation' ? (
+                      <>
+                        <label className="block text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-1">Approx. Weight (kg)</label>
+                        <div className="relative border border-slate-200 rounded-xl px-4 py-3 shadow-sm bg-slate-50 flex items-center">
+                          <input
+                            type="number"
+                            name="weight"
+                            min="0.5"
+                            max="500"
+                            step="0.5"
+                            value={formData.weight ? String(parseFloat(formData.weight) || '') : ''}
+                            onChange={handleChange}
+                            placeholder="e.g. 8"
+                            className="w-full bg-transparent font-bold text-sm text-slate-800 outline-none pr-8"
+                          />
+                          <span className="absolute right-4 text-xs font-extrabold text-slate-400">kg</span>
+                        </div>
+                      </>
+                    ) : (
+                      <>
+                        <label className="block text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-1">Weight</label>
+                        <div className="relative border border-slate-200 rounded-xl px-4 py-3 shadow-sm bg-slate-50">
+                          <select name="weight" value={formData.weight} onChange={handleChange} className={`w-full bg-transparent font-bold text-sm outline-none appearance-none pr-6 ${!formData.weight ? 'text-slate-400' : 'text-slate-800'}`}>
+                            <option value="" disabled hidden>Select</option>
+                            <option value="1 kg" className="text-slate-800">1 kg (Document)</option>
+                            <option value="5 kg" className="text-slate-800">Up to 5 kg (Small)</option>
+                            <option value="20 kg" className="text-slate-800">Up to 20 kg (Scooter)</option>
+                            <option value="90 kg" className="text-slate-800">Up to 90 kg (Mini 3W)</option>
+                            <option value="500 kg" className="text-slate-800">Up to 500 kg (3 Wheeler)</option>
+                            <option value="750 kg" className="text-slate-800">Up to 750 kg (Tata Ace)</option>
+                            <option value="1200 kg" className="text-slate-800">Up to 1200 kg (Pickup 8ft)</option>
+                            <option value="1700 kg" className="text-slate-800">Up to 1700 kg (Pickup 9ft)</option>
+                            <option value="3500 kg" className="text-slate-800">Up to 3500 kg (14ft)</option>
+                            <option value="6000 kg" className="text-slate-800">Up to 6000 kg (17ft)</option>
+                          </select>
+                          <ChevronDown size={16} className="absolute right-4 top-1/2 -translate-y-1/2 text-slate-400" />
+                        </div>
+                      </>
+                    )}
+                  </div>
+                  <div className="flex-1">
+                    <label className="block text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-1">Parcel Type</label>
                     <div className="relative border border-slate-200 rounded-xl px-4 py-3 shadow-sm bg-slate-50">
-                      <select name="weight" value={formData.weight} onChange={handleChange} className={`w-full bg-transparent font-bold text-sm outline-none appearance-none pr-6 ${!formData.weight ? 'text-slate-400' : 'text-slate-800'}`}>
+                      <select name="parcelType" value={formData.parcelType} onChange={handleChange} className={`w-full bg-transparent font-bold text-sm outline-none appearance-none pr-6 ${!formData.parcelType ? 'text-slate-400' : 'text-slate-800'}`}>
                         <option value="" disabled hidden>Select</option>
-                        <option value="1 kg" className="text-slate-800">1 kg (Document)</option>
-                        <option value="5 kg" className="text-slate-800">Up to 5 kg (Small)</option>
-                        <option value="20 kg" className="text-slate-800">Up to 20 kg (Scooter)</option>
-                        <option value="90 kg" className="text-slate-800">Up to 90 kg (Mini 3W)</option>
-                        <option value="500 kg" className="text-slate-800">Up to 500 kg (3 Wheeler)</option>
-                        <option value="750 kg" className="text-slate-800">Up to 750 kg (Tata Ace)</option>
-                        <option value="1200 kg" className="text-slate-800">Up to 1200 kg (Pickup 8ft)</option>
-                        <option value="1700 kg" className="text-slate-800">Up to 1700 kg (Pickup 9ft)</option>
-                        <option value="3500 kg" className="text-slate-800">Up to 3500 kg (14ft)</option>
-                        <option value="6000 kg" className="text-slate-800">Up to 6000 kg (17ft)</option>
+                        <option value="General Parcel" className="text-slate-800">General Parcel</option>
+                        <option value="Box" className="text-slate-800">Box</option>
+                        <option value="Document" className="text-slate-800">Document</option>
+                        <option value="Clothes" className="text-slate-800">Clothes</option>
+                        <option value="Electronics" className="text-slate-800">Electronics</option>
+                        <option value="Furniture" className="text-slate-800">Furniture</option>
+                        <option value="Appliances" className="text-slate-800">Appliances</option>
+                        <option value="Industrial Goods" className="text-slate-800">Industrial Goods</option>
+                        <option value="Construction Material" className="text-slate-800">Construction Material</option>
+                        <option value="Food & Perishables" className="text-slate-800">Food & Perishables</option>
                       </select>
                       <ChevronDown size={16} className="absolute right-4 top-1/2 -translate-y-1/2 text-slate-400" />
                     </div>
-                  </>
-                )}
-              </div>
-              <div className="flex-1">
-                <label className="block text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-1">Parcel Type</label>
-                <div className="relative border border-slate-200 rounded-xl px-4 py-3 shadow-sm bg-slate-50">
-                  <select name="parcelType" value={formData.parcelType} onChange={handleChange} className={`w-full bg-transparent font-bold text-sm outline-none appearance-none pr-6 ${!formData.parcelType ? 'text-slate-400' : 'text-slate-800'}`}>
-                    <option value="" disabled hidden>Select</option>
-                    <option value="General Parcel" className="text-slate-800">General Parcel</option>
-                    <option value="Box" className="text-slate-800">Box</option>
-                    <option value="Document" className="text-slate-800">Document</option>
-                    <option value="Clothes" className="text-slate-800">Clothes</option>
-                    <option value="Electronics" className="text-slate-800">Electronics</option>
-                    <option value="Furniture" className="text-slate-800">Furniture</option>
-                    <option value="Appliances" className="text-slate-800">Appliances</option>
-                    <option value="Industrial Goods" className="text-slate-800">Industrial Goods</option>
-                    <option value="Construction Material" className="text-slate-800">Construction Material</option>
-                    <option value="Food & Perishables" className="text-slate-800">Food & Perishables</option>
-                  </select>
-                  <ChevronDown size={16} className="absolute right-4 top-1/2 -translate-y-1/2 text-slate-400" />
-                </div>
-              </div>
-            </div>
-
-            {formData.serviceType === 'Outstation' && (
-              <div className="mb-6 bg-slate-50 border border-slate-200/80 rounded-2xl p-3.5">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="text-[10px] font-bold text-slate-500 uppercase tracking-widest">Quick Approx. Weight</span>
-                  <div className="flex flex-wrap gap-1.5">
-                    {['1', '5', '10', '20', '50'].map((kg) => (
-                      <button
-                        key={kg}
-                        type="button"
-                        onClick={() => setFormData(prev => ({ ...prev, weight: kg }))}
-                        className={`px-2.5 py-1 rounded-lg text-[11px] font-bold border transition-colors cursor-pointer ${
-                          String(parseFloat(formData.weight) || '') === kg
-                            ? 'bg-[#0052CC] text-white border-[#0052CC]'
-                            : 'bg-white text-slate-600 border-slate-200 hover:border-blue-300'
-                        }`}
-                      >
-                        {kg} kg
-                      </button>
-                    ))}
                   </div>
                 </div>
+
+                {formData.serviceType === 'Outstation' && (
+                  <div className="mb-6 bg-slate-50 border border-slate-200/80 rounded-2xl p-3.5">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="text-[10px] font-bold text-slate-500 uppercase tracking-widest">Quick Approx. Weight</span>
+                      <div className="flex flex-wrap gap-1.5">
+                        {['1', '5', '10', '20', '50'].map((kg) => (
+                          <button
+                            key={kg}
+                            type="button"
+                            onClick={() => setFormData(prev => ({ ...prev, weight: kg }))}
+                            className={`px-2.5 py-1 rounded-lg text-[11px] font-bold border transition-colors cursor-pointer ${String(parseFloat(formData.weight) || '') === kg
+                                ? 'bg-[#0052CC] text-white border-[#0052CC]'
+                                : 'bg-white text-slate-600 border-slate-200 hover:border-blue-300'
+                              }`}
+                          >
+                            {kg} kg
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                {/* Additional Services */}
+                <h3 className="text-sm font-black text-slate-900 mb-3">Additional Services</h3>
+                <div className="space-y-3 mb-8">
+                  <ToggleRow
+                    icon={<AlertCircle size={18} className="text-[#FFB703]" />}
+                    label="Fragile Handling"
+                    badge={serviceFees.fragileEnabled && serviceFees.fragileFee > 0 ? `+₹${serviceFees.fragileFee}` : undefined}
+                    name="fragile"
+                    checked={formData.fragile}
+                    onChange={handleChange}
+                  />
+                  <ToggleRow
+                    icon={<Package size={18} className="text-[#0052CC]" />}
+                    label="Secure Packaging"
+                    badge={serviceFees.packagingEnabled && serviceFees.securePackagingFee > 0 ? `+₹${serviceFees.securePackagingFee}` : undefined}
+                    name="securePackaging"
+                    checked={formData.securePackaging}
+                    onChange={handleChange}
+                  />
+                  <ToggleRow
+                    icon={<FileText size={18} className="text-emerald-500" />}
+                    label="Cash on Delivery"
+                    name="cashOnDelivery"
+                    checked={formData.cashOnDelivery}
+                    onChange={handleChange}
+                  />
+                </div>
+
               </div>
-            )}
-
-            {/* Additional Services */}
-            <h3 className="text-sm font-black text-slate-900 mb-3">Additional Services</h3>
-            <div className="space-y-3 mb-8">
-              <ToggleRow 
-                icon={<AlertCircle size={18} className="text-[#FFB703]" />} 
-                label="Fragile Handling" 
-                badge={serviceFees.fragileEnabled && serviceFees.fragileFee > 0 ? `+₹${serviceFees.fragileFee}` : undefined}
-                name="fragile" 
-                checked={formData.fragile} 
-                onChange={handleChange} 
-              />
-              <ToggleRow 
-                icon={<Package size={18} className="text-[#0052CC]" />} 
-                label="Secure Packaging" 
-                badge={serviceFees.packagingEnabled && serviceFees.securePackagingFee > 0 ? `+₹${serviceFees.securePackagingFee}` : undefined}
-                name="securePackaging" 
-                checked={formData.securePackaging} 
-                onChange={handleChange} 
-              />
-              <ToggleRow 
-                icon={<FileText size={18} className="text-emerald-500" />} 
-                label="Cash on Delivery" 
-                name="cashOnDelivery" 
-                checked={formData.cashOnDelivery} 
-                onChange={handleChange} 
-              />
             </div>
 
-            </div>
-          </div>
-          
-          <div className="p-4 border-t border-slate-100 bg-white mt-auto">
-             <button 
+            <div className="p-4 border-t border-slate-100 bg-white mt-auto">
+              <button
                 type="button"
                 onClick={() => {
                   const recommended = getRecommendedVehicle(formData.weight);
@@ -1563,419 +1546,414 @@ export default function BookingFlow() {
                 disabled={!formData.dropAddress || !formData.receiverName || formData.receiverPhone.length !== 10 || !formData.weight || !formData.parcelType}
                 className="w-full bg-[#0052CC] text-white font-black py-4 rounded-xl shadow-[0_8px_20px_-6px_rgba(0,82,204,0.5)] disabled:opacity-50 transition-all hover:bg-blue-700 active:scale-[0.98] cursor-pointer"
               >
-               Continue
-             </button>
-          </div>
-        </div>
-      )}
-
-      {step === 2 && (() => {
-        const distanceKm = calcDistanceKm(pickupCoords, dropCoords);
-        const recommendedVehicle = getRecommendedVehicle(formData.weight, availableVehicles);
-        const selectedVehicle = availableVehicles.find((v) => v.id === formData.vehicle) || recommendedVehicle;
-        const selectedPrice = getVehicleEstimatedPrice(selectedVehicle, distanceKm);
-
-        return (
-          <div className="flex flex-col h-full animate-in slide-in-from-right-4 duration-300 bg-[#F8FAFC]">
-            <BookingHeader title="Choose Your Delivery Vehicle" onBack={handleHeaderBack} />
-
-            {/* Live Route Map with Nearby Captains */}
-            <div className="relative w-full h-[185px] shrink-0 border-b border-slate-200 bg-slate-100 overflow-hidden shadow-xs">
-              <MapContainer
-                center={pickupCoords}
-                zoom={14}
-                zoomControl={false}
-                attributionControl={false}
-                style={{ height: '100%', width: '100%', zIndex: 0 }}
-              >
-                <TileLayer url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png" />
-                <MapFitBounds pickup={pickupCoords} drop={dropCoords} />
-
-                <Polyline
-                  positions={[pickupCoords, dropCoords]}
-                  color="#0052CC"
-                  weight={4}
-                  opacity={0.85}
-                  dashArray="6, 8"
-                />
-
-                <Marker position={pickupCoords} icon={createPickupMarkerIcon()} />
-                <Marker position={dropCoords} icon={createDropMarkerIcon()} />
-
-                {realNearbyCaptains.map((c, idx) => (
-                  <Marker
-                    key={c.id || idx}
-                    position={[c.lat, c.lng]}
-                    icon={createCaptainIcon(45 + (idx * 60) % 360, c.vehicleType || formData.vehicle || 'Bike')}
-                  >
-                    <Popup>
-                      <div className="text-xs p-1">
-                        <p className="font-black text-slate-900">{c.name}</p>
-                        <p className="text-slate-500 text-[11px]">{c.vehicleType} &bull; {c.distanceKm} km away</p>
-                        <p className="text-emerald-600 font-bold text-[11px]">⚡ Est. arrival: {c.etaText}</p>
-                      </div>
-                    </Popup>
-                  </Marker>
-                ))}
-              </MapContainer>
-
-              <div className="absolute top-2.5 left-2.5 z-10">
-                {realNearbyCaptains.length > 0 ? (
-                  <div className="flex items-center gap-1.5 bg-slate-900/85 backdrop-blur-md text-white px-3 py-1 rounded-full shadow-md border border-white/20 text-xs">
-                    <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
-                    <span className="font-black text-[11px]">
-                      ⚡ {realNearbyCaptains.length} Captain{realNearbyCaptains.length > 1 ? 's' : ''} online nearby
-                    </span>
-                    <span className="text-[9px] text-amber-300 font-bold bg-amber-400/20 px-1.5 py-0.5 rounded-full">
-                      ~{realNearbyCaptains[0].etaText}
-                    </span>
-                  </div>
-                ) : (
-                  <div className="flex items-center gap-1.5 bg-slate-900/80 backdrop-blur-md text-slate-300 px-3 py-1 rounded-full shadow-md border border-white/10 text-xs">
-                    <span className="w-1.5 h-1.5 rounded-full bg-amber-400"></span>
-                    <span className="font-semibold text-[11px]">Captains broadcast upon booking</span>
-                  </div>
-                )}
-              </div>
+                Continue
+              </button>
             </div>
+          </div>
+        )}
 
-            {/* Scrollable Body: Route Summary + Recommendation + 2-Column Vehicle Grid */}
-            <div className="p-3.5 flex-1 overflow-y-auto pb-28 space-y-3">
-              <div>
-                <h2 className="text-base font-black text-slate-900 tracking-tight">Choose Your Delivery Vehicle</h2>
-                <p className="text-[11px] font-medium text-slate-500">
-                  Select the best vehicle for your parcel. Price and delivery time shown below.
-                </p>
-              </div>
+        {step === 2 && (() => {
+          const distanceKm = calcDistanceKm(pickupCoords, dropCoords);
+          const recommendedVehicle = getRecommendedVehicle(formData.weight, availableVehicles);
+          const selectedVehicle = availableVehicles.find((v) => v.id === formData.vehicle) || recommendedVehicle;
+          const selectedPrice = getVehicleEstimatedPrice(selectedVehicle, distanceKm);
 
-              {/* Compact Route Card */}
-              <div className="bg-white rounded-2xl border border-slate-200/80 p-3 shadow-2xs flex items-center justify-between gap-2">
-                <div className="flex items-center gap-2 min-w-0 flex-1">
-                  <div className="min-w-0 flex-1">
-                    <p className="text-[9px] font-bold text-slate-400 uppercase tracking-wider">Pickup</p>
-                    <p className="text-[11px] font-black text-slate-800 truncate">{(formData.pickupAddress || 'Pickup').split(',')[0]}</p>
-                  </div>
-                  <ArrowRight size={14} className="text-slate-400 shrink-0" />
-                  <div className="min-w-0 flex-1">
-                    <p className="text-[9px] font-bold text-slate-400 uppercase tracking-wider">Drop</p>
-                    <p className="text-[11px] font-black text-slate-800 truncate">{(formData.dropAddress || 'Drop').split(',')[0]}</p>
-                  </div>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setStep(1)}
-                  className="px-2.5 py-1.5 rounded-xl bg-slate-50 hover:bg-slate-100 border border-slate-200 text-[10px] font-black text-[#0052CC] shrink-0 cursor-pointer"
+          return (
+            <div className="flex flex-col h-full animate-in slide-in-from-right-4 duration-300 bg-[#F8FAFC]">
+              <BookingHeader title="Choose Your Delivery Vehicle" onBack={handleHeaderBack} />
+
+              {/* Live Route Map with Nearby Captains */}
+              <div className="relative w-full h-[185px] shrink-0 border-b border-slate-200 bg-slate-100 overflow-hidden shadow-xs">
+                <MapContainer
+                  center={pickupCoords}
+                  zoom={14}
+                  zoomControl={false}
+                  attributionControl={false}
+                  style={{ height: '100%', width: '100%', zIndex: 0 }}
                 >
-                  Change
-                </button>
-              </div>
+                  <TileLayer url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png" />
+                  <MapFitBounds pickup={pickupCoords} drop={dropCoords} />
 
-              {/* Outstation Heavy Truck Mode Selector: Direct Point-to-Point vs Hub Relay */}
-              {formData.serviceType === 'Outstation' && ['Pickup 8ft', 'Pickup 9ft', '14ft', '17ft'].includes(selectedVehicle?.id) && (() => {
-                const activeMode = formData.outstationDeliveryMode || 'DIRECT_OUTSTATION';
-                return (
-                  <div className="bg-white rounded-2xl border border-blue-200/80 p-3 shadow-2xs space-y-2">
-                    <div className="flex items-center justify-between">
-                      <span className="text-[10px] font-black text-slate-500 uppercase tracking-wider">Outstation Delivery Mode ({selectedVehicle.displayName})</span>
-                      <span className="text-[9px] font-bold text-[#0052CC] bg-blue-50 px-2 py-0.5 rounded-full">
-                        {activeMode === 'DIRECT_OUTSTATION' ? 'Direct Point-to-Point' : 'Hub-to-Hub'}
+                  <Polyline
+                    positions={[pickupCoords, dropCoords]}
+                    color="#0052CC"
+                    weight={4}
+                    opacity={0.85}
+                    dashArray="6, 8"
+                  />
+
+                  <Marker position={pickupCoords} icon={createPickupMarkerIcon()} />
+                  <Marker position={dropCoords} icon={createDropMarkerIcon()} />
+
+                  {realNearbyCaptains.map((c, idx) => (
+                    <Marker
+                      key={c.id || idx}
+                      position={[c.lat, c.lng]}
+                      icon={createCaptainIcon(45 + (idx * 60) % 360, c.vehicleType || formData.vehicle || 'Bike')}
+                    >
+                      <Popup>
+                        <div className="text-xs p-1">
+                          <p className="font-black text-slate-900">{c.name}</p>
+                          <p className="text-slate-500 text-[11px]">{c.vehicleType} &bull; {c.distanceKm} km away</p>
+                          <p className="text-emerald-600 font-bold text-[11px]">⚡ Est. arrival: {c.etaText}</p>
+                        </div>
+                      </Popup>
+                    </Marker>
+                  ))}
+                </MapContainer>
+
+                <div className="absolute top-2.5 left-2.5 z-10">
+                  {realNearbyCaptains.length > 0 ? (
+                    <div className="flex items-center gap-1.5 bg-slate-900/85 backdrop-blur-md text-white px-3 py-1 rounded-full shadow-md border border-white/20 text-xs">
+                      <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+                      <span className="font-black text-[11px]">
+                        ⚡ {realNearbyCaptains.length} Captain{realNearbyCaptains.length > 1 ? 's' : ''} online nearby
+                      </span>
+                      <span className="text-[9px] text-amber-300 font-bold bg-amber-400/20 px-1.5 py-0.5 rounded-full">
+                        ~{realNearbyCaptains[0].etaText}
                       </span>
                     </div>
-                    <div className="grid grid-cols-2 gap-2">
-                      <button
-                        type="button"
-                        onClick={() => setFormData(prev => ({ ...prev, outstationDeliveryMode: 'DIRECT_OUTSTATION' }))}
-                        className={`p-2.5 rounded-xl border text-left transition-all cursor-pointer ${
-                          activeMode === 'DIRECT_OUTSTATION'
-                            ? 'bg-blue-50 border-[#0052CC] text-[#0052CC]'
-                            : 'bg-slate-50 border-slate-200 text-slate-600 hover:bg-slate-100'
-                        }`}
-                      >
-                        <p className="text-xs font-black">Direct Truck</p>
-                        <p className="text-[10px] font-medium opacity-80">No hub stops • Pickup to Drop</p>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setFormData(prev => ({ ...prev, outstationDeliveryMode: 'HUB_RELAY' }))}
-                        className={`p-2.5 rounded-xl border text-left transition-all cursor-pointer ${
-                          activeMode === 'HUB_RELAY'
-                            ? 'bg-blue-50 border-[#0052CC] text-[#0052CC]'
-                            : 'bg-slate-50 border-slate-200 text-slate-600 hover:bg-slate-100'
-                        }`}
-                      >
-                        <p className="text-xs font-black">Hub-to-Hub Relay</p>
-                        <p className="text-[10px] font-medium opacity-80">Drop at Hub • Linehaul cargo</p>
-                      </button>
+                  ) : (
+                    <div className="flex items-center gap-1.5 bg-slate-900/80 backdrop-blur-md text-slate-300 px-3 py-1 rounded-full shadow-md border border-white/10 text-xs">
+                      <span className="w-1.5 h-1.5 rounded-full bg-amber-400"></span>
+                      <span className="font-semibold text-[11px]">Captains broadcast upon booking</span>
                     </div>
-                  </div>
-                );
-              })()}
+                  )}
+                </div>
+              </div>
 
-              {/* Parcel Details + Recommended Banner */}
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
-                <div className="bg-white rounded-2xl border border-slate-200/80 p-3 shadow-2xs flex items-center justify-between">
-                  <div className="flex items-center gap-2.5">
-                    <div className="w-8 h-8 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center shrink-0">
-                      <Package size={16} />
+              {/* Scrollable Body: Route Summary + Recommendation + 2-Column Vehicle Grid */}
+              <div className="p-3.5 flex-1 overflow-y-auto pb-28 space-y-3">
+                <div>
+                  <h2 className="text-base font-black text-slate-900 tracking-tight">Choose Your Delivery Vehicle</h2>
+                  <p className="text-[11px] font-medium text-slate-500">
+                    Select the best vehicle for your parcel. Price and delivery time shown below.
+                  </p>
+                </div>
+
+                {/* Compact Route Card */}
+                <div className="bg-white rounded-2xl border border-slate-200/80 p-3 shadow-2xs flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2 min-w-0 flex-1">
+                    <div className="min-w-0 flex-1">
+                      <p className="text-[9px] font-bold text-slate-400 uppercase tracking-wider">Pickup</p>
+                      <p className="text-[11px] font-black text-slate-800 truncate">{(formData.pickupAddress || 'Pickup').split(',')[0]}</p>
                     </div>
-                    <div>
-                      <p className="text-[10px] font-bold text-slate-400 uppercase">Parcel Details</p>
-                      <p className="text-xs font-black text-slate-800">
-                        {formData.weight || '5 kg'} • {formData.parcelType || 'General Parcel'}
-                      </p>
+                    <ArrowRight size={14} className="text-slate-400 shrink-0" />
+                    <div className="min-w-0 flex-1">
+                      <p className="text-[9px] font-bold text-slate-400 uppercase tracking-wider">Drop</p>
+                      <p className="text-[11px] font-black text-slate-800 truncate">{(formData.dropAddress || 'Drop').split(',')[0]}</p>
                     </div>
                   </div>
                   <button
                     type="button"
                     onClick={() => setStep(1)}
-                    className="text-[11px] font-bold text-[#0052CC] hover:underline cursor-pointer"
+                    className="px-2.5 py-1.5 rounded-xl bg-slate-50 hover:bg-slate-100 border border-slate-200 text-[10px] font-black text-[#0052CC] shrink-0 cursor-pointer"
                   >
-                    Edit
+                    Change
                   </button>
                 </div>
 
-                <div className="bg-emerald-50/90 border border-emerald-200 rounded-2xl p-3 flex items-center gap-2.5">
-                  <div className="w-8 h-8 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center shrink-0">
-                    <Sparkles size={16} />
-                  </div>
-                  <div className="min-w-0">
-                    <p className="text-[11px] font-black text-emerald-800">Recommended for you</p>
-                    <p className="text-[10.5px] font-semibold text-emerald-700 leading-snug">
-                      Based on your parcel weight, <span className="font-black">{recommendedVehicle.displayName}</span> is the best option.
-                    </p>
-                  </div>
-                </div>
-              </div>
-
-              {/* 2-Vehicles-In-A-Row Grid */}
-              <div className="grid grid-cols-2 md:grid-cols-4 gap-2.5">
-                {availableVehicles.filter(veh => veh.isActive !== false).map((veh) => {
-                  const isSelected = selectedVehicle.id === veh.id;
-                  const isRecommended = recommendedVehicle.id === veh.id;
-                  const price = getVehicleEstimatedPrice(veh, distanceKm);
-
+                {/* Outstation Heavy Truck Mode Selector: Direct Point-to-Point vs Hub Relay */}
+                {formData.serviceType === 'Outstation' && ['Pickup 8ft', 'Pickup 9ft', '14ft', '17ft'].includes(selectedVehicle?.id) && (() => {
+                  const activeMode = formData.outstationDeliveryMode || 'DIRECT_OUTSTATION';
                   return (
-                    <VehicleOption
-                      key={veh.id}
-                      vehicle={veh}
-                      price={price}
-                      isRecommended={isRecommended}
-                      selected={isSelected}
-                      onClick={() => {
-                        setFormData((prev) => ({ ...prev, vehicle: veh.id }));
-                        setEstimatedFare(price);
-                      }}
-                      onViewDetails={(e) => {
-                        e.stopPropagation();
-                        setVehicleDetailModal({ ...veh, price, isRecommended });
-                      }}
-                    />
-                  );
-                })}
-              </div>
-
-              {/* Outstation Delivery Mode Indicator */}
-              {formData.serviceType === 'Outstation' && (
-                <div className={`rounded-2xl p-3 border flex items-center gap-3 ${
-                  ['Tata Ace', 'Pickup 8ft', 'Pickup 9ft', '14ft Truck', '17ft Truck'].includes(selectedVehicle.displayName)
-                    ? 'bg-blue-50/90 border-blue-200 text-blue-950'
-                    : 'bg-emerald-50/90 border-emerald-200 text-emerald-950'
-                }`}>
-                  <div className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${
-                    ['Tata Ace', 'Pickup 8ft', 'Pickup 9ft', '14ft Truck', '17ft Truck'].includes(selectedVehicle.displayName)
-                      ? 'bg-blue-100 text-[#0052CC]'
-                      : 'bg-emerald-100 text-emerald-700'
-                  }`}>
-                    {['Tata Ace', 'Pickup 8ft', 'Pickup 9ft', '14ft Truck', '17ft Truck'].includes(selectedVehicle.displayName) ? (
-                      <Truck size={18} />
-                    ) : (
-                      <Package size={18} />
-                    )}
-                  </div>
-                  <div className="min-w-0">
-                    <div className="flex items-center gap-1.5">
-                      <span className="text-xs font-black">
-                        {['Tata Ace', 'Pickup 8ft', 'Pickup 9ft', '14ft Truck', '17ft Truck'].includes(selectedVehicle.displayName)
-                          ? '🏢 Hub Relay Delivery (Via Nearest Hub)'
-                          : '📦 Hub-and-Spoke Relay Transit'}
-                      </span>
-                    </div>
-                    <p className="text-[10px] font-medium text-slate-600 leading-tight mt-0.5">
-                      {['Tata Ace', 'Pickup 8ft', 'Pickup 9ft', '14ft Truck', '17ft Truck'].includes(selectedVehicle.displayName)
-                        ? 'Direct non-stop door-to-door transit to your destination. No intermediate hub unloading, 0% damage.'
-                        : 'Cost-effective shared parcel transit via regional ZyperGo sorting hubs.'}
-                    </p>
-                  </div>
-                </div>
-              )}
-
-              {/* Helpers / Labour Selection Card (For Cargo / Trucks) */}
-              {selectedVehicle.id !== 'Scooter' && (
-                <div className="bg-white rounded-2xl border border-slate-200/90 p-3.5 shadow-2xs space-y-3">
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-2.5">
-                      <div className="w-8 h-8 rounded-xl bg-amber-50 text-amber-700 flex items-center justify-center font-bold">
-                        <Users size={16} />
-                      </div>
-                      <div>
-                        <h3 className="text-xs font-black text-slate-900 leading-tight">Need Helpers / Labour?</h3>
-                        <p className="text-[10px] font-semibold text-slate-500">For loading &amp; unloading heavy items</p>
-                      </div>
-                    </div>
-                    <label className="relative inline-flex items-center cursor-pointer">
-                      <input 
-                        type="checkbox" 
-                        checked={formData.helpersNeeded} 
-                        onChange={(e) => setFormData(prev => ({ ...prev, helpersNeeded: e.target.checked }))} 
-                        className="sr-only peer" 
-                      />
-                      <div className="w-10 h-5 bg-slate-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-[#0052CC]"></div>
-                    </label>
-                  </div>
-
-                  {formData.helpersNeeded && (
-                    <div className="pt-2 border-t border-slate-100 space-y-3 animate-in fade-in duration-200">
-                      <div>
-                        <p className="text-[10.5px] font-black text-slate-700 uppercase tracking-wider mb-1.5">
-                          Select Labour Work Type
-                        </p>
-                        <div className="grid grid-cols-3 gap-1.5">
-                          {[
-                            { id: 'Load Only', label: 'Load Only', sub: 'At Pickup', rate: 200 },
-                            { id: 'Unload Only', label: 'Unload Only', sub: 'At Drop', rate: 200 },
-                            { id: 'Both Load & Unload', label: 'Both', sub: 'Load & Unload', rate: 350 }
-                          ].map((wt) => {
-                            const active = formData.helperWorkType === wt.id;
-                            return (
-                              <button
-                                key={wt.id}
-                                type="button"
-                                onClick={() => setFormData(prev => ({ ...prev, helperWorkType: wt.id }))}
-                                className={`p-2 rounded-xl border text-center transition-all cursor-pointer ${
-                                  active 
-                                    ? 'bg-amber-50 border-amber-500 text-amber-950 font-black shadow-xs ring-1 ring-amber-400' 
-                                    : 'bg-slate-50 border-slate-200 text-slate-600 font-bold hover:bg-slate-100'
-                                }`}
-                              >
-                                <span className="text-[11px] block">{wt.label}</span>
-                                <span className="text-[9px] text-slate-400 block font-medium">{wt.sub}</span>
-                                <span className="text-[10px] font-black text-amber-700 block mt-0.5">₹{wt.rate}/person</span>
-                              </button>
-                            );
-                          })}
-                        </div>
-                      </div>
-
-                      <div className="flex items-center justify-between bg-slate-50 p-2.5 rounded-xl border border-slate-200/80">
-                        <div>
-                          <span className="text-[11px] font-black text-slate-800 block">Number of Helpers</span>
-                          <span className="text-[9.5px] font-medium text-slate-500">
-                            ₹{formData.helperWorkType === 'Both Load & Unload' ? 350 : 200} per helper
-                          </span>
-                        </div>
-
-                        <div className="flex items-center gap-3 bg-white border border-slate-200 rounded-xl px-2 py-1 shadow-2xs">
-                          <button
-                            type="button"
-                            onClick={() => setFormData(prev => ({ ...prev, helperCount: Math.max(1, (prev.helperCount || 1) - 1) }))}
-                            disabled={formData.helperCount <= 1}
-                            className="w-6 h-6 rounded-lg bg-slate-100 hover:bg-slate-200 disabled:opacity-40 flex items-center justify-center font-black text-slate-700 cursor-pointer"
-                          >
-                            <Minus size={12} />
-                          </button>
-                          <span className="text-xs font-black text-slate-900 w-4 text-center">
-                            {formData.helperCount || 1}
-                          </span>
-                          <button
-                            type="button"
-                            onClick={() => setFormData(prev => ({ ...prev, helperCount: Math.min(4, (prev.helperCount || 1) + 1) }))}
-                            disabled={formData.helperCount >= 4}
-                            className="w-6 h-6 rounded-lg bg-slate-100 hover:bg-slate-200 disabled:opacity-40 flex items-center justify-center font-black text-slate-700 cursor-pointer"
-                          >
-                            <Plus size={12} />
-                          </button>
-                        </div>
-                      </div>
-
-                      <div className="flex items-center justify-between text-xs pt-1">
-                        <span className="text-slate-600 font-bold text-[11px]">Total Labour Charge:</span>
-                        <span className="font-black text-amber-800 text-xs bg-amber-100/70 px-2 py-0.5 rounded-full">
-                          +₹{((formData.helperWorkType === 'Both Load & Unload' ? 350 : 200) * (formData.helperCount || 1)).toLocaleString('en-IN')}
+                    <div className="bg-white rounded-2xl border border-blue-200/80 p-3 shadow-2xs space-y-2">
+                      <div className="flex items-center justify-between">
+                        <span className="text-[10px] font-black text-slate-500 uppercase tracking-wider">Outstation Delivery Mode ({selectedVehicle.displayName})</span>
+                        <span className="text-[9px] font-bold text-[#0052CC] bg-blue-50 px-2 py-0.5 rounded-full">
+                          {activeMode === 'DIRECT_OUTSTATION' ? 'Direct Point-to-Point' : 'Hub-to-Hub'}
                         </span>
                       </div>
+                      <div className="grid grid-cols-2 gap-2">
+                        <button
+                          type="button"
+                          onClick={() => setFormData(prev => ({ ...prev, outstationDeliveryMode: 'DIRECT_OUTSTATION' }))}
+                          className={`p-2.5 rounded-xl border text-left transition-all cursor-pointer ${activeMode === 'DIRECT_OUTSTATION'
+                              ? 'bg-blue-50 border-[#0052CC] text-[#0052CC]'
+                              : 'bg-slate-50 border-slate-200 text-slate-600 hover:bg-slate-100'
+                            }`}
+                        >
+                          <p className="text-xs font-black">Direct Truck</p>
+                          <p className="text-[10px] font-medium opacity-80">No hub stops • Pickup to Drop</p>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setFormData(prev => ({ ...prev, outstationDeliveryMode: 'HUB_RELAY' }))}
+                          className={`p-2.5 rounded-xl border text-left transition-all cursor-pointer ${activeMode === 'HUB_RELAY'
+                              ? 'bg-blue-50 border-[#0052CC] text-[#0052CC]'
+                              : 'bg-slate-50 border-slate-200 text-slate-600 hover:bg-slate-100'
+                            }`}
+                        >
+                          <p className="text-xs font-black">Hub-to-Hub Relay</p>
+                          <p className="text-[10px] font-medium opacity-80">Drop at Hub • Linehaul cargo</p>
+                        </button>
+                      </div>
                     </div>
-                  )}
-                </div>
-              )}
-            </div>
+                  );
+                })()}
 
-            {/* Sticky Bottom Bar matching reference screenshot */}
-            <div className="p-3.5 border-t border-slate-200 bg-white shadow-[0_-6px_20px_rgba(15,23,42,0.06)] mt-auto flex items-center justify-between gap-2.5 z-20">
-              <div className="flex items-center gap-2.5 min-w-0">
-                <img
-                  src={selectedVehicle.img}
-                  alt={selectedVehicle.displayName}
-                  className="w-11 h-9 object-contain shrink-0 bg-slate-50 rounded-lg p-1 border border-slate-100"
-                />
-                <div className="min-w-0">
-                  <div className="flex items-center gap-1.5">
-                    <span className="text-xs font-black text-slate-900 truncate">{selectedVehicle.displayName}</span>
-                    {recommendedVehicle.id === selectedVehicle.id && (
-                      <span className="text-[8.5px] font-black bg-emerald-500 text-white px-1.5 py-0.5 rounded-full shrink-0">
-                        Recommended
-                      </span>
+                {/* Parcel Details + Recommended Banner */}
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+                  <div className="bg-white rounded-2xl border border-slate-200/80 p-3 shadow-2xs flex items-center justify-between">
+                    <div className="flex items-center gap-2.5">
+                      <div className="w-8 h-8 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center shrink-0">
+                        <Package size={16} />
+                      </div>
+                      <div>
+                        <p className="text-[10px] font-bold text-slate-400 uppercase">Parcel Details</p>
+                        <p className="text-xs font-black text-slate-800">
+                          {formData.weight || '5 kg'} • {formData.parcelType || 'General Parcel'}
+                        </p>
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setStep(1)}
+                      className="text-[11px] font-bold text-[#0052CC] hover:underline cursor-pointer"
+                    >
+                      Edit
+                    </button>
+                  </div>
+
+                  <div className="bg-emerald-50/90 border border-emerald-200 rounded-2xl p-3 flex items-center gap-2.5">
+                    <div className="w-8 h-8 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center shrink-0">
+                      <Sparkles size={16} />
+                    </div>
+                    <div className="min-w-0">
+                      <p className="text-[11px] font-black text-emerald-800">Recommended for you</p>
+                      <p className="text-[10.5px] font-semibold text-emerald-700 leading-snug">
+                        Based on your parcel weight, <span className="font-black">{recommendedVehicle.displayName}</span> is the best option.
+                      </p>
+                    </div>
+                  </div>
+                </div>
+
+                {/* 2-Vehicles-In-A-Row Grid */}
+                <div className="grid grid-cols-2 md:grid-cols-4 gap-2.5">
+                  {availableVehicles.filter(veh => veh.isActive !== false).map((veh) => {
+                    const isSelected = selectedVehicle.id === veh.id;
+                    const isRecommended = recommendedVehicle.id === veh.id;
+                    const price = getVehicleEstimatedPrice(veh, distanceKm);
+
+                    return (
+                      <VehicleOption
+                        key={veh.id}
+                        vehicle={veh}
+                        price={price}
+                        isRecommended={isRecommended}
+                        selected={isSelected}
+                        onClick={() => {
+                          setFormData((prev) => ({ ...prev, vehicle: veh.id }));
+                          setEstimatedFare(price);
+                        }}
+                        onViewDetails={(e) => {
+                          e.stopPropagation();
+                          setVehicleDetailModal({ ...veh, price, isRecommended });
+                        }}
+                      />
+                    );
+                  })}
+                </div>
+
+                {/* Outstation Delivery Mode Indicator */}
+                {formData.serviceType === 'Outstation' && (
+                  <div className={`rounded-2xl p-3 border flex items-center gap-3 ${['Tata Ace', 'Pickup 8ft', 'Pickup 9ft', '14ft Truck', '17ft Truck'].includes(selectedVehicle.displayName)
+                      ? 'bg-blue-50/90 border-blue-200 text-blue-950'
+                      : 'bg-emerald-50/90 border-emerald-200 text-emerald-950'
+                    }`}>
+                    <div className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${['Tata Ace', 'Pickup 8ft', 'Pickup 9ft', '14ft Truck', '17ft Truck'].includes(selectedVehicle.displayName)
+                        ? 'bg-blue-100 text-[#0052CC]'
+                        : 'bg-emerald-100 text-emerald-700'
+                      }`}>
+                      {['Tata Ace', 'Pickup 8ft', 'Pickup 9ft', '14ft Truck', '17ft Truck'].includes(selectedVehicle.displayName) ? (
+                        <Truck size={18} />
+                      ) : (
+                        <Package size={18} />
+                      )}
+                    </div>
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-1.5">
+                        <span className="text-xs font-black">
+                          {['Tata Ace', 'Pickup 8ft', 'Pickup 9ft', '14ft Truck', '17ft Truck'].includes(selectedVehicle.displayName)
+                            ? '🏢 Hub Relay Delivery (Via Nearest Hub)'
+                            : '📦 Hub-and-Spoke Relay Transit'}
+                        </span>
+                      </div>
+                      <p className="text-[10px] font-medium text-slate-600 leading-tight mt-0.5">
+                        {['Tata Ace', 'Pickup 8ft', 'Pickup 9ft', '14ft Truck', '17ft Truck'].includes(selectedVehicle.displayName)
+                          ? 'Direct non-stop door-to-door transit to your destination. No intermediate hub unloading, 0% damage.'
+                          : 'Cost-effective shared parcel transit via regional ZyperGo sorting hubs.'}
+                      </p>
+                    </div>
+                  </div>
+                )}
+
+                {/* Helpers / Labour Selection Card (For Cargo / Trucks) */}
+                {selectedVehicle.id !== 'Scooter' && (
+                  <div className="bg-white rounded-2xl border border-slate-200/90 p-3.5 shadow-2xs space-y-3">
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center gap-2.5">
+                        <div className="w-8 h-8 rounded-xl bg-amber-50 text-amber-700 flex items-center justify-center font-bold">
+                          <Users size={16} />
+                        </div>
+                        <div>
+                          <h3 className="text-xs font-black text-slate-900 leading-tight">Need Helpers / Labour?</h3>
+                          <p className="text-[10px] font-semibold text-slate-500">For loading &amp; unloading heavy items</p>
+                        </div>
+                      </div>
+                      <label className="relative inline-flex items-center cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={formData.helpersNeeded}
+                          onChange={(e) => setFormData(prev => ({ ...prev, helpersNeeded: e.target.checked }))}
+                          className="sr-only peer"
+                        />
+                        <div className="w-10 h-5 bg-slate-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-[#0052CC]"></div>
+                      </label>
+                    </div>
+
+                    {formData.helpersNeeded && (
+                      <div className="pt-2 border-t border-slate-100 space-y-3 animate-in fade-in duration-200">
+                        <div>
+                          <p className="text-[10.5px] font-black text-slate-700 uppercase tracking-wider mb-1.5">
+                            Select Labour Work Type
+                          </p>
+                          <div className="grid grid-cols-3 gap-1.5">
+                            {[
+                              { id: 'Load Only', label: 'Load Only', sub: 'At Pickup', rate: 200 },
+                              { id: 'Unload Only', label: 'Unload Only', sub: 'At Drop', rate: 200 },
+                              { id: 'Both Load & Unload', label: 'Both', sub: 'Load & Unload', rate: 350 }
+                            ].map((wt) => {
+                              const active = formData.helperWorkType === wt.id;
+                              return (
+                                <button
+                                  key={wt.id}
+                                  type="button"
+                                  onClick={() => setFormData(prev => ({ ...prev, helperWorkType: wt.id }))}
+                                  className={`p-2 rounded-xl border text-center transition-all cursor-pointer ${active
+                                      ? 'bg-amber-50 border-amber-500 text-amber-950 font-black shadow-xs ring-1 ring-amber-400'
+                                      : 'bg-slate-50 border-slate-200 text-slate-600 font-bold hover:bg-slate-100'
+                                    }`}
+                                >
+                                  <span className="text-[11px] block">{wt.label}</span>
+                                  <span className="text-[9px] text-slate-400 block font-medium">{wt.sub}</span>
+                                  <span className="text-[10px] font-black text-amber-700 block mt-0.5">₹{wt.rate}/person</span>
+                                </button>
+                              );
+                            })}
+                          </div>
+                        </div>
+
+                        <div className="flex items-center justify-between bg-slate-50 p-2.5 rounded-xl border border-slate-200/80">
+                          <div>
+                            <span className="text-[11px] font-black text-slate-800 block">Number of Helpers</span>
+                            <span className="text-[9.5px] font-medium text-slate-500">
+                              ₹{formData.helperWorkType === 'Both Load & Unload' ? 350 : 200} per helper
+                            </span>
+                          </div>
+
+                          <div className="flex items-center gap-3 bg-white border border-slate-200 rounded-xl px-2 py-1 shadow-2xs">
+                            <button
+                              type="button"
+                              onClick={() => setFormData(prev => ({ ...prev, helperCount: Math.max(1, (prev.helperCount || 1) - 1) }))}
+                              disabled={formData.helperCount <= 1}
+                              className="w-6 h-6 rounded-lg bg-slate-100 hover:bg-slate-200 disabled:opacity-40 flex items-center justify-center font-black text-slate-700 cursor-pointer"
+                            >
+                              <Minus size={12} />
+                            </button>
+                            <span className="text-xs font-black text-slate-900 w-4 text-center">
+                              {formData.helperCount || 1}
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => setFormData(prev => ({ ...prev, helperCount: Math.min(4, (prev.helperCount || 1) + 1) }))}
+                              disabled={formData.helperCount >= 4}
+                              className="w-6 h-6 rounded-lg bg-slate-100 hover:bg-slate-200 disabled:opacity-40 flex items-center justify-center font-black text-slate-700 cursor-pointer"
+                            >
+                              <Plus size={12} />
+                            </button>
+                          </div>
+                        </div>
+
+                        <div className="flex items-center justify-between text-xs pt-1">
+                          <span className="text-slate-600 font-bold text-[11px]">Total Labour Charge:</span>
+                          <span className="font-black text-amber-800 text-xs bg-amber-100/70 px-2 py-0.5 rounded-full">
+                            +₹{((formData.helperWorkType === 'Both Load & Unload' ? 350 : 200) * (formData.helperCount || 1)).toLocaleString('en-IN')}
+                          </span>
+                        </div>
+                      </div>
                     )}
                   </div>
-                  <p className="text-[10px] font-bold text-slate-500 truncate">
-                    {selectedVehicle.weightLabel}
-                    {formData.helpersNeeded ? ` • ${formData.helperCount} Helper(s)` : ''}
-                    {' • '}
-                    <span className="font-black text-slate-900">
-                      ₹{(selectedPrice + (formData.helpersNeeded ? ((formData.helperWorkType === 'Both Load & Unload' ? 350 : 200) * (formData.helperCount || 1)) : 0)).toLocaleString('en-IN')}
-                    </span>
-                  </p>
-                </div>
+                )}
               </div>
 
-              <button
-                type="button"
-                onClick={() => {
-                  const isOutHub = formData.serviceType === 'Outstation' && (formData.outstationDeliveryMode || (['Pickup 8ft', 'Pickup 9ft', '14ft', '17ft'].includes(selectedVehicle?.id) ? 'DIRECT_OUTSTATION' : 'HUB_RELAY')) === 'HUB_RELAY';
-                  setEstimatedFare((isOutHub && intercityQuote?.totalAmount) ? intercityQuote.totalAmount : selectedPrice);
-                  setStep(3);
-                }}
-                className="bg-[#0052CC] hover:bg-blue-700 text-white font-black px-4 py-3 rounded-xl shadow-[0_6px_16px_-4px_rgba(0,82,204,0.5)] active:scale-[0.98] transition-all text-xs flex items-center gap-1.5 shrink-0 cursor-pointer"
-              >
-                <span>Continue</span>
-                <ArrowRight size={14} strokeWidth={2.5} />
-              </button>
-            </div>
-          </div>
-        );
-      })()}
-
-      {step === 3 && (
-        <div className="flex flex-col h-full animate-in slide-in-from-right-4 duration-300">
-          <BookingHeader title={formData.pickupMode === 'instant' ? 'Confirm Pickup' : 'Schedule Pickup'} onBack={handleHeaderBack} />
-          
-          <div className="p-4 flex-1 overflow-y-auto pb-24 space-y-5">
-            <div>
-               {error && (
-                <div className="p-3 bg-red-50 text-red-600 rounded-lg text-sm font-bold mb-4 border border-red-100">
-                  {error}
+              {/* Sticky Bottom Bar matching reference screenshot */}
+              <div className="p-3.5 border-t border-slate-200 bg-white shadow-[0_-6px_20px_rgba(15,23,42,0.06)] mt-auto flex items-center justify-between gap-2.5 z-20">
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <img
+                    src={selectedVehicle.img}
+                    alt={selectedVehicle.displayName}
+                    className="w-11 h-9 object-contain shrink-0 bg-slate-50 rounded-lg p-1 border border-slate-100"
+                  />
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-1.5">
+                      <span className="text-xs font-black text-slate-900 truncate">{selectedVehicle.displayName}</span>
+                      {recommendedVehicle.id === selectedVehicle.id && (
+                        <span className="text-[8.5px] font-black bg-emerald-500 text-white px-1.5 py-0.5 rounded-full shrink-0">
+                          Recommended
+                        </span>
+                      )}
+                    </div>
+                    <p className="text-[10px] font-bold text-slate-500 truncate">
+                      {selectedVehicle.weightLabel}
+                      {formData.helpersNeeded ? ` • ${formData.helperCount} Helper(s)` : ''}
+                      {' • '}
+                      <span className="font-black text-slate-900">
+                        ₹{(selectedPrice + (formData.helpersNeeded ? ((formData.helperWorkType === 'Both Load & Unload' ? 350 : 200) * (formData.helperCount || 1)) : 0)).toLocaleString('en-IN')}
+                      </span>
+                    </p>
+                  </div>
                 </div>
-               )}
 
-               <h3 className="text-sm font-black text-slate-900 mb-2">Pickup Address</h3>
-               <div className="border border-slate-200 rounded-xl p-4 mb-5 flex justify-between items-start bg-slate-50">
-                 <div>
-                   <p className="font-bold text-sm text-slate-800">{formData.pickupAddress.split(',')[0]}</p>
-                   <p className="text-xs text-slate-500 font-medium">{formData.pickupAddress.split(',').slice(1).join(',')}</p>
-                 </div>
-                 <button onClick={() => setStep(1)} className="text-[#0052CC] font-bold text-xs uppercase tracking-wider hover:underline">Edit</button>
-               </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const isOutHub = formData.serviceType === 'Outstation' && (formData.outstationDeliveryMode || (['Pickup 8ft', 'Pickup 9ft', '14ft', '17ft'].includes(selectedVehicle?.id) ? 'DIRECT_OUTSTATION' : 'HUB_RELAY')) === 'HUB_RELAY';
+                    setEstimatedFare((isOutHub && intercityQuote?.totalAmount) ? intercityQuote.totalAmount : selectedPrice);
+                    setStep(3);
+                  }}
+                  className="bg-[#0052CC] hover:bg-blue-700 text-white font-black px-4 py-3 rounded-xl shadow-[0_6px_16px_-4px_rgba(0,82,204,0.5)] active:scale-[0.98] transition-all text-xs flex items-center gap-1.5 shrink-0 cursor-pointer"
+                >
+                  <span>Continue</span>
+                  <ArrowRight size={14} strokeWidth={2.5} />
+                </button>
+              </div>
+            </div>
+          );
+        })()}
 
-               {/* Outstation = Schedule Only; Within City = Instant Pickup + Schedule for Later */}
+        {step === 3 && (
+          <div className="flex flex-col h-full animate-in slide-in-from-right-4 duration-300">
+            <BookingHeader title={formData.pickupMode === 'instant' ? 'Confirm Pickup' : 'Schedule Pickup'} onBack={handleHeaderBack} />
+
+            <div className="p-4 flex-1 overflow-y-auto pb-24 space-y-5">
+              <div>
+                {error && (
+                  <div className="p-3 bg-red-50 text-red-600 rounded-lg text-sm font-bold mb-4 border border-red-100">
+                    {error}
+                  </div>
+                )}
+
+                <h3 className="text-sm font-black text-slate-900 mb-2">Pickup Address</h3>
+                <div className="border border-slate-200 rounded-xl p-4 mb-5 flex justify-between items-start bg-slate-50">
+                  <div>
+                    <p className="font-bold text-sm text-slate-800">{formData.pickupAddress.split(',')[0]}</p>
+                    <p className="text-xs text-slate-500 font-medium">{formData.pickupAddress.split(',').slice(1).join(',')}</p>
+                  </div>
+                  <button onClick={() => setStep(1)} className="text-[#0052CC] font-bold text-xs uppercase tracking-wider hover:underline">Edit</button>
+                </div>
+
+                {/* Outstation = Schedule Only; Within City = Instant Pickup + Schedule for Later */}
                 <div className="mb-5">
                   <label className="text-xs font-black text-slate-700 uppercase tracking-wider block mb-2.5">
                     Pickup Timing Option
@@ -1992,17 +1970,16 @@ export default function BookingFlow() {
                     <div className="grid grid-cols-2 gap-2.5 p-1.5 bg-slate-100/90 rounded-2xl border border-slate-200">
                       <button
                         type="button"
-                        onClick={() => setFormData(prev => ({ 
-                          ...prev, 
+                        onClick={() => setFormData(prev => ({
+                          ...prev,
                           pickupMode: 'instant',
                           pickupDate: 'Today',
                           pickupTimeSlot: 'Instant (Now)'
                         }))}
-                        className={`py-3 px-3 rounded-xl font-black text-xs flex items-center justify-center gap-2 transition-all cursor-pointer ${
-                          (formData.pickupMode || 'instant') === 'instant'
+                        className={`py-3 px-3 rounded-xl font-black text-xs flex items-center justify-center gap-2 transition-all cursor-pointer ${(formData.pickupMode || 'instant') === 'instant'
                             ? 'bg-[#0052CC] text-white shadow-md'
                             : 'text-slate-600 hover:text-slate-900 hover:bg-white/60'
-                        }`}
+                          }`}
                       >
                         <Zap size={15} className={(formData.pickupMode || 'instant') === 'instant' ? 'text-amber-300' : 'text-amber-500'} />
                         <span>Instant Pickup (Now)</span>
@@ -2013,18 +1990,17 @@ export default function BookingFlow() {
                         onClick={() => setFormData(prev => {
                           const from12 = formatTime12h(prev.pickupFromTime || '09:00');
                           const end12 = formatTime12h(prev.pickupEndTime || '12:00');
-                          return { 
-                            ...prev, 
+                          return {
+                            ...prev,
                             pickupMode: 'scheduled',
                             pickupDate: prev.pickupDate === 'Today' ? 'Today' : prev.pickupDate,
                             pickupTimeSlot: from12 + ' - ' + end12
                           };
                         })}
-                        className={`py-3 px-3 rounded-xl font-black text-xs flex items-center justify-center gap-2 transition-all cursor-pointer ${
-                          formData.pickupMode === 'scheduled'
+                        className={`py-3 px-3 rounded-xl font-black text-xs flex items-center justify-center gap-2 transition-all cursor-pointer ${formData.pickupMode === 'scheduled'
                             ? 'bg-[#0052CC] text-white shadow-md'
                             : 'text-slate-600 hover:text-slate-900 hover:bg-white/60'
-                        }`}
+                          }`}
                       >
                         <CalendarIcon size={15} />
                         <span>Schedule for Later</span>
@@ -2076,7 +2052,7 @@ export default function BookingFlow() {
                         <div className="px-3 py-1.5 bg-[#0052CC] text-white rounded-xl text-xs font-black shadow-xs">
                           Calendar
                         </div>
-                        <input 
+                        <input
                           type="date"
                           min={new Date().toISOString().split('T')[0]}
                           defaultValue={new Date().toISOString().split('T')[0]}
@@ -2118,7 +2094,7 @@ export default function BookingFlow() {
                               const enabled = parsed.filter(s => s.isEnabled);
                               if (enabled.length > 0) slots = enabled;
                             }
-                          } catch (e) {}
+                          } catch (e) { }
                           return slots.map(slot => (
                             <button
                               key={slot.label}
@@ -2131,11 +2107,10 @@ export default function BookingFlow() {
                                   pickupTimeSlot: slot.label
                                 }));
                               }}
-                              className={`py-3 px-3 rounded-2xl text-xs font-black border-2 transition-all cursor-pointer text-center flex items-center justify-center gap-1.5 ${
-                                formData.pickupTimeSlot === slot.label
+                              className={`py-3 px-3 rounded-2xl text-xs font-black border-2 transition-all cursor-pointer text-center flex items-center justify-center gap-1.5 ${formData.pickupTimeSlot === slot.label
                                   ? 'bg-[#0052CC] border-[#0052CC] text-white shadow-md scale-[1.02]'
                                   : 'bg-white border-slate-200 text-slate-700 hover:border-[#0052CC] hover:text-[#0052CC] hover:bg-blue-50'
-                              }`}
+                                }`}
                             >
                               <Clock size={12} className="shrink-0" />
                               {slot.label}
@@ -2146,9 +2121,9 @@ export default function BookingFlow() {
                     </div>
                   </div>
                 )}
-            </div>
+              </div>
 
-            <div className="mb-5">
+              <div className="mb-5">
 
                 {/* Loader & Unloader (Hamali) Option for 9ft, 17ft & Commercial Trucks */}
                 {formData.vehicle !== 'Scooter' && (
@@ -2164,11 +2139,11 @@ export default function BookingFlow() {
                         </div>
                       </div>
                       <label className="relative inline-flex items-center cursor-pointer">
-                        <input 
-                          type="checkbox" 
-                          checked={formData.helpersNeeded} 
-                          onChange={(e) => setFormData(prev => ({ ...prev, helpersNeeded: e.target.checked }))} 
-                          className="sr-only peer" 
+                        <input
+                          type="checkbox"
+                          checked={formData.helpersNeeded}
+                          onChange={(e) => setFormData(prev => ({ ...prev, helpersNeeded: e.target.checked }))}
+                          className="sr-only peer"
                         />
                         <div className="w-11 h-6 bg-slate-300 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-[#0052CC]"></div>
                       </label>
@@ -2193,8 +2168,8 @@ export default function BookingFlow() {
                                   type="button"
                                   onClick={() => setFormData(prev => ({ ...prev, helperWorkType: wt.id }))}
                                   className={'p-2.5 rounded-xl border text-center transition-all cursor-pointer ' + (
-                                    active 
-                                      ? 'bg-amber-100 border-amber-500 text-amber-950 font-black shadow-xs ring-2 ring-amber-400' 
+                                    active
+                                      ? 'bg-amber-100 border-amber-500 text-amber-950 font-black shadow-xs ring-2 ring-amber-400'
                                       : 'bg-white border-amber-200 text-slate-700 font-bold hover:bg-amber-50'
                                   )}
                                 >
@@ -2235,7 +2210,7 @@ export default function BookingFlow() {
                     )}
                   </div>
                 )}
-                
+
                 {/* Parcel Image Upload (Camera or Gallery) */}
                 <div className="mb-4">
                   <div className="flex items-center justify-between gap-2 mb-2">
@@ -2284,9 +2259,9 @@ export default function BookingFlow() {
 
                   {formData.parcelImage ? (
                     <div className="relative rounded-2xl overflow-hidden border-2 border-emerald-400 bg-slate-50 shadow-xs">
-                      <img 
-                        src={formData.parcelImage} 
-                        alt="Parcel preview" 
+                      <img
+                        src={formData.parcelImage}
+                        alt="Parcel preview"
                         className="w-full h-44 object-cover rounded-xl"
                       />
                       <div className="absolute top-2.5 right-2.5 flex items-center gap-1.5">
@@ -2425,172 +2400,169 @@ export default function BookingFlow() {
                 )}
 
                 <h3 className="text-sm font-black text-slate-900 mb-2">Pickup Instructions (Optional)</h3>
-               <textarea 
-                 name="instructions"
-                 value={formData.instructions}
-                 onChange={handleChange}
-                 placeholder="Gate number, landmark, etc."
-                 className="w-full border border-slate-200 rounded-xl p-3.5 bg-slate-50 text-sm font-medium outline-none focus:border-[#0052CC] focus:ring-1 focus:ring-[#0052CC] min-h-[90px]"
-               />
+                <textarea
+                  name="instructions"
+                  value={formData.instructions}
+                  onChange={handleChange}
+                  placeholder="Gate number, landmark, etc."
+                  className="w-full border border-slate-200 rounded-xl p-3.5 bg-slate-50 text-sm font-medium outline-none focus:border-[#0052CC] focus:ring-1 focus:ring-[#0052CC] min-h-[90px]"
+                />
 
-               {/* Fare Summary & Routing Breakdown Card */}
-               {(() => {
-                 const isOutstation = formData.serviceType === 'Outstation';
-                 const largeTruckList = ['Tata Ace', 'Pickup 8ft', 'Pickup 9ft', '14ft Truck', '17ft Truck'];
-                 const isOutstationLargeTruck = isOutstation && largeTruckList.includes(formData.vehicle);
-                 const helperRate = (formData.helperWorkType === 'Both Load & Unload' || formData.helperWorkType === 'Load & Unload') ? 350 : 200;
-                 const calculatedHelperFee = formData.helpersNeeded ? (Number(formData.helperCount) || 1) * helperRate : 0;
-                 const calculatedFragileFee = (formData.fragile && serviceFees.fragileEnabled) ? serviceFees.fragileFee : 0;
-                 const calculatedPackagingFee = (formData.securePackaging && serviceFees.packagingEnabled) ? serviceFees.securePackagingFee : 0;
-                 const totalBookingAmount = estimatedFare + calculatedHelperFee + calculatedFragileFee + calculatedPackagingFee;
+                {/* Fare Summary & Routing Breakdown Card */}
+                {(() => {
+                  const isOutstation = formData.serviceType === 'Outstation';
+                  const largeTruckList = ['Tata Ace', 'Pickup 8ft', 'Pickup 9ft', '14ft Truck', '17ft Truck'];
+                  const isOutstationLargeTruck = isOutstation && largeTruckList.includes(formData.vehicle);
+                  const helperRate = (formData.helperWorkType === 'Both Load & Unload' || formData.helperWorkType === 'Load & Unload') ? 350 : 200;
+                  const calculatedHelperFee = formData.helpersNeeded ? (Number(formData.helperCount) || 1) * helperRate : 0;
+                  const calculatedFragileFee = (formData.fragile && serviceFees.fragileEnabled) ? serviceFees.fragileFee : 0;
+                  const calculatedPackagingFee = (formData.securePackaging && serviceFees.packagingEnabled) ? serviceFees.securePackagingFee : 0;
+                  const totalBookingAmount = estimatedFare + calculatedHelperFee + calculatedFragileFee + calculatedPackagingFee;
 
-                 return (
-                   <div className="mt-5 bg-slate-50 border border-slate-200/90 rounded-2xl p-4 space-y-3">
-                     <div className="flex items-center justify-between pb-2.5 border-b border-slate-200">
-                       <span className="text-xs font-black text-slate-800 uppercase tracking-wider">Fare Summary</span>
-                       <span className={`text-[10px] font-black px-2.5 py-1 rounded-full ${
-                         isOutstationLargeTruck 
-                           ? 'bg-blue-100 text-[#0052CC]' 
-                           : (isOutstation ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-200 text-slate-700')
-                       }`}>
-                         {isOutstation ? '🏢 Hub Relay Delivery' : '⚡ Intracity Express'}
-                       </span>
-                     </div>
+                  return (
+                    <div className="mt-5 bg-slate-50 border border-slate-200/90 rounded-2xl p-4 space-y-3">
+                      <div className="flex items-center justify-between pb-2.5 border-b border-slate-200">
+                        <span className="text-xs font-black text-slate-800 uppercase tracking-wider">Fare Summary</span>
+                        <span className={`text-[10px] font-black px-2.5 py-1 rounded-full ${isOutstationLargeTruck
+                            ? 'bg-blue-100 text-[#0052CC]'
+                            : (isOutstation ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-200 text-slate-700')
+                          }`}>
+                          {isOutstation ? '🏢 Hub Relay Delivery' : '⚡ Intracity Express'}
+                        </span>
+                      </div>
 
-                     <div className="space-y-2 text-xs">
-                       <div className="flex justify-between items-center text-slate-600">
-                         <span className="font-medium">Vehicle ({formData.vehicle || 'Standard'}):</span>
-                         <span className="font-bold text-slate-900">₹{estimatedFare}</span>
-                       </div>
+                      <div className="space-y-2 text-xs">
+                        <div className="flex justify-between items-center text-slate-600">
+                          <span className="font-medium">Vehicle ({formData.vehicle || 'Standard'}):</span>
+                          <span className="font-bold text-slate-900">₹{estimatedFare}</span>
+                        </div>
 
-                       {formData.helpersNeeded && (
-                         <div className="flex justify-between items-center text-amber-900 bg-amber-50/70 p-2 rounded-xl border border-amber-200/60">
-                           <span className="font-semibold text-[11px]">
-                             Labour / Helpers ({formData.helperCount} × {formData.helperWorkType}):
-                           </span>
-                           <span className="font-black text-amber-800">+₹{calculatedHelperFee}</span>
-                         </div>
-                       )}
+                        {formData.helpersNeeded && (
+                          <div className="flex justify-between items-center text-amber-900 bg-amber-50/70 p-2 rounded-xl border border-amber-200/60">
+                            <span className="font-semibold text-[11px]">
+                              Labour / Helpers ({formData.helperCount} × {formData.helperWorkType}):
+                            </span>
+                            <span className="font-black text-amber-800">+₹{calculatedHelperFee}</span>
+                          </div>
+                        )}
 
-                       {calculatedFragileFee > 0 && (
-                         <div className="flex justify-between items-center text-amber-900 bg-amber-50/70 p-2 rounded-xl border border-amber-200/60">
-                           <span className="font-semibold text-[11px] flex items-center gap-1.5">
-                             ⚠️ Fragile Handling Protection:
-                           </span>
-                           <span className="font-black text-amber-800">+₹{calculatedFragileFee}</span>
-                         </div>
-                       )}
+                        {calculatedFragileFee > 0 && (
+                          <div className="flex justify-between items-center text-amber-900 bg-amber-50/70 p-2 rounded-xl border border-amber-200/60">
+                            <span className="font-semibold text-[11px] flex items-center gap-1.5">
+                              ⚠️ Fragile Handling Protection:
+                            </span>
+                            <span className="font-black text-amber-800">+₹{calculatedFragileFee}</span>
+                          </div>
+                        )}
 
-                       {calculatedPackagingFee > 0 && (
-                         <div className="flex justify-between items-center text-blue-900 bg-blue-50/70 p-2 rounded-xl border border-blue-200/60">
-                           <span className="font-semibold text-[11px] flex items-center gap-1.5">
-                             📦 Secure Bubble Packaging:
-                           </span>
-                           <span className="font-black text-blue-800">+₹{calculatedPackagingFee}</span>
-                         </div>
-                       )}
+                        {calculatedPackagingFee > 0 && (
+                          <div className="flex justify-between items-center text-blue-900 bg-blue-50/70 p-2 rounded-xl border border-blue-200/60">
+                            <span className="font-semibold text-[11px] flex items-center gap-1.5">
+                              📦 Secure Bubble Packaging:
+                            </span>
+                            <span className="font-black text-blue-800">+₹{calculatedPackagingFee}</span>
+                          </div>
+                        )}
 
-                       {isOutstation && (() => {
-                         const lmEstimate = intercityQuote?.lastMileCharge ?? Math.max(totalBookingAmount >= 100 ? 40 : 0, Math.round(totalBookingAmount * 0.20));
-                         return (
-                           <div className="p-3 rounded-xl bg-blue-50/70 border border-blue-200 space-y-2">
-                             <span className="text-[10px] font-black text-[#0052CC] uppercase tracking-wider block">Delivery Choice</span>
-                             <div className="grid grid-cols-2 gap-2">
-                               <button
-                                 type="button"
-                                 onClick={() => setHubCollectionOnly(false)}
-                                 className={`p-2 rounded-xl border text-left transition cursor-pointer ${
-                                   !hubCollectionOnly ? 'bg-white border-[#0052CC] text-[#0052CC] shadow-2xs' : 'bg-white/60 border-slate-200 text-slate-600'
-                                 }`}
-                               >
-                                 <p className="text-[11px] font-black">Option A: Doorstep</p>
-                                 <p className="text-[10px] font-semibold">Full ₹{totalBookingAmount}</p>
-                               </button>
-                               <button
-                                 type="button"
-                                 onClick={() => setHubCollectionOnly(true)}
-                                 className={`p-2 rounded-xl border text-left transition cursor-pointer ${
-                                   hubCollectionOnly ? 'bg-white border-emerald-600 text-emerald-700 shadow-2xs' : 'bg-white/60 border-slate-200 text-slate-600'
-                                 }`}
-                               >
-                                 <p className="text-[11px] font-black">Option B: Hub Collect</p>
-                                 <p className="text-[10px] font-semibold">Save ₹{lmEstimate} (₹{Math.max(0, totalBookingAmount - lmEstimate)})</p>
-                               </button>
-                             </div>
-                           </div>
-                         );
-                       })()}
+                        {isOutstation && (() => {
+                          const lmEstimate = intercityQuote?.lastMileCharge ?? Math.max(totalBookingAmount >= 100 ? 40 : 0, Math.round(totalBookingAmount * 0.20));
+                          return (
+                            <div className="p-3 rounded-xl bg-blue-50/70 border border-blue-200 space-y-2">
+                              <span className="text-[10px] font-black text-[#0052CC] uppercase tracking-wider block">Delivery Choice</span>
+                              <div className="grid grid-cols-2 gap-2">
+                                <button
+                                  type="button"
+                                  onClick={() => setHubCollectionOnly(false)}
+                                  className={`p-2 rounded-xl border text-left transition cursor-pointer ${!hubCollectionOnly ? 'bg-white border-[#0052CC] text-[#0052CC] shadow-2xs' : 'bg-white/60 border-slate-200 text-slate-600'
+                                    }`}
+                                >
+                                  <p className="text-[11px] font-black">Option A: Doorstep</p>
+                                  <p className="text-[10px] font-semibold">Full ₹{totalBookingAmount}</p>
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => setHubCollectionOnly(true)}
+                                  className={`p-2 rounded-xl border text-left transition cursor-pointer ${hubCollectionOnly ? 'bg-white border-emerald-600 text-emerald-700 shadow-2xs' : 'bg-white/60 border-slate-200 text-slate-600'
+                                    }`}
+                                >
+                                  <p className="text-[11px] font-black">Option B: Hub Collect</p>
+                                  <p className="text-[10px] font-semibold">Save ₹{lmEstimate} (₹{Math.max(0, totalBookingAmount - lmEstimate)})</p>
+                                </button>
+                              </div>
+                            </div>
+                          );
+                        })()}
 
-                       {walletInfo.balance > 0 && (() => {
-                         const discount = Math.min(walletInfo.balance, walletInfo.maxPerOrder, totalBookingAmount);
-                         return (
-                           <label className="flex items-center justify-between p-2.5 rounded-xl bg-emerald-50/70 border border-emerald-200 cursor-pointer select-none">
-                             <div className="flex items-center gap-2">
-                               <input
-                                 type="checkbox"
-                                 checked={useWallet}
-                                 onChange={(e) => setUseWallet(e.target.checked)}
-                                 className="w-4 h-4 accent-emerald-600 rounded cursor-pointer"
-                               />
-                               <div>
-                                 <span className="text-[11px] font-black text-emerald-900 block">Use Rewards Wallet (₹{walletInfo.balance})</span>
-                                 <span className="text-[10px] font-semibold text-emerald-700">Max ₹{walletInfo.maxPerOrder} per order</span>
-                               </div>
-                             </div>
-                             <span className="text-xs font-black text-emerald-700">
-                               {useWallet ? `-₹${discount}` : `Save ₹${discount}`}
-                             </span>
-                           </label>
-                         );
-                       })()}
+                        {walletInfo.balance > 0 && (() => {
+                          const discount = Math.min(walletInfo.balance, walletInfo.maxPerOrder, totalBookingAmount);
+                          return (
+                            <label className="flex items-center justify-between p-2.5 rounded-xl bg-emerald-50/70 border border-emerald-200 cursor-pointer select-none">
+                              <div className="flex items-center gap-2">
+                                <input
+                                  type="checkbox"
+                                  checked={useWallet}
+                                  onChange={(e) => setUseWallet(e.target.checked)}
+                                  className="w-4 h-4 accent-emerald-600 rounded cursor-pointer"
+                                />
+                                <div>
+                                  <span className="text-[11px] font-black text-emerald-900 block">Use Rewards Wallet (₹{walletInfo.balance})</span>
+                                  <span className="text-[10px] font-semibold text-emerald-700">Max ₹{walletInfo.maxPerOrder} per order</span>
+                                </div>
+                              </div>
+                              <span className="text-xs font-black text-emerald-700">
+                                {useWallet ? `-₹${discount}` : `Save ₹${discount}`}
+                              </span>
+                            </label>
+                          );
+                        })()}
 
-                       <div className="flex justify-between items-center pt-2 border-t border-slate-200">
-                         <div>
-                           <span className="text-xs font-black text-slate-900 block">Total Amount</span>
-                           <span className="text-[10px] text-slate-500 font-medium">Inclusive of all taxes &amp; charges</span>
-                         </div>
-                         <span className="text-xl font-black text-[#0052CC]">
-                           ₹{useWallet && walletInfo.balance > 0 ? Math.max(0, totalBookingAmount - Math.min(walletInfo.balance, walletInfo.maxPerOrder, totalBookingAmount)) : totalBookingAmount}
-                         </span>
-                       </div>
-                     </div>
-                   </div>
-                 );
-               })()}
+                        <div className="flex justify-between items-center pt-2 border-t border-slate-200">
+                          <div>
+                            <span className="text-xs font-black text-slate-900 block">Total Amount</span>
+                            <span className="text-[10px] text-slate-500 font-medium">Inclusive of all taxes &amp; charges</span>
+                          </div>
+                          <span className="text-xl font-black text-[#0052CC]">
+                            ₹{useWallet && walletInfo.balance > 0 ? Math.max(0, totalBookingAmount - Math.min(walletInfo.balance, walletInfo.maxPerOrder, totalBookingAmount)) : totalBookingAmount}
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })()}
+              </div>
             </div>
-          </div>
 
-          <div className="p-4 border-t border-slate-100 bg-white mt-auto">
-             <label className="flex items-start gap-2.5 mb-3 cursor-pointer select-none">
-               <input
-                 type="checkbox"
-                 checked={prohibitedConfirmed}
-                 onChange={(e) => setProhibitedConfirmed(e.target.checked)}
-                 className="mt-0.5 w-4 h-4 rounded border-slate-300 text-[#0052CC] focus:ring-[#0052CC] cursor-pointer shrink-0"
-               />
-               <span className="text-[11px] font-semibold text-slate-600 leading-snug">
-                 I confirm my parcel does not contain any{' '}
-                 <button
-                   type="button"
-                   onClick={(e) => {
-                     e.preventDefault();
-                     setShowProhibitedModal(true);
-                   }}
-                   className="text-red-600 font-black underline hover:text-red-700 cursor-pointer"
-                 >
-                   prohibited or illegal items
-                 </button>
-                 .
-               </span>
-             </label>
-             {(() => {
-               const helperRate = (formData.helperWorkType === 'Both Load & Unload' || formData.helperWorkType === 'Load & Unload') ? 350 : 200;
-               const calculatedHelperFee = formData.helpersNeeded ? (Number(formData.helperCount) || 1) * helperRate : 0;
-               const calculatedFragileFee = (formData.fragile && serviceFees.fragileEnabled) ? serviceFees.fragileFee : 0;
-               const calculatedPackagingFee = (formData.securePackaging && serviceFees.packagingEnabled) ? serviceFees.securePackagingFee : 0;
-               const totalBookingAmount = estimatedFare + calculatedHelperFee + calculatedFragileFee + calculatedPackagingFee;
-               return (
-                 <button 
+            <div className="p-4 border-t border-slate-100 bg-white mt-auto">
+              <label className="flex items-start gap-2.5 mb-3 cursor-pointer select-none">
+                <input
+                  type="checkbox"
+                  checked={prohibitedConfirmed}
+                  onChange={(e) => setProhibitedConfirmed(e.target.checked)}
+                  className="mt-0.5 w-4 h-4 rounded border-slate-300 text-[#0052CC] focus:ring-[#0052CC] cursor-pointer shrink-0"
+                />
+                <span className="text-[11px] font-semibold text-slate-600 leading-snug">
+                  I confirm my parcel does not contain any{' '}
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.preventDefault();
+                      setShowProhibitedModal(true);
+                    }}
+                    className="text-red-600 font-black underline hover:text-red-700 cursor-pointer"
+                  >
+                    prohibited or illegal items
+                  </button>
+                  .
+                </span>
+              </label>
+              {(() => {
+                const helperRate = (formData.helperWorkType === 'Both Load & Unload' || formData.helperWorkType === 'Load & Unload') ? 350 : 200;
+                const calculatedHelperFee = formData.helpersNeeded ? (Number(formData.helperCount) || 1) * helperRate : 0;
+                const calculatedFragileFee = (formData.fragile && serviceFees.fragileEnabled) ? serviceFees.fragileFee : 0;
+                const calculatedPackagingFee = (formData.securePackaging && serviceFees.packagingEnabled) ? serviceFees.securePackagingFee : 0;
+                const totalBookingAmount = estimatedFare + calculatedHelperFee + calculatedFragileFee + calculatedPackagingFee;
+                return (
+                  <button
                     onClick={() => {
                       if (!formData.parcelImage) {
                         setError('Please capture or upload a parcel photo before booking.');
@@ -2610,668 +2582,592 @@ export default function BookingFlow() {
                     disabled={loading}
                     className="w-full bg-[#0052CC] text-white font-black py-4 rounded-xl shadow-[0_8px_20px_-6px_rgba(0,82,204,0.5)] disabled:opacity-50 flex justify-center items-center hover:bg-blue-700 active:scale-[0.98] transition-all cursor-pointer"
                   >
-                   {loading ? (
-                     <div className="w-5 h-5 border-2 border-white/30 border-t-white rounded-full animate-spin"></div>
-                   ) : (
-                     formData.cashOnDelivery ? `Confirm Booking (₹${totalBookingAmount})` : `Proceed to Pay ₹${totalBookingAmount}`
-                   )}
-                 </button>
-               );
-             })()}
-          </div>
-        </div>
-      )}
-
-      {step === 4 && bookingResult && (() => {
-        const activeBooking = liveBookingState || bookingResult;
-        const isCaptainAssigned = 
-          ['Rider Assigned', 'Rider On the Way', 'Arrived at Pickup', 'Picked Up', 'In Transit', 'Out for Delivery'].includes(activeBooking?.status) ||
-          (Array.isArray(activeBooking?.assignedRiders) && activeBooking.assignedRiders.length > 0) ||
-          activeBooking?.currentRider ||
-          activeBooking?.riderId;
-
-        const assignedCaptain = activeBooking?.currentRider || 
-          (activeBooking?.assignedRiders && activeBooking.assignedRiders[0]?.riderId) || 
-          null;
-        
-        const pickupOtp = activeBooking?.pickupOtp || activeBooking?.sender?.pickupOtp || activeBooking?.proofOfDelivery?.otp || currentUser?.pickupOtp || '1234';
-        const captainName = assignedCaptain?.name || activeBooking?.riderName || 'Assigned Captain';
-        const captainPhone = assignedCaptain?.phone || activeBooking?.riderPhone || '';
-        const vehiclePlate = assignedCaptain?.riderDetails?.vehicleRegistration || assignedCaptain?.riderDetails?.vehicleNumber || 'IND TS07WJ2099';
-        const vehicleType = assignedCaptain?.riderDetails?.vehicleType || activeBooking?.metadata?.vehicleType || 'Bike';
-
-        return (
-          <div className="flex flex-col min-h-full animate-in zoom-in-95 duration-500 bg-[#F8FAFC]">
-            
-            {/* Header */}
-            <div className="bg-white px-5 py-4 border-b border-slate-100 flex items-center justify-between sticky top-0 z-20 shadow-xs">
-              <div>
-                <p className="text-[10px] font-black uppercase text-slate-400">WAYBILL TRACKING</p>
-                <h3 className="text-base font-black text-slate-900 font-mono">#{activeBooking.trackingId}</h3>
-              </div>
-              <span className={`px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-wider border ${
-                isCaptainAssigned 
-                  ? 'bg-emerald-50 text-emerald-700 border-emerald-200' 
-                  : 'bg-amber-50 text-amber-800 border-amber-200'
-              }`}>
-                {isCaptainAssigned ? 'Captain Assigned' : 'Finding Captain'}
-              </span>
+                    {loading ? (
+                      <div className="w-5 h-5 border-2 border-white/30 border-t-white rounded-full animate-spin"></div>
+                    ) : (
+                      formData.cashOnDelivery ? `Confirm Booking (₹${totalBookingAmount})` : `Proceed to Pay ₹${totalBookingAmount}`
+                    )}
+                  </button>
+                );
+              })()}
             </div>
+          </div>
+        )}
 
-            <div className="flex-1 max-w-md mx-auto w-full p-4 space-y-4">
-              
-              {!isCaptainAssigned ? (
-                /* STATE A: Looking for nearby Captain with Rapido-Style Radar & Countdown Timer */
-                <div className="bg-white rounded-3xl p-6 border border-slate-100 shadow-md text-center relative overflow-hidden">
-                  
-                  {/* Pulsing Radar Animation */}
-                  <div className="relative w-44 h-44 mx-auto my-4 flex items-center justify-center">
-                    <div className="absolute inset-0 rounded-full border-2 border-amber-400 animate-ping opacity-25"></div>
-                    <div className="absolute inset-4 rounded-full border-2 border-amber-400 animate-ping opacity-45" style={{ animationDelay: '400ms' }}></div>
-                    <div className="absolute inset-8 rounded-full border-2 border-amber-400 animate-ping opacity-65" style={{ animationDelay: '800ms' }}></div>
-                    
-                    <div className="w-24 h-24 rounded-full bg-gradient-to-tr from-amber-400 to-[#FFB703] flex items-center justify-center shadow-[0_0_35px_rgba(255,183,3,0.5)] border-4 border-white relative z-10">
-                      <Truck size={38} className="text-slate-950 animate-bounce" />
-                    </div>
-                  </div>
+        {step === 4 && bookingResult && (() => {
+          const activeBooking = liveBookingState || bookingResult;
+          const isCaptainAssigned =
+            ['Rider Assigned', 'Rider On the Way', 'Arrived at Pickup', 'Picked Up', 'In Transit', 'Out for Delivery'].includes(activeBooking?.status) ||
+            (Array.isArray(activeBooking?.assignedRiders) && activeBooking.assignedRiders.length > 0) ||
+            activeBooking?.currentRider ||
+            activeBooking?.riderId;
 
-                  <h2 className="text-xl font-black text-slate-900 tracking-tight">Looking for nearby Captain...</h2>
-                  <p className="text-xs text-slate-500 font-semibold mt-1">Connecting with nearest verified ZyperGo drivers</p>
+          const assignedCaptain = activeBooking?.currentRider ||
+            (activeBooking?.assignedRiders && activeBooking.assignedRiders[0]?.riderId) ||
+            null;
 
-                  {/* Rapido-Style Assignment Timer Card */}
-                  <div className="mt-5 p-4 rounded-2xl bg-amber-50/80 border border-amber-200">
-                    <p className="text-[10px] font-black uppercase tracking-widest text-amber-800">Captain will be assigned in</p>
-                    <div className="text-3xl font-mono font-black text-slate-900 my-1 tracking-wider">
-                      {Math.floor(assignCountdown / 60).toString().padStart(2, '0')}:{(assignCountdown % 60).toString().padStart(2, '0')}
-                    </div>
-                    <p className="text-[10px] text-amber-700 font-bold">Please wait while a driver accepts your trip request</p>
-                  </div>
+          const pickupOtp = activeBooking?.pickupOtp || activeBooking?.sender?.pickupOtp || activeBooking?.proofOfDelivery?.otp || currentUser?.pickupOtp || '1234';
+          const captainName = assignedCaptain?.name || activeBooking?.riderName || 'Assigned Captain';
+          const captainPhone = assignedCaptain?.phone || activeBooking?.riderPhone || '';
+          const vehiclePlate = assignedCaptain?.riderDetails?.vehicleRegistration || assignedCaptain?.riderDetails?.vehicleNumber || 'IND TS07WJ2099';
+          const vehicleType = assignedCaptain?.riderDetails?.vehicleType || activeBooking?.metadata?.vehicleType || 'Bike';
 
-                  {/* Fare Summary Strip */}
-                  <div className="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between text-xs">
-                    <span className="font-bold text-slate-500">Total Booking Fare:</span>
-                    <span className="text-base font-black text-slate-900">₹{activeBooking?.pricing?.total || estimatedFare}</span>
-                  </div>
+          return (
+            <div className="flex flex-col min-h-full animate-in zoom-in-95 duration-500 bg-[#F8FAFC]">
+
+              {/* Header */}
+              <div className="bg-white px-5 py-4 border-b border-slate-100 flex items-center justify-between sticky top-0 z-20 shadow-xs">
+                <div>
+                  <p className="text-[10px] font-black uppercase text-slate-400">WAYBILL TRACKING</p>
+                  <h3 className="text-base font-black text-slate-900 font-mono">#{activeBooking.trackingId}</h3>
                 </div>
-              ) : (
-                /* STATE B: Captain Assigned! Show Captain Details & RAPIDO-STYLE PROMINENT OTP */
-                <div className="space-y-4 animate-in fade-in duration-300">
-                  
-                  {/* Captain Assigned Banner */}
-                  <div className="bg-emerald-500 text-white p-3.5 rounded-2xl flex items-center gap-2.5 shadow-md">
-                    <CheckCircle2 size={20} className="shrink-0" />
-                    <div>
-                      <h4 className="text-xs font-black uppercase tracking-wider">Captain Assigned &amp; On the Way</h4>
-                      <p className="text-[10px] text-emerald-100 font-medium">Your ZyperGo Captain is arriving at your pickup point</p>
+                <span className={`px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-wider border ${isCaptainAssigned
+                    ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                    : 'bg-amber-50 text-amber-800 border-amber-200'
+                  }`}>
+                  {isCaptainAssigned ? 'Captain Assigned' : 'Finding Captain'}
+                </span>
+              </div>
+
+              <div className="flex-1 max-w-md mx-auto w-full p-4 space-y-4">
+
+                {!isCaptainAssigned ? (
+                  /* STATE A: Looking for nearby Captain with Rapido-Style Radar & Countdown Timer */
+                  <div className="bg-white rounded-3xl p-6 border border-slate-100 shadow-md text-center relative overflow-hidden">
+
+                    {/* Pulsing Radar Animation */}
+                    <div className="relative w-44 h-44 mx-auto my-4 flex items-center justify-center">
+                      <div className="absolute inset-0 rounded-full border-2 border-amber-400 animate-ping opacity-25"></div>
+                      <div className="absolute inset-4 rounded-full border-2 border-amber-400 animate-ping opacity-45" style={{ animationDelay: '400ms' }}></div>
+                      <div className="absolute inset-8 rounded-full border-2 border-amber-400 animate-ping opacity-65" style={{ animationDelay: '800ms' }}></div>
+
+                      <div className="w-24 h-24 rounded-full bg-gradient-to-tr from-amber-400 to-[#FFB703] flex items-center justify-center shadow-[0_0_35px_rgba(255,183,3,0.5)] border-4 border-white relative z-10">
+                        <Truck size={38} className="text-slate-950 animate-bounce" />
+                      </div>
+                    </div>
+
+                    <h2 className="text-xl font-black text-slate-900 tracking-tight">Looking for nearby Captain...</h2>
+                    <p className="text-xs text-slate-500 font-semibold mt-1">Connecting with nearest verified ZyperGo drivers</p>
+
+                    {/* Rapido-Style Assignment Timer Card */}
+                    <div className="mt-5 p-4 rounded-2xl bg-amber-50/80 border border-amber-200">
+                      <p className="text-[10px] font-black uppercase tracking-widest text-amber-800">Captain will be assigned in</p>
+                      <div className="text-3xl font-mono font-black text-slate-900 my-1 tracking-wider">
+                        {Math.floor(assignCountdown / 60).toString().padStart(2, '0')}:{(assignCountdown % 60).toString().padStart(2, '0')}
+                      </div>
+                      <p className="text-[10px] text-amber-700 font-bold">Please wait while a driver accepts your trip request</p>
+                    </div>
+
+                    {/* Fare Summary Strip */}
+                    <div className="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between text-xs">
+                      <span className="font-bold text-slate-500">Total Booking Fare:</span>
+                      <span className="text-base font-black text-slate-900">₹{activeBooking?.pricing?.total || estimatedFare}</span>
                     </div>
                   </div>
+                ) : (
+                  /* STATE B: Captain Assigned! Show Captain Details & RAPIDO-STYLE PROMINENT OTP */
+                  <div className="space-y-4 animate-in fade-in duration-300">
 
-                  {/* RAPIDO-STYLE PROMINENT 4-DIGIT PICKUP OTP CARD */}
-                  <div className="bg-gradient-to-br from-amber-400 via-[#FFB703] to-amber-500 rounded-3xl p-6 text-center text-slate-950 shadow-xl border-2 border-amber-300 relative overflow-hidden">
-                    <div className="absolute top-0 right-0 w-32 h-32 bg-white/10 rounded-full blur-xl pointer-events-none" />
-                    
-                    <span className="inline-block px-3 py-1 rounded-full bg-slate-950 text-[#FFB703] text-[10px] font-black uppercase tracking-widest mb-2 shadow-xs">
-                      START RIDE OTP
-                    </span>
-                    
-                    <div className="my-2 bg-white/90 backdrop-blur-md rounded-2xl py-3 px-6 inline-block shadow-inner border border-white">
-                      <span className="font-mono font-black text-4xl text-slate-950 tracking-[0.3em]">
-                        {pickupOtp}
+                    {/* Captain Assigned Banner */}
+                    <div className="bg-emerald-500 text-white p-3.5 rounded-2xl flex items-center gap-2.5 shadow-md">
+                      <CheckCircle2 size={20} className="shrink-0" />
+                      <div>
+                        <h4 className="text-xs font-black uppercase tracking-wider">Captain Assigned &amp; On the Way</h4>
+                        <p className="text-[10px] text-emerald-100 font-medium">Your ZyperGo Captain is arriving at your pickup point</p>
+                      </div>
+                    </div>
+
+                    {/* RAPIDO-STYLE PROMINENT 4-DIGIT PICKUP OTP CARD */}
+                    <div className="bg-gradient-to-br from-amber-400 via-[#FFB703] to-amber-500 rounded-3xl p-6 text-center text-slate-950 shadow-xl border-2 border-amber-300 relative overflow-hidden">
+                      <div className="absolute top-0 right-0 w-32 h-32 bg-white/10 rounded-full blur-xl pointer-events-none" />
+
+                      <span className="inline-block px-3 py-1 rounded-full bg-slate-950 text-[#FFB703] text-[10px] font-black uppercase tracking-widest mb-2 shadow-xs">
+                        START RIDE OTP
                       </span>
+
+                      <div className="my-2 bg-white/90 backdrop-blur-md rounded-2xl py-3 px-6 inline-block shadow-inner border border-white">
+                        <span className="font-mono font-black text-4xl text-slate-950 tracking-[0.3em]">
+                          {pickupOtp}
+                        </span>
+                      </div>
+
+                      <p className="text-xs font-black text-slate-950 max-w-xs mx-auto mt-2 leading-relaxed">
+                        Share this 4-digit OTP with your Captain when he arrives for pickup
+                      </p>
                     </div>
 
-                    <p className="text-xs font-black text-slate-950 max-w-xs mx-auto mt-2 leading-relaxed">
-                      Share this 4-digit OTP with your Captain when he arrives for pickup
-                    </p>
-                  </div>
-
-                  {/* Captain Card with Contact & Vehicle */}
-                  <div className="bg-white rounded-3xl p-5 border border-slate-100 shadow-md space-y-4">
-                    <div className="flex items-center justify-between">
-                      <div className="flex items-center gap-3">
-                        <div className="w-12 h-12 rounded-2xl bg-amber-100 text-amber-800 flex items-center justify-center font-black text-base shadow-inner">
-                          {captainName.slice(0, 2).toUpperCase()}
-                        </div>
-                        <div>
-                          <h3 className="text-sm font-black text-slate-900 capitalize">{captainName}</h3>
-                          <div className="flex items-center gap-1.5 mt-0.5">
-                            <span className="text-[10px] font-black text-amber-600 bg-amber-50 px-1.5 py-0.5 rounded border border-amber-200">
-                              ★ 5.0
-                            </span>
-                            <span className="text-[10px] font-bold text-slate-500 capitalize">{vehicleType} Captain</span>
+                    {/* Captain Card with Contact & Vehicle */}
+                    <div className="bg-white rounded-3xl p-5 border border-slate-100 shadow-md space-y-4">
+                      <div className="flex items-center justify-between">
+                        <div className="flex items-center gap-3">
+                          <div className="w-12 h-12 rounded-2xl bg-amber-100 text-amber-800 flex items-center justify-center font-black text-base shadow-inner">
+                            {captainName.slice(0, 2).toUpperCase()}
+                          </div>
+                          <div>
+                            <h3 className="text-sm font-black text-slate-900 capitalize">{captainName}</h3>
+                            <div className="flex items-center gap-1.5 mt-0.5">
+                              <span className="text-[10px] font-black text-amber-600 bg-amber-50 px-1.5 py-0.5 rounded border border-amber-200">
+                                ★ 5.0
+                              </span>
+                              <span className="text-[10px] font-bold text-slate-500 capitalize">{vehicleType} Captain</span>
+                            </div>
                           </div>
                         </div>
+
+                        {captainPhone && (
+                          <a
+                            href={`tel:${captainPhone}`}
+                            className="w-10 h-10 rounded-2xl bg-emerald-500 text-white flex items-center justify-center shadow-md hover:bg-emerald-600 transition-colors"
+                            title="Call Captain"
+                          >
+                            <Phone size={18} />
+                          </a>
+                        )}
                       </div>
 
-                      {captainPhone && (
-                        <a 
-                          href={`tel:${captainPhone}`}
-                          className="w-10 h-10 rounded-2xl bg-emerald-500 text-white flex items-center justify-center shadow-md hover:bg-emerald-600 transition-colors"
-                          title="Call Captain"
+                      {/* License Plate Strip */}
+                      <div className="p-3 bg-slate-50 rounded-2xl border border-slate-100 flex items-center justify-between">
+                        <div>
+                          <p className="text-[10px] font-bold text-slate-400 uppercase">Vehicle Plate</p>
+                          <div className="mt-1 inline-flex items-center bg-white border border-slate-300 rounded-md shadow-2xs overflow-hidden">
+                            <span className="bg-blue-700 text-white text-[8px] font-black px-1.5 py-0.5 tracking-tighter">IND</span>
+                            <span className="px-2 py-0.5 font-black text-xs tracking-wider text-slate-900 uppercase font-mono">{vehiclePlate}</span>
+                          </div>
+                        </div>
+                        <div className="text-right">
+                          <p className="text-[10px] font-bold text-slate-400 uppercase">Trip Fare</p>
+                          <span className="text-base font-black text-slate-900 mt-0.5 block">₹{activeBooking?.pricing?.total || estimatedFare}</span>
+                        </div>
+                      </div>
+                    </div>
+
+                  </div>
+                )}
+
+                {/* Order Route Strip */}
+                <div className="bg-white rounded-2xl p-4 border border-slate-100 shadow-xs space-y-2 text-xs">
+                  <div className="flex items-start gap-2.5">
+                    <div className="w-4 h-4 rounded-full bg-blue-100 text-[#0052CC] flex items-center justify-center shrink-0 mt-0.5 font-black text-[9px]">A</div>
+                    <div className="flex-1 min-w-0">
+                      <p className="text-[10px] font-bold text-slate-400 uppercase">Pickup</p>
+                      <p className="font-bold text-slate-800 text-[11px] truncate">{activeBooking.pickupLocation?.address || formData.pickupAddress}</p>
+                    </div>
+                  </div>
+                  <div className="flex items-start gap-2.5">
+                    <div className="w-4 h-4 rounded-full bg-amber-100 text-amber-700 flex items-center justify-center shrink-0 mt-0.5 font-black text-[9px]">B</div>
+                    <div className="flex-1 min-w-0">
+                      <p className="text-[10px] font-bold text-slate-400 uppercase">Drop</p>
+                      <p className="font-bold text-slate-800 text-[11px] truncate">{activeBooking.dropLocation?.address || formData.dropAddress}</p>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Action Buttons */}
+                <div className="space-y-2.5 pt-2">
+                  {isCaptainAssigned && (
+                    <button
+                      onClick={() => navigate(`/track/${activeBooking.trackingId}`)}
+                      className="w-full py-3.5 bg-[#0052CC] hover:bg-blue-700 text-white font-black text-xs uppercase tracking-wider rounded-2xl shadow-lg transition-all active:scale-[0.98] cursor-pointer flex items-center justify-center gap-2"
+                    >
+                      <Navigation size={15} />
+                      <span>LIVE TRACK ON MAP</span>
+                      <ArrowRight size={15} />
+                    </button>
+                  )}
+
+                  <div className="flex gap-2">
+                    <button
+                      onClick={() => navigate('/')}
+                      className="flex-1 py-3 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs rounded-xl transition-colors cursor-pointer"
+                    >
+                      Back to Home
+                    </button>
+                    {bookingResult?.status !== 'Picked Up' && bookingResult?.status !== 'Delivered' && bookingResult?.status !== 'Cancelled' && (
+                      <button
+                        onClick={cancelBooking}
+                        disabled={loading}
+                        className="flex-1 py-3 bg-red-50 hover:bg-red-100 text-red-600 font-bold text-xs rounded-xl border border-red-200 transition-colors cursor-pointer flex items-center justify-center gap-1.5"
+                      >
+                        <XCircle size={14} />
+                        <span>{loading ? 'Cancelling...' : 'Cancel Order'}</span>
+                      </button>
+                    )}
+                  </div>
+                </div>
+
+              </div>
+
+            </div>
+          );
+        })()}
+
+        {/* Rapido-Style Full Interactive Map Modal with Top Search */}
+        {mapModal.show && (
+          <div className="fixed inset-0 z-50 flex flex-col bg-slate-900 animate-in fade-in duration-200">
+
+            {/* Top Bar with Header & Close */}
+            <div className="bg-white px-4 py-3 flex justify-between items-center shadow-xs z-30 border-b border-slate-100">
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setMapModal({ show: false, targetField: '' })}
+                  className="p-1 -ml-1 text-slate-700 hover:bg-slate-100 rounded-full transition-colors cursor-pointer"
+                >
+                  <ArrowLeft size={22} />
+                </button>
+                <div>
+                  <h2 className="font-black text-base text-slate-900 leading-tight">
+                    Choose {mapModal.targetField === 'pickupAddress' ? 'Pickup' : 'Drop'} on Map
+                  </h2>
+                  <p className="text-[10px] text-slate-400 font-bold">Drag map to place the pin precisely</p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setMapModal({ show: false, targetField: '' })}
+                className="p-2 bg-slate-100 rounded-full hover:bg-slate-200 text-slate-600 transition-colors cursor-pointer"
+              >
+                <X size={18} />
+              </button>
+            </div>
+
+            <div className="flex-1 relative bg-slate-100">
+
+              {/* Top Rapido-Style Floating Search Bar */}
+              <div className="absolute top-3 left-3 right-3 z-30">
+                <div className="bg-white rounded-2xl shadow-xl border border-slate-200/90 overflow-hidden">
+                  <div className="flex items-center px-3.5 py-3 gap-2.5">
+                    <Search size={18} className="text-[#0052CC] shrink-0" />
+                    <input
+                      type="text"
+                      value={mapSearchQuery}
+                      onChange={(e) => handleMapSearchChange(e.target.value)}
+                      placeholder="Search area, street, or landmark..."
+                      className="w-full text-xs font-bold text-slate-800 outline-none placeholder:text-slate-400"
+                      autoFocus
+                    />
+                    {mapSearchQuery && (
+                      <button
+                        type="button"
+                        onClick={() => { setMapSearchQuery(''); setSearchResults([]); }}
+                        className="p-1 rounded-full text-slate-400 hover:text-slate-600 hover:bg-slate-100"
+                      >
+                        <X size={15} />
+                      </button>
+                    )}
+                    {isSearching && (
+                      <div className="w-4 h-4 border-2 border-blue-200 border-t-[#0052CC] rounded-full animate-spin shrink-0"></div>
+                    )}
+                  </div>
+
+                  {/* Autocomplete Suggestions List */}
+                  {searchResults.length > 0 && (
+                    <div className="border-t border-slate-100 max-h-56 overflow-y-auto divide-y divide-slate-100 bg-white">
+                      {searchResults.map((item, idx) => (
+                        <div
+                          key={idx}
+                          onClick={() => handleSelectSearchResult(item)}
+                          className="p-3 hover:bg-blue-50/60 cursor-pointer flex items-center gap-3 transition-colors active:bg-blue-100/50"
                         >
-                          <Phone size={18} />
-                        </a>
+                          <div className="w-7 h-7 rounded-full bg-blue-50 text-[#0052CC] flex items-center justify-center shrink-0">
+                            <MapPin size={14} />
+                          </div>
+                          <div className="text-left overflow-hidden">
+                            <p className="text-xs font-black text-slate-800 truncate">{item.mainText || item.text}</p>
+                            {item.secondaryText && (
+                              <p className="text-[10px] font-bold text-slate-400 truncate">{item.secondaryText}</p>
+                            )}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              {/* Leaflet Map Canvas */}
+              <MapContainer
+                center={userLocation}
+                zoom={15}
+                zoomControl={false}
+                attributionControl={false}
+                style={{ height: '100%', width: '100%', zIndex: 0 }}
+              >
+                <TileLayer
+                  url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
+                />
+                <MapCenterTracker onMoveEnd={handleMapMoveEnd} />
+                <MapFlyTo targetCoords={flyTarget} />
+              </MapContainer>
+
+              {/* Rapido-Style Floating Center Pin (Fixed to center of viewport) */}
+              <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-full z-20 pointer-events-none flex flex-col items-center">
+                <div className={`p-2.5 rounded-full shadow-2xl border-2 border-white transition-transform ${mapModal.targetField === 'pickupAddress' ? 'bg-[#0052CC]' : 'bg-[#FF6B00]'}`}>
+                  <MapPin size={22} className="text-white fill-white" />
+                </div>
+                <div className="w-2.5 h-1 bg-black/40 rounded-full blur-[1px] mt-0.5"></div>
+              </div>
+
+              {/* Recenter to GPS Floating Button */}
+              <div className="absolute right-3 bottom-32 z-20">
+                <button
+                  type="button"
+                  onClick={handleRecenterToGPS}
+                  className="w-11 h-11 bg-white hover:bg-slate-50 text-[#0052CC] rounded-full shadow-xl border border-slate-200 flex items-center justify-center active:scale-95 transition-all cursor-pointer"
+                  title="Locate me"
+                >
+                  <Navigation size={19} />
+                </button>
+              </div>
+
+              {/* Bottom Address Confirmation Sheet (Rapido Style) */}
+              <div className="absolute bottom-4 left-4 right-4 z-20">
+                <div className="bg-white/95 backdrop-blur-md p-4 rounded-3xl shadow-2xl border border-slate-200 space-y-3">
+                  <div className="flex items-start gap-3">
+                    <div className={`w-8 h-8 rounded-full flex items-center justify-center shrink-0 mt-0.5 ${mapModal.targetField === 'pickupAddress' ? 'bg-blue-50 text-[#0052CC]' : 'bg-orange-50 text-[#FF6B00]'}`}>
+                      <MapPin size={17} />
+                    </div>
+                    <div className="flex-1 min-w-0">
+                      <p className="text-[10px] font-black uppercase tracking-wider text-slate-400">
+                        {mapModal.targetField === 'pickupAddress' ? 'PICKUP LOCATION' : 'DROP LOCATION'}
+                      </p>
+                      <p className="text-xs font-black text-slate-800 line-clamp-2 mt-0.5">
+                        {isResolving ? 'Pinpointing exact address...' : (resolvedAddress || 'Move pin to select location')}
+                      </p>
+                    </div>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={handleConfirmMapLocation}
+                    disabled={isResolving || (!resolvedAddress && !tempLocation)}
+                    className={`w-full text-white font-black py-3.5 rounded-2xl shadow-lg active:scale-[0.98] transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 ${mapModal.targetField === 'pickupAddress' ? 'bg-[#0052CC] hover:bg-blue-700 shadow-blue-500/30' : 'bg-[#FF6B00] hover:bg-orange-600 shadow-orange-500/30'}`}
+                  >
+                    <Check size={18} strokeWidth={2.5} />
+                    <span>Confirm {mapModal.targetField === 'pickupAddress' ? 'Pickup' : 'Drop'} Location</span>
+                  </button>
+                </div>
+              </div>
+
+            </div>
+          </div>
+        )}
+
+        {/* Vehicle Details Modal */}
+        {vehicleDetailModal && (
+          <div
+            onClick={() => setVehicleDetailModal(null)}
+            className="fixed inset-0 z-50 flex flex-col justify-end bg-slate-900/50 backdrop-blur-sm animate-in fade-in"
+          >
+            <div
+              onClick={(e) => e.stopPropagation()}
+              className="bg-white rounded-t-3xl p-5 pb-8 shadow-2xl w-full max-w-lg mx-auto animate-in slide-in-from-bottom space-y-4"
+            >
+              <div className="flex items-start justify-between">
+                <div className="flex items-center gap-3">
+                  <div className="w-16 h-14 bg-slate-50 rounded-2xl border border-slate-100 flex items-center justify-center p-1.5">
+                    <img src={vehicleDetailModal.img} alt={vehicleDetailModal.displayName} className="w-full h-full object-contain" />
+                  </div>
+                  <div>
+                    <div className="flex items-center gap-2">
+                      <h3 className="text-base font-black text-slate-900">{vehicleDetailModal.displayName}</h3>
+                      {vehicleDetailModal.isRecommended && (
+                        <span className="bg-emerald-500 text-white text-[9px] font-black px-2 py-0.5 rounded-full">Recommended</span>
                       )}
                     </div>
-
-                    {/* License Plate Strip */}
-                    <div className="p-3 bg-slate-50 rounded-2xl border border-slate-100 flex items-center justify-between">
-                      <div>
-                        <p className="text-[10px] font-bold text-slate-400 uppercase">Vehicle Plate</p>
-                        <div className="mt-1 inline-flex items-center bg-white border border-slate-300 rounded-md shadow-2xs overflow-hidden">
-                          <span className="bg-blue-700 text-white text-[8px] font-black px-1.5 py-0.5 tracking-tighter">IND</span>
-                          <span className="px-2 py-0.5 font-black text-xs tracking-wider text-slate-900 uppercase font-mono">{vehiclePlate}</span>
-                        </div>
-                      </div>
-                      <div className="text-right">
-                        <p className="text-[10px] font-bold text-slate-400 uppercase">Trip Fare</p>
-                        <span className="text-base font-black text-slate-900 mt-0.5 block">₹{activeBooking?.pricing?.total || estimatedFare}</span>
-                      </div>
-                    </div>
-                  </div>
-
-                </div>
-              )}
-
-              {/* Order Route Strip */}
-              <div className="bg-white rounded-2xl p-4 border border-slate-100 shadow-xs space-y-2 text-xs">
-                <div className="flex items-start gap-2.5">
-                  <div className="w-4 h-4 rounded-full bg-blue-100 text-[#0052CC] flex items-center justify-center shrink-0 mt-0.5 font-black text-[9px]">A</div>
-                  <div className="flex-1 min-w-0">
-                    <p className="text-[10px] font-bold text-slate-400 uppercase">Pickup</p>
-                    <p className="font-bold text-slate-800 text-[11px] truncate">{activeBooking.pickupLocation?.address || formData.pickupAddress}</p>
+                    <p className="text-xs font-bold text-slate-500">{vehicleDetailModal.weightLabel}</p>
                   </div>
                 </div>
-                <div className="flex items-start gap-2.5">
-                  <div className="w-4 h-4 rounded-full bg-amber-100 text-amber-700 flex items-center justify-center shrink-0 mt-0.5 font-black text-[9px]">B</div>
-                  <div className="flex-1 min-w-0">
-                    <p className="text-[10px] font-bold text-slate-400 uppercase">Drop</p>
-                    <p className="font-bold text-slate-800 text-[11px] truncate">{activeBooking.dropLocation?.address || formData.dropAddress}</p>
-                  </div>
-                </div>
-              </div>
-
-              {/* Action Buttons */}
-              <div className="space-y-2.5 pt-2">
-                {isCaptainAssigned && (
-                  <button 
-                    onClick={() => navigate(`/track/${activeBooking.trackingId}`)} 
-                    className="w-full py-3.5 bg-[#0052CC] hover:bg-blue-700 text-white font-black text-xs uppercase tracking-wider rounded-2xl shadow-lg transition-all active:scale-[0.98] cursor-pointer flex items-center justify-center gap-2"
-                  >
-                    <Navigation size={15} />
-                    <span>LIVE TRACK ON MAP</span>
-                    <ArrowRight size={15} />
-                  </button>
-                )}
-
-                <div className="flex gap-2">
-                  <button 
-                    onClick={() => navigate('/')} 
-                    className="flex-1 py-3 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs rounded-xl transition-colors cursor-pointer"
-                  >
-                    Back to Home
-                  </button>
-                  {bookingResult?.status !== 'Picked Up' && bookingResult?.status !== 'Delivered' && bookingResult?.status !== 'Cancelled' && (
-                    <button 
-                      onClick={cancelBooking} 
-                      disabled={loading} 
-                      className="flex-1 py-3 bg-red-50 hover:bg-red-100 text-red-600 font-bold text-xs rounded-xl border border-red-200 transition-colors cursor-pointer flex items-center justify-center gap-1.5"
-                    >
-                      <XCircle size={14} />
-                      <span>{loading ? 'Cancelling...' : 'Cancel Order'}</span>
-                    </button>
-                  )}
-                </div>
-              </div>
-
-            </div>
-
-          </div>
-        );
-      })()}
-
-      {/* Rapido-Style Full Interactive Map Modal with Top Search */}
-      {mapModal.show && (
-        <div className="fixed inset-0 z-50 flex flex-col bg-slate-900 animate-in fade-in duration-200">
-          
-          {/* Top Bar with Header & Close */}
-          <div className="bg-white px-4 py-3 flex justify-between items-center shadow-xs z-30 border-b border-slate-100">
-            <div className="flex items-center gap-2">
-              <button 
-                type="button"
-                onClick={() => setMapModal({ show: false, targetField: '' })} 
-                className="p-1 -ml-1 text-slate-700 hover:bg-slate-100 rounded-full transition-colors cursor-pointer"
-              >
-                <ArrowLeft size={22} />
-              </button>
-              <div>
-                <h2 className="font-black text-base text-slate-900 leading-tight">
-                  Choose {mapModal.targetField === 'pickupAddress' ? 'Pickup' : 'Drop'} on Map
-                </h2>
-                <p className="text-[10px] text-slate-400 font-bold">Drag map to place the pin precisely</p>
-              </div>
-            </div>
-            <button 
-              type="button"
-              onClick={() => setMapModal({ show: false, targetField: '' })} 
-              className="p-2 bg-slate-100 rounded-full hover:bg-slate-200 text-slate-600 transition-colors cursor-pointer"
-            >
-              <X size={18} />
-            </button>
-          </div>
-
-          <div className="flex-1 relative bg-slate-100">
-            
-            {/* Top Rapido-Style Floating Search Bar */}
-            <div className="absolute top-3 left-3 right-3 z-30">
-              <div className="bg-white rounded-2xl shadow-xl border border-slate-200/90 overflow-hidden">
-                <div className="flex items-center px-3.5 py-3 gap-2.5">
-                  <Search size={18} className="text-[#0052CC] shrink-0" />
-                  <input 
-                    type="text"
-                    value={mapSearchQuery}
-                    onChange={(e) => handleMapSearchChange(e.target.value)}
-                    placeholder="Search area, street, or landmark..."
-                    className="w-full text-xs font-bold text-slate-800 outline-none placeholder:text-slate-400"
-                    autoFocus
-                  />
-                  {mapSearchQuery && (
-                    <button 
-                      type="button" 
-                      onClick={() => { setMapSearchQuery(''); setSearchResults([]); }}
-                      className="p-1 rounded-full text-slate-400 hover:text-slate-600 hover:bg-slate-100"
-                    >
-                      <X size={15} />
-                    </button>
-                  )}
-                  {isSearching && (
-                    <div className="w-4 h-4 border-2 border-blue-200 border-t-[#0052CC] rounded-full animate-spin shrink-0"></div>
-                  )}
-                </div>
-
-                {/* Autocomplete Suggestions List */}
-                {searchResults.length > 0 && (
-                  <div className="border-t border-slate-100 max-h-56 overflow-y-auto divide-y divide-slate-100 bg-white">
-                    {searchResults.map((item, idx) => (
-                      <div 
-                        key={idx}
-                        onClick={() => handleSelectSearchResult(item)}
-                        className="p-3 hover:bg-blue-50/60 cursor-pointer flex items-center gap-3 transition-colors active:bg-blue-100/50"
-                      >
-                        <div className="w-7 h-7 rounded-full bg-blue-50 text-[#0052CC] flex items-center justify-center shrink-0">
-                          <MapPin size={14} />
-                        </div>
-                        <div className="text-left overflow-hidden">
-                          <p className="text-xs font-black text-slate-800 truncate">{item.mainText || item.text}</p>
-                          {item.secondaryText && (
-                            <p className="text-[10px] font-bold text-slate-400 truncate">{item.secondaryText}</p>
-                          )}
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </div>
-            </div>
-
-            {/* Leaflet Map Canvas */}
-            <MapContainer 
-              center={userLocation} 
-              zoom={15} 
-              zoomControl={false}
-              attributionControl={false}
-              style={{ height: '100%', width: '100%', zIndex: 0 }}
-            >
-              <TileLayer 
-                url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png" 
-              />
-              <MapCenterTracker onMoveEnd={handleMapMoveEnd} />
-              <MapFlyTo targetCoords={flyTarget} />
-            </MapContainer>
-            
-            {/* Rapido-Style Floating Center Pin (Fixed to center of viewport) */}
-            <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-full z-20 pointer-events-none flex flex-col items-center">
-              <div className={`p-2.5 rounded-full shadow-2xl border-2 border-white transition-transform ${mapModal.targetField === 'pickupAddress' ? 'bg-[#0052CC]' : 'bg-[#FF6B00]'}`}>
-                <MapPin size={22} className="text-white fill-white" />
-              </div>
-              <div className="w-2.5 h-1 bg-black/40 rounded-full blur-[1px] mt-0.5"></div>
-            </div>
-
-            {/* Recenter to GPS Floating Button */}
-            <div className="absolute right-3 bottom-32 z-20">
-              <button 
-                type="button"
-                onClick={handleRecenterToGPS}
-                className="w-11 h-11 bg-white hover:bg-slate-50 text-[#0052CC] rounded-full shadow-xl border border-slate-200 flex items-center justify-center active:scale-95 transition-all cursor-pointer"
-                title="Locate me"
-              >
-                <Navigation size={19} />
-              </button>
-            </div>
-
-            {/* Bottom Address Confirmation Sheet (Rapido Style) */}
-            <div className="absolute bottom-4 left-4 right-4 z-20">
-              <div className="bg-white/95 backdrop-blur-md p-4 rounded-3xl shadow-2xl border border-slate-200 space-y-3">
-                <div className="flex items-start gap-3">
-                  <div className={`w-8 h-8 rounded-full flex items-center justify-center shrink-0 mt-0.5 ${mapModal.targetField === 'pickupAddress' ? 'bg-blue-50 text-[#0052CC]' : 'bg-orange-50 text-[#FF6B00]'}`}>
-                    <MapPin size={17} />
-                  </div>
-                  <div className="flex-1 min-w-0">
-                    <p className="text-[10px] font-black uppercase tracking-wider text-slate-400">
-                      {mapModal.targetField === 'pickupAddress' ? 'PICKUP LOCATION' : 'DROP LOCATION'}
-                    </p>
-                    <p className="text-xs font-black text-slate-800 line-clamp-2 mt-0.5">
-                      {isResolving ? 'Pinpointing exact address...' : (resolvedAddress || 'Move pin to select location')}
-                    </p>
-                  </div>
-                </div>
-
-                <button 
+                <button
                   type="button"
-                  onClick={handleConfirmMapLocation}
-                  disabled={isResolving || (!resolvedAddress && !tempLocation)}
-                  className={`w-full text-white font-black py-3.5 rounded-2xl shadow-lg active:scale-[0.98] transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 ${mapModal.targetField === 'pickupAddress' ? 'bg-[#0052CC] hover:bg-blue-700 shadow-blue-500/30' : 'bg-[#FF6B00] hover:bg-orange-600 shadow-orange-500/30'}`}
+                  onClick={() => setVehicleDetailModal(null)}
+                  className="p-2 bg-slate-100 hover:bg-slate-200 rounded-full text-slate-500 cursor-pointer"
                 >
-                  <Check size={18} strokeWidth={2.5} />
-                  <span>Confirm {mapModal.targetField === 'pickupAddress' ? 'Pickup' : 'Drop'} Location</span>
+                  <X size={16} />
+                </button>
+              </div>
+
+              <div className="grid grid-cols-2 gap-2.5 bg-slate-50 rounded-2xl p-3 border border-slate-100 text-xs">
+                <div>
+                  <p className="text-[9.5px] font-bold text-slate-400 uppercase">Cargo Dimensions</p>
+                  <p className="font-black text-slate-800 mt-0.5">{vehicleDetailModal.dimensions}</p>
+                </div>
+                <div>
+                  <p className="text-[9.5px] font-bold text-slate-400 uppercase">Estimated Pickup</p>
+                  <p className="font-black text-emerald-700 mt-0.5">{vehicleDetailModal.eta}</p>
+                </div>
+                <div className="col-span-2 pt-2 border-t border-slate-200/70">
+                  <p className="text-[9.5px] font-bold text-slate-400 uppercase">Ideal For</p>
+                  <p className="font-bold text-slate-700 mt-0.5">{vehicleDetailModal.bestFor}</p>
+                </div>
+              </div>
+
+              <div className="flex items-center justify-between pt-1">
+                <div>
+                  <p className="text-[10px] font-bold text-slate-400 uppercase">Estimated Price</p>
+                  <p className="text-2xl font-black text-[#0052CC]">₹{vehicleDetailModal.price.toLocaleString('en-IN')}</p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setFormData((prev) => ({ ...prev, vehicle: vehicleDetailModal.id }));
+                    setEstimatedFare(vehicleDetailModal.price);
+                    setVehicleDetailModal(null);
+                  }}
+                  className="px-6 py-3 rounded-xl bg-[#0052CC] hover:bg-blue-700 text-white font-black text-xs shadow-md cursor-pointer"
+                >
+                  Select {vehicleDetailModal.displayName}
                 </button>
               </div>
             </div>
-
           </div>
-        </div>
-      )}
+        )}
 
-      {/* Vehicle Details Modal */}
-      {vehicleDetailModal && (
-        <div
-          onClick={() => setVehicleDetailModal(null)}
-          className="fixed inset-0 z-50 flex flex-col justify-end bg-slate-900/50 backdrop-blur-sm animate-in fade-in"
-        >
-          <div
-            onClick={(e) => e.stopPropagation()}
-            className="bg-white rounded-t-3xl p-5 pb-8 shadow-2xl w-full max-w-lg mx-auto animate-in slide-in-from-bottom space-y-4"
-          >
-            <div className="flex items-start justify-between">
-              <div className="flex items-center gap-3">
-                <div className="w-16 h-14 bg-slate-50 rounded-2xl border border-slate-100 flex items-center justify-center p-1.5">
-                  <img src={vehicleDetailModal.img} alt={vehicleDetailModal.displayName} className="w-full h-full object-contain" />
-                </div>
-                <div>
-                  <div className="flex items-center gap-2">
-                    <h3 className="text-base font-black text-slate-900">{vehicleDetailModal.displayName}</h3>
-                    {vehicleDetailModal.isRecommended && (
-                      <span className="bg-emerald-500 text-white text-[9px] font-black px-2 py-0.5 rounded-full">Recommended</span>
-                    )}
-                  </div>
-                  <p className="text-xs font-bold text-slate-500">{vehicleDetailModal.weightLabel}</p>
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={() => setVehicleDetailModal(null)}
-                className="p-2 bg-slate-100 hover:bg-slate-200 rounded-full text-slate-500 cursor-pointer"
-              >
-                <X size={16} />
-              </button>
-            </div>
-
-            <div className="grid grid-cols-2 gap-2.5 bg-slate-50 rounded-2xl p-3 border border-slate-100 text-xs">
-              <div>
-                <p className="text-[9.5px] font-bold text-slate-400 uppercase">Cargo Dimensions</p>
-                <p className="font-black text-slate-800 mt-0.5">{vehicleDetailModal.dimensions}</p>
-              </div>
-              <div>
-                <p className="text-[9.5px] font-bold text-slate-400 uppercase">Estimated Pickup</p>
-                <p className="font-black text-emerald-700 mt-0.5">{vehicleDetailModal.eta}</p>
-              </div>
-              <div className="col-span-2 pt-2 border-t border-slate-200/70">
-                <p className="text-[9.5px] font-bold text-slate-400 uppercase">Ideal For</p>
-                <p className="font-bold text-slate-700 mt-0.5">{vehicleDetailModal.bestFor}</p>
-              </div>
-            </div>
-
-            <div className="flex items-center justify-between pt-1">
-              <div>
-                <p className="text-[10px] font-bold text-slate-400 uppercase">Estimated Price</p>
-                <p className="text-2xl font-black text-[#0052CC]">₹{vehicleDetailModal.price.toLocaleString('en-IN')}</p>
-              </div>
-              <button
-                type="button"
-                onClick={() => {
-                  setFormData((prev) => ({ ...prev, vehicle: vehicleDetailModal.id }));
-                  setEstimatedFare(vehicleDetailModal.price);
-                  setVehicleDetailModal(null);
-                }}
-                className="px-6 py-3 rounded-xl bg-[#0052CC] hover:bg-blue-700 text-white font-black text-xs shadow-md cursor-pointer"
-              >
-                Select {vehicleDetailModal.displayName}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* Saved Addresses Modal */}
-      {savedAddressModal.show && (
-        <div className="fixed inset-0 z-40 flex flex-col bg-slate-900/40 backdrop-blur-sm animate-in fade-in justify-end">
-          <div className="bg-white rounded-t-3xl p-6 pb-24 shadow-2xl flex flex-col gap-4 animate-in slide-in-from-bottom max-h-[80vh] overflow-y-auto w-full">
-            <div className="flex justify-between items-center mb-2">
-              <h2 className="font-black text-xl text-slate-900">Saved Addresses</h2>
-              <button onClick={() => setSavedAddressModal({ show: false, targetField: '' })} className="p-2 bg-slate-100 rounded-full hover:bg-slate-200 transition-colors"><X size={20}/></button>
-            </div>
-            
-            {savedAddresses.length === 0 ? (
-              <div className="py-8 text-center text-slate-500 font-bold text-sm">
-                No saved addresses found. Please add them in the Address Book.
-              </div>
-            ) : (
-              <div className="space-y-3">
-                {savedAddresses.map(addr => (
-                  <div 
-                    key={addr._id} 
-                    onClick={() => {
-                      setFormData(prev => ({ ...prev, [savedAddressModal.targetField]: `${addr.street}, ${addr.city}, ${addr.state} ${addr.pincode}` }));
-                      setSavedAddressModal({ show: false, targetField: '' });
-                    }}
-                    className="flex items-center gap-4 p-4 border border-slate-100 rounded-2xl active:scale-[0.98] transition-transform bg-slate-50 cursor-pointer"
-                  >
-                    <div className="w-10 h-10 bg-blue-50 rounded-xl flex justify-center items-center shrink-0">
-                      {getIconForType(addr.type || addr.title)}
-                    </div>
-                    <div>
-                       <p className="font-black text-slate-900 text-sm">{addr.title || addr.type}</p>
-                       <p className="text-xs font-bold text-slate-500 line-clamp-1">{addr.street}, {addr.city}</p>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
-        </div>
-      )}
-
-      {/* Payment Modal */}
-      {showPayment && (() => {
-        const helperRate = (formData.helperWorkType === 'Both Load & Unload' || formData.helperWorkType === 'Load & Unload') ? 350 : 200;
-        const calculatedHelperFee = formData.helpersNeeded ? (Number(formData.helperCount) || 1) * helperRate : 0;
-        const calculatedFragileFee = (formData.fragile && serviceFees.fragileEnabled) ? serviceFees.fragileFee : 0;
-        const calculatedPackagingFee = (formData.securePackaging && serviceFees.packagingEnabled) ? serviceFees.securePackagingFee : 0;
-        const totalBookingAmount = estimatedFare + calculatedHelperFee + calculatedFragileFee + calculatedPackagingFee;
-
-        return (
+        {/* Saved Addresses Modal */}
+        {savedAddressModal.show && (
           <div className="fixed inset-0 z-40 flex flex-col bg-slate-900/40 backdrop-blur-sm animate-in fade-in justify-end">
-            <div className="bg-white rounded-t-3xl p-6 pb-24 shadow-2xl flex flex-col gap-6 animate-in slide-in-from-bottom max-h-[90vh] overflow-y-auto w-full">
-              <div className="flex justify-between items-center">
-                <h2 className="font-black text-xl text-slate-900">Payment Gateway</h2>
-                <button onClick={() => !isProcessingPayment && setShowPayment(false)} className="p-2 bg-slate-100 rounded-full hover:bg-slate-200 transition-colors cursor-pointer"><X size={20}/></button>
+            <div className="bg-white rounded-t-3xl p-6 pb-24 shadow-2xl flex flex-col gap-4 animate-in slide-in-from-bottom max-h-[80vh] overflow-y-auto w-full">
+              <div className="flex justify-between items-center mb-2">
+                <h2 className="font-black text-xl text-slate-900">Saved Addresses</h2>
+                <button onClick={() => setSavedAddressModal({ show: false, targetField: '' })} className="p-2 bg-slate-100 rounded-full hover:bg-slate-200 transition-colors"><X size={20} /></button>
               </div>
 
-              {formData.serviceType === 'Outstation' && (() => {
-                const addonsTotal = calculatedHelperFee + calculatedFragileFee + calculatedPackagingFee;
-                const walletDiscount = (useWallet && walletInfo.balance > 0)
-                  ? Math.min(walletInfo.balance, walletInfo.maxPerOrder, totalBookingAmount)
-                  : 0;
-                const pCharge = intercityQuote?.pickupCharge ?? Math.max(estimatedFare >= 100 ? 40 : 0, Math.round(estimatedFare * 0.25));
-                const rawLm = intercityQuote?.lastMileCharge ?? Math.max(estimatedFare >= 100 ? 40 : 0, Math.round(estimatedFare * 0.20));
-                const lmCharge = hubCollectionOnly ? 0 : rawLm;
-                const sCharge = intercityQuote?.shipmentCharge ?? Math.max(0, estimatedFare - pCharge - rawLm);
-                const isToPay = formData.paymentFlowMode === 'TO_PAY';
-                const senderPays = isToPay
-                  ? Math.max(0, pCharge + addonsTotal - walletDiscount)
-                  : Math.max(0, pCharge + sCharge + addonsTotal - walletDiscount);
-                const receiverPays = isToPay ? (sCharge + lmCharge) : lmCharge;
-                return (
-                  <div className="space-y-2.5">
-                    {/* Service Type (Economy / Standard / Express) */}
-                    <div className="grid grid-cols-3 gap-1.5">
-                      {[
-                        { id: 'Economy', label: 'Economy (1.0x)' },
-                        { id: 'Standard', label: 'Standard (1.15x)' },
-                        { id: 'Express', label: 'Express (1.35x)' }
-                      ].map(svc => {
-                        const active = (formData.intercityServiceType || 'Standard') === svc.id;
-                        return (
-                          <button
-                            key={svc.id}
-                            type="button"
-                            onClick={() => setFormData(prev => ({ ...prev, intercityServiceType: svc.id }))}
-                            className={`py-1.5 px-2 rounded-lg border text-[10px] font-black transition-all cursor-pointer ${
-                              active ? 'bg-[#006D77] text-white border-[#006D77]' : 'bg-white text-slate-600 border-slate-200'
-                            }`}
-                          >
-                            {svc.label}
-                          </button>
-                        );
-                      })}
+              {savedAddresses.length === 0 ? (
+                <div className="py-8 text-center text-slate-500 font-bold text-sm">
+                  No saved addresses found. Please add them in the Address Book.
+                </div>
+              ) : (
+                <div className="space-y-3">
+                  {savedAddresses.map(addr => (
+                    <div
+                      key={addr._id}
+                      onClick={() => {
+                        setFormData(prev => ({ ...prev, [savedAddressModal.targetField]: `${addr.street}, ${addr.city}, ${addr.state} ${addr.pincode}` }));
+                        setSavedAddressModal({ show: false, targetField: '' });
+                      }}
+                      className="flex items-center gap-4 p-4 border border-slate-100 rounded-2xl active:scale-[0.98] transition-transform bg-slate-50 cursor-pointer"
+                    >
+                      <div className="w-10 h-10 bg-blue-50 rounded-xl flex justify-center items-center shrink-0">
+                        {getIconForType(addr.type || addr.title)}
+                      </div>
+                      <div>
+                        <p className="font-black text-slate-900 text-sm">{addr.title || addr.type}</p>
+                        <p className="text-xs font-bold text-slate-500 line-clamp-1">{addr.street}, {addr.city}</p>
+                      </div>
                     </div>
-                    <div className="grid grid-cols-2 gap-2">
-                      <button
-                        type="button"
-                        onClick={() => setFormData(prev => ({ ...prev, paymentFlowMode: 'PREPAID' }))}
-                        className={`p-2.5 rounded-xl border text-left transition-all cursor-pointer ${
-                          !isToPay ? 'bg-emerald-50 border-emerald-500 text-emerald-900' : 'bg-white border-slate-200 text-slate-600'
-                        }`}
-                      >
-                        <div className="text-[11px] font-black uppercase">Option 1: Prepaid</div>
-                        <div className="text-[10px] font-semibold mt-0.5">Sender pays Pickup + Shipment</div>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setFormData(prev => ({ ...prev, paymentFlowMode: 'TO_PAY' }))}
-                        className={`p-2.5 rounded-xl border text-left transition-all cursor-pointer ${
-                          isToPay ? 'bg-amber-50 border-amber-500 text-amber-900' : 'bg-white border-slate-200 text-slate-600'
-                        }`}
-                      >
-                        <div className="text-[11px] font-black uppercase">Option 2: To-Pay (COD)</div>
-                        <div className="text-[10px] font-semibold mt-0.5">Receiver pays Shipment + Last-Mile</div>
-                      </button>
-                    </div>
-                    <div className="bg-slate-50 p-3 rounded-xl border border-slate-200/80 text-[11px] space-y-1">
-                      {intercityQuote && (
-                        <div className="text-[10px] font-bold text-[#006D77] pb-1 border-b border-slate-200/70">
-                          {intercityQuote.slabLabel} • {intercityQuote.chargeableWeight} kg • ETA: {intercityQuote.eta}
-                        </div>
-                      )}
-                      <div className="flex justify-between font-semibold text-slate-600">
-                        <span>Pickup Charge (Sender)</span><span>₹{pCharge}</span>
-                      </div>
-                      <div className="flex justify-between font-semibold text-slate-600">
-                        <span>Shipment Charge ({isToPay ? 'Receiver' : 'Sender'})</span><span>₹{sCharge}</span>
-                      </div>
-                      <div className="flex justify-between font-semibold text-slate-600">
-                        <span>Last-Mile Delivery (Receiver)</span><span>₹{lmCharge}</span>
-                      </div>
-                      <div className="pt-1.5 border-t border-slate-200 flex justify-between font-black text-[#0052CC]">
-                        <span>Sender Pays Now</span><span>₹{senderPays}</span>
-                      </div>
-                      <div className="flex justify-between font-bold text-amber-700">
-                        <span>Receiver Pays on Delivery</span><span>₹{receiverPays}</span>
-                      </div>
-                      <p className="text-[10px] text-slate-400 pt-1">Estimated price — final weight verified at Pickup / Source Hub.</p>
-                    </div>
-                  </div>
-                );
-              })()}
-
-              <div className="bg-slate-50 p-5 rounded-2xl border border-slate-100 text-center">
-                 <p className="text-xs font-bold text-slate-500 uppercase tracking-widest mb-1">
-                   {formData.serviceType === 'Outstation' ? 'Sender Payable Now' : 'Total Payable'}
-                 </p>
-                 <h3 className="text-3xl font-black text-[#0052CC]">
-                   ₹{(() => {
-                     const walletDiscount = (useWallet && walletInfo.balance > 0)
-                       ? Math.min(walletInfo.balance, walletInfo.maxPerOrder, totalBookingAmount)
-                       : 0;
-                     if (formData.serviceType !== 'Outstation') return Math.max(0, totalBookingAmount - walletDiscount);
-                     const addonsTotal = calculatedHelperFee + calculatedFragileFee + calculatedPackagingFee;
-                     const pCharge = intercityQuote?.pickupCharge ?? Math.max(estimatedFare >= 100 ? 40 : 0, Math.round(estimatedFare * 0.25));
-                     const rawLm = intercityQuote?.lastMileCharge ?? Math.max(estimatedFare >= 100 ? 40 : 0, Math.round(estimatedFare * 0.20));
-                     const sCharge = intercityQuote?.shipmentCharge ?? Math.max(0, estimatedFare - pCharge - rawLm);
-                     const baseSender = formData.paymentFlowMode === 'TO_PAY' ? pCharge : (pCharge + sCharge);
-                     return Math.max(0, baseSender + addonsTotal - walletDiscount);
-                   })()}
-                 </h3>
-                 <div className="flex flex-wrap items-center justify-center gap-1.5 mt-2">
-                   <span className="text-[11px] font-bold text-slate-600 bg-slate-200/70 px-2.5 py-0.5 rounded-full">Vehicle: ₹{estimatedFare}</span>
-                   {formData.helpersNeeded && (
-                     <span className="text-[11px] font-bold text-amber-800 bg-amber-100/80 px-2.5 py-0.5 rounded-full">
-                       Labour: +₹{calculatedHelperFee}
-                     </span>
-                   )}
-                   {calculatedFragileFee > 0 && (
-                     <span className="text-[11px] font-bold text-amber-800 bg-amber-100/80 px-2.5 py-0.5 rounded-full">
-                       Fragile: +₹{calculatedFragileFee}
-                     </span>
-                   )}
-                   {calculatedPackagingFee > 0 && (
-                     <span className="text-[11px] font-bold text-blue-800 bg-blue-100/80 px-2.5 py-0.5 rounded-full">
-                       Packaging: +₹{calculatedPackagingFee}
-                     </span>
-                   )}
-                 </div>
-              </div>
-
-              <div className="space-y-3">
-                {[
-                  { id: 'UPI', badge: 'UPI', badgeClass: 'bg-blue-50 text-[#0052CC]', label: 'Pay via UPI (GPay / PhonePe / Paytm)' },
-                  { id: 'Card', badge: 'CC', badgeClass: 'bg-blue-50 text-blue-600', label: 'Credit / Debit Card' },
-                  { id: 'NetBanking', badge: 'NB', badgeClass: 'bg-emerald-50 text-emerald-700', label: 'NetBanking & Wallets (Razorpay)' }
-                ].map((opt) => (
-                  <label
-                    key={opt.id}
-                    onClick={() => !isProcessingPayment && setPaymentMethod(opt.id)}
-                    className={`flex items-center justify-between p-4 border rounded-xl bg-white shadow-sm cursor-pointer transition-colors ${
-                      paymentMethod === opt.id ? 'border-[#0052CC] ring-1 ring-[#0052CC]/20' : 'border-slate-200 hover:border-[#0052CC]/30'
-                    }`}
-                  >
-                    <div className="flex items-center gap-3">
-                       <div className={`w-10 h-10 rounded-full flex items-center justify-center font-bold text-xs ${opt.badgeClass}`}>{opt.badge}</div>
-                       <span className="font-bold text-slate-800 text-sm">{opt.label}</span>
-                    </div>
-                    <input
-                      type="radio"
-                      name="paymentMethod"
-                      checked={paymentMethod === opt.id}
-                      onChange={() => setPaymentMethod(opt.id)}
-                      className="w-5 h-5 accent-[#0052CC]"
-                    />
-                  </label>
-                ))}
-              </div>
-
-              {paymentError && (
-                <div className="bg-red-50 border border-red-200 text-red-700 px-3.5 py-2.5 rounded-xl text-xs font-bold">
-                  {paymentError}
+                  ))}
                 </div>
               )}
+            </div>
+          </div>
+        )}
 
-              <button 
-                onClick={async () => {
-                  setPaymentError('');
-                  setIsProcessingPayment(true);
-                  try {
-                    const payableNow = (() => {
+        {/* Payment Modal */}
+        {showPayment && (() => {
+          const helperRate = (formData.helperWorkType === 'Both Load & Unload' || formData.helperWorkType === 'Load & Unload') ? 350 : 200;
+          const calculatedHelperFee = formData.helpersNeeded ? (Number(formData.helperCount) || 1) * helperRate : 0;
+          const calculatedFragileFee = (formData.fragile && serviceFees.fragileEnabled) ? serviceFees.fragileFee : 0;
+          const calculatedPackagingFee = (formData.securePackaging && serviceFees.packagingEnabled) ? serviceFees.securePackagingFee : 0;
+          const totalBookingAmount = estimatedFare + calculatedHelperFee + calculatedFragileFee + calculatedPackagingFee;
+
+          return (
+            <div className="fixed inset-0 z-40 flex flex-col bg-slate-900/40 backdrop-blur-sm animate-in fade-in justify-end">
+              <div className="bg-white rounded-t-3xl p-6 pb-24 shadow-2xl flex flex-col gap-6 animate-in slide-in-from-bottom max-h-[90vh] overflow-y-auto w-full">
+                <div className="flex justify-between items-center">
+                  <h2 className="font-black text-xl text-slate-900">Payment Gateway</h2>
+                  <button onClick={() => !isProcessingPayment && setShowPayment(false)} className="p-2 bg-slate-100 rounded-full hover:bg-slate-200 transition-colors cursor-pointer"><X size={20} /></button>
+                </div>
+
+                {formData.serviceType === 'Outstation' && (() => {
+                  const addonsTotal = calculatedHelperFee + calculatedFragileFee + calculatedPackagingFee;
+                  const walletDiscount = (useWallet && walletInfo.balance > 0)
+                    ? Math.min(walletInfo.balance, walletInfo.maxPerOrder, totalBookingAmount)
+                    : 0;
+                  const pCharge = intercityQuote?.pickupCharge ?? Math.max(estimatedFare >= 100 ? 40 : 0, Math.round(estimatedFare * 0.25));
+                  const rawLm = intercityQuote?.lastMileCharge ?? Math.max(estimatedFare >= 100 ? 40 : 0, Math.round(estimatedFare * 0.20));
+                  const lmCharge = hubCollectionOnly ? 0 : rawLm;
+                  const sCharge = intercityQuote?.shipmentCharge ?? Math.max(0, estimatedFare - pCharge - rawLm);
+                  const isToPay = formData.paymentFlowMode === 'TO_PAY';
+                  const senderPays = isToPay
+                    ? Math.max(0, pCharge + addonsTotal - walletDiscount)
+                    : Math.max(0, pCharge + sCharge + addonsTotal - walletDiscount);
+                  const receiverPays = isToPay ? (sCharge + lmCharge) : lmCharge;
+                  return (
+                    <div className="space-y-2.5">
+                      {/* Service Type (Economy / Standard / Express) */}
+                      <div className="grid grid-cols-3 gap-1.5">
+                        {[
+                          { id: 'Economy', label: 'Economy (1.0x)' },
+                          { id: 'Standard', label: 'Standard (1.15x)' },
+                          { id: 'Express', label: 'Express (1.35x)' }
+                        ].map(svc => {
+                          const active = (formData.intercityServiceType || 'Standard') === svc.id;
+                          return (
+                            <button
+                              key={svc.id}
+                              type="button"
+                              onClick={() => setFormData(prev => ({ ...prev, intercityServiceType: svc.id }))}
+                              className={`py-1.5 px-2 rounded-lg border text-[10px] font-black transition-all cursor-pointer ${active ? 'bg-[#006D77] text-white border-[#006D77]' : 'bg-white text-slate-600 border-slate-200'
+                                }`}
+                            >
+                              {svc.label}
+                            </button>
+                          );
+                        })}
+                      </div>
+                      <div className="grid grid-cols-2 gap-2">
+                        <button
+                          type="button"
+                          onClick={() => setFormData(prev => ({ ...prev, paymentFlowMode: 'PREPAID' }))}
+                          className={`p-2.5 rounded-xl border text-left transition-all cursor-pointer ${!isToPay ? 'bg-emerald-50 border-emerald-500 text-emerald-900' : 'bg-white border-slate-200 text-slate-600'
+                            }`}
+                        >
+                          <div className="text-[11px] font-black uppercase">Option 1: Prepaid</div>
+                          <div className="text-[10px] font-semibold mt-0.5">Sender pays Pickup + Shipment</div>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setFormData(prev => ({ ...prev, paymentFlowMode: 'TO_PAY' }))}
+                          className={`p-2.5 rounded-xl border text-left transition-all cursor-pointer ${isToPay ? 'bg-amber-50 border-amber-500 text-amber-900' : 'bg-white border-slate-200 text-slate-600'
+                            }`}
+                        >
+                          <div className="text-[11px] font-black uppercase">Option 2: To-Pay (COD)</div>
+                          <div className="text-[10px] font-semibold mt-0.5">Receiver pays Shipment + Last-Mile</div>
+                        </button>
+                      </div>
+                      <div className="bg-slate-50 p-3 rounded-xl border border-slate-200/80 text-[11px] space-y-1">
+                        {intercityQuote && (
+                          <div className="text-[10px] font-bold text-[#006D77] pb-1 border-b border-slate-200/70">
+                            {intercityQuote.slabLabel} • {intercityQuote.chargeableWeight} kg • ETA: {intercityQuote.eta}
+                          </div>
+                        )}
+                        <div className="flex justify-between font-semibold text-slate-600">
+                          <span>Pickup Charge (Sender)</span><span>₹{pCharge}</span>
+                        </div>
+                        <div className="flex justify-between font-semibold text-slate-600">
+                          <span>Shipment Charge ({isToPay ? 'Receiver' : 'Sender'})</span><span>₹{sCharge}</span>
+                        </div>
+                        <div className="flex justify-between font-semibold text-slate-600">
+                          <span>Last-Mile Delivery (Receiver)</span><span>₹{lmCharge}</span>
+                        </div>
+                        <div className="pt-1.5 border-t border-slate-200 flex justify-between font-black text-[#0052CC]">
+                          <span>Sender Pays Now</span><span>₹{senderPays}</span>
+                        </div>
+                        <div className="flex justify-between font-bold text-amber-700">
+                          <span>Receiver Pays on Delivery</span><span>₹{receiverPays}</span>
+                        </div>
+                        <p className="text-[10px] text-slate-400 pt-1">Estimated price — final weight verified at Pickup / Source Hub.</p>
+                      </div>
+                    </div>
+                  );
+                })()}
+
+                <div className="bg-slate-50 p-5 rounded-2xl border border-slate-100 text-center">
+                  <p className="text-xs font-bold text-slate-500 uppercase tracking-widest mb-1">
+                    {formData.serviceType === 'Outstation' ? 'Sender Payable Now' : 'Total Payable'}
+                  </p>
+                  <h3 className="text-3xl font-black text-[#0052CC]">
+                    ₹{(() => {
                       const walletDiscount = (useWallet && walletInfo.balance > 0)
                         ? Math.min(walletInfo.balance, walletInfo.maxPerOrder, totalBookingAmount)
                         : 0;
@@ -3282,162 +3178,233 @@ export default function BookingFlow() {
                       const sCharge = intercityQuote?.shipmentCharge ?? Math.max(0, estimatedFare - pCharge - rawLm);
                       const baseSender = formData.paymentFlowMode === 'TO_PAY' ? pCharge : (pCharge + sCharge);
                       return Math.max(0, baseSender + addonsTotal - walletDiscount);
-                    })();
-                    const verified = await openRazorpayCheckout({
-                      amount: payableNow,
-                      name: 'ZyperGo Logistics',
-                      description: `Parcel Booking (${formData.vehicle || 'Standard'})${formData.helpersNeeded ? ` + ${formData.helperCount} Helpers` : ''}`,
-                      purpose: 'booking',
-                      userId: currentUser._id || currentUser.id,
-                      prefill: {
-                        name: currentUser.name,
-                        email: currentUser.email,
-                        contact: currentUser.phone
-                      },
-                      notes: {
-                        vehicle: formData.vehicle || 'Scooter',
-                        serviceType: formData.serviceType || 'Within City',
-                        deliveryMode: formData.serviceType === 'Outstation' ? 'HUB_RELAY' : 'DIRECT_INTRACITY',
-                        helpersNeeded: String(Boolean(formData.helpersNeeded)),
-                        helperCount: String(formData.helpersNeeded ? (Number(formData.helperCount) || 1) : 0),
-                        helperWorkType: formData.helpersNeeded ? formData.helperWorkType : 'None'
-                      }
-                    });
-                    await submitBooking({ ...verified, mode: paymentMethod });
-                    setShowPayment(false);
-                  } catch (payErr) {
-                    setPaymentError(payErr.message || 'Payment could not be completed.');
-                  } finally {
-                    setIsProcessingPayment(false);
-                  }
-                }}
-                disabled={isProcessingPayment}
-                className="w-full bg-[#0052CC] text-white font-black py-4 rounded-xl shadow-[0_8px_20px_-6px_rgba(0,82,204,0.5)] flex justify-center items-center gap-2 mt-4 transition-all active:scale-95 disabled:opacity-75 disabled:active:scale-100 cursor-pointer"
-              >
-                {isProcessingPayment ? (
-                  <><div className="w-5 h-5 border-2 border-white/30 border-t-white rounded-full animate-spin"></div> Processing Securely...</>
-                ) : (
-                  <>Pay ₹{(() => {
-                    const walletDiscount = (useWallet && walletInfo.balance > 0)
-                      ? Math.min(walletInfo.balance, walletInfo.maxPerOrder, totalBookingAmount)
-                      : 0;
-                    if (formData.serviceType !== 'Outstation') return Math.max(0, totalBookingAmount - walletDiscount);
-                    const addonsTotal = calculatedHelperFee + calculatedFragileFee + calculatedPackagingFee;
-                    const pCharge = intercityQuote?.pickupCharge ?? Math.max(estimatedFare >= 100 ? 40 : 0, Math.round(estimatedFare * 0.25));
-                    const rawLm = intercityQuote?.lastMileCharge ?? Math.max(estimatedFare >= 100 ? 40 : 0, Math.round(estimatedFare * 0.20));
-                    const sCharge = intercityQuote?.shipmentCharge ?? Math.max(0, estimatedFare - pCharge - rawLm);
-                    const baseSender = formData.paymentFlowMode === 'TO_PAY' ? pCharge : (pCharge + sCharge);
-                    return Math.max(0, baseSender + addonsTotal - walletDiscount);
-                  })()} Securely</>
+                    })()}
+                  </h3>
+                  <div className="flex flex-wrap items-center justify-center gap-1.5 mt-2">
+                    <span className="text-[11px] font-bold text-slate-600 bg-slate-200/70 px-2.5 py-0.5 rounded-full">Vehicle: ₹{estimatedFare}</span>
+                    {formData.helpersNeeded && (
+                      <span className="text-[11px] font-bold text-amber-800 bg-amber-100/80 px-2.5 py-0.5 rounded-full">
+                        Labour: +₹{calculatedHelperFee}
+                      </span>
+                    )}
+                    {calculatedFragileFee > 0 && (
+                      <span className="text-[11px] font-bold text-amber-800 bg-amber-100/80 px-2.5 py-0.5 rounded-full">
+                        Fragile: +₹{calculatedFragileFee}
+                      </span>
+                    )}
+                    {calculatedPackagingFee > 0 && (
+                      <span className="text-[11px] font-bold text-blue-800 bg-blue-100/80 px-2.5 py-0.5 rounded-full">
+                        Packaging: +₹{calculatedPackagingFee}
+                      </span>
+                    )}
+                  </div>
+                </div>
+
+                <div className="space-y-3">
+                  {[
+                    { id: 'UPI', badge: 'UPI', badgeClass: 'bg-blue-50 text-[#0052CC]', label: 'Pay via UPI (GPay / PhonePe / Paytm)' },
+                    { id: 'Card', badge: 'CC', badgeClass: 'bg-blue-50 text-blue-600', label: 'Credit / Debit Card' },
+                    { id: 'NetBanking', badge: 'NB', badgeClass: 'bg-emerald-50 text-emerald-700', label: 'NetBanking & Wallets (Razorpay)' }
+                  ].map((opt) => (
+                    <label
+                      key={opt.id}
+                      onClick={() => !isProcessingPayment && setPaymentMethod(opt.id)}
+                      className={`flex items-center justify-between p-4 border rounded-xl bg-white shadow-sm cursor-pointer transition-colors ${paymentMethod === opt.id ? 'border-[#0052CC] ring-1 ring-[#0052CC]/20' : 'border-slate-200 hover:border-[#0052CC]/30'
+                        }`}
+                    >
+                      <div className="flex items-center gap-3">
+                        <div className={`w-10 h-10 rounded-full flex items-center justify-center font-bold text-xs ${opt.badgeClass}`}>{opt.badge}</div>
+                        <span className="font-bold text-slate-800 text-sm">{opt.label}</span>
+                      </div>
+                      <input
+                        type="radio"
+                        name="paymentMethod"
+                        checked={paymentMethod === opt.id}
+                        onChange={() => setPaymentMethod(opt.id)}
+                        className="w-5 h-5 accent-[#0052CC]"
+                      />
+                    </label>
+                  ))}
+                </div>
+
+                {paymentError && (
+                  <div className="bg-red-50 border border-red-200 text-red-700 px-3.5 py-2.5 rounded-xl text-xs font-bold">
+                    {paymentError}
+                  </div>
                 )}
-              </button>
-            </div>
-          </div>
-        );
-      })()}
 
-      {/* In-App Cancel Order Confirmation Modal */}
-      {showCancelModal && (
-        <div
-          onClick={() => !loading && setShowCancelModal(false)}
-          className="fixed inset-0 z-[9999] bg-slate-950/60 backdrop-blur-[2px] flex items-center justify-center p-5 animate-in fade-in"
-        >
-          <div
-            onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-xs bg-white rounded-3xl p-5 shadow-2xl border border-slate-100 text-center animate-in zoom-in-95"
-          >
-            <div className="w-12 h-12 rounded-2xl bg-red-50 border border-red-100 text-red-600 flex items-center justify-center mx-auto mb-3">
-              <XCircle size={26} />
-            </div>
-            <h3 className="text-base font-black text-slate-900">Cancel This Order?</h3>
-            <p className="text-xs text-slate-500 font-medium mt-1.5 leading-relaxed">
-              Are you sure you want to cancel this order? Free cancellation applies before parcel pickup.
-            </p>
-            <div className="grid grid-cols-2 gap-2.5 mt-5">
-              <button
-                type="button"
-                disabled={loading}
-                onClick={() => setShowCancelModal(false)}
-                className="py-2.5 px-3 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700 font-bold text-xs transition-colors cursor-pointer disabled:opacity-50"
-              >
-                Keep Order
-              </button>
-              <button
-                type="button"
-                disabled={loading}
-                onClick={confirmCancelBooking}
-                className="py-2.5 px-3 rounded-xl bg-red-600 hover:bg-red-700 text-white font-black text-xs shadow-md shadow-red-600/20 transition-all active:scale-[0.98] cursor-pointer disabled:opacity-50"
-              >
-                {loading ? 'Cancelling...' : 'Yes, Cancel'}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* Items Not Allowed for Shipping Bottom Sheet */}
-      {showProhibitedModal && (
-        <div
-          onClick={() => setShowProhibitedModal(false)}
-          className="fixed inset-0 z-[9999] bg-black/50 backdrop-blur-[1px] flex items-end justify-center animate-in fade-in"
-        >
-          <div
-            onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-md bg-white rounded-t-[28px] px-5 pt-3 pb-6 shadow-2xl animate-in slide-in-from-bottom duration-200 max-h-[85vh] overflow-y-auto"
-          >
-            <div className="w-10 h-1 bg-slate-300 rounded-full mx-auto mb-4" />
-            <div className="flex items-start justify-between gap-3">
-              <div>
-                <h3 className="text-[17px] font-black text-slate-900 leading-tight">
-                  Items not Allowed for Shipping
-                </h3>
-                <p className="text-[11.5px] text-slate-500 font-medium mt-1 leading-snug">
-                  The following items cannot be shipped due to safety and legal restrictions.
-                </p>
+                <button
+                  onClick={async () => {
+                    setPaymentError('');
+                    setIsProcessingPayment(true);
+                    try {
+                      const payableNow = (() => {
+                        const walletDiscount = (useWallet && walletInfo.balance > 0)
+                          ? Math.min(walletInfo.balance, walletInfo.maxPerOrder, totalBookingAmount)
+                          : 0;
+                        if (formData.serviceType !== 'Outstation') return Math.max(0, totalBookingAmount - walletDiscount);
+                        const addonsTotal = calculatedHelperFee + calculatedFragileFee + calculatedPackagingFee;
+                        const pCharge = intercityQuote?.pickupCharge ?? Math.max(estimatedFare >= 100 ? 40 : 0, Math.round(estimatedFare * 0.25));
+                        const rawLm = intercityQuote?.lastMileCharge ?? Math.max(estimatedFare >= 100 ? 40 : 0, Math.round(estimatedFare * 0.20));
+                        const sCharge = intercityQuote?.shipmentCharge ?? Math.max(0, estimatedFare - pCharge - rawLm);
+                        const baseSender = formData.paymentFlowMode === 'TO_PAY' ? pCharge : (pCharge + sCharge);
+                        return Math.max(0, baseSender + addonsTotal - walletDiscount);
+                      })();
+                      const verified = await openRazorpayCheckout({
+                        amount: payableNow,
+                        name: 'ZyperGo Logistics',
+                        description: `Parcel Booking (${formData.vehicle || 'Standard'})${formData.helpersNeeded ? ` + ${formData.helperCount} Helpers` : ''}`,
+                        purpose: 'booking',
+                        userId: currentUser._id || currentUser.id,
+                        prefill: {
+                          name: currentUser.name,
+                          email: currentUser.email,
+                          contact: currentUser.phone
+                        },
+                        notes: {
+                          vehicle: formData.vehicle || 'Scooter',
+                          serviceType: formData.serviceType || 'Within City',
+                          deliveryMode: formData.serviceType === 'Outstation' ? 'HUB_RELAY' : 'DIRECT_INTRACITY',
+                          helpersNeeded: String(Boolean(formData.helpersNeeded)),
+                          helperCount: String(formData.helpersNeeded ? (Number(formData.helperCount) || 1) : 0),
+                          helperWorkType: formData.helpersNeeded ? formData.helperWorkType : 'None'
+                        }
+                      });
+                      await submitBooking({ ...verified, mode: paymentMethod });
+                      setShowPayment(false);
+                    } catch (payErr) {
+                      setPaymentError(payErr.message || 'Payment could not be completed.');
+                    } finally {
+                      setIsProcessingPayment(false);
+                    }
+                  }}
+                  disabled={isProcessingPayment}
+                  className="w-full bg-[#0052CC] text-white font-black py-4 rounded-xl shadow-[0_8px_20px_-6px_rgba(0,82,204,0.5)] flex justify-center items-center gap-2 mt-4 transition-all active:scale-95 disabled:opacity-75 disabled:active:scale-100 cursor-pointer"
+                >
+                  {isProcessingPayment ? (
+                    <><div className="w-5 h-5 border-2 border-white/30 border-t-white rounded-full animate-spin"></div> Processing Securely...</>
+                  ) : (
+                    <>Pay ₹{(() => {
+                      const walletDiscount = (useWallet && walletInfo.balance > 0)
+                        ? Math.min(walletInfo.balance, walletInfo.maxPerOrder, totalBookingAmount)
+                        : 0;
+                      if (formData.serviceType !== 'Outstation') return Math.max(0, totalBookingAmount - walletDiscount);
+                      const addonsTotal = calculatedHelperFee + calculatedFragileFee + calculatedPackagingFee;
+                      const pCharge = intercityQuote?.pickupCharge ?? Math.max(estimatedFare >= 100 ? 40 : 0, Math.round(estimatedFare * 0.25));
+                      const rawLm = intercityQuote?.lastMileCharge ?? Math.max(estimatedFare >= 100 ? 40 : 0, Math.round(estimatedFare * 0.20));
+                      const sCharge = intercityQuote?.shipmentCharge ?? Math.max(0, estimatedFare - pCharge - rawLm);
+                      const baseSender = formData.paymentFlowMode === 'TO_PAY' ? pCharge : (pCharge + sCharge);
+                      return Math.max(0, baseSender + addonsTotal - walletDiscount);
+                    })()} Securely</>
+                  )}
+                </button>
               </div>
+            </div>
+          );
+        })()}
+
+        {/* In-App Cancel Order Confirmation Modal */}
+        {showCancelModal && (
+          <div
+            onClick={() => !loading && setShowCancelModal(false)}
+            className="fixed inset-0 z-[9999] bg-slate-950/60 backdrop-blur-[2px] flex items-center justify-center p-5 animate-in fade-in"
+          >
+            <div
+              onClick={(e) => e.stopPropagation()}
+              className="w-full max-w-xs bg-white rounded-3xl p-5 shadow-2xl border border-slate-100 text-center animate-in zoom-in-95"
+            >
+              <div className="w-12 h-12 rounded-2xl bg-red-50 border border-red-100 text-red-600 flex items-center justify-center mx-auto mb-3">
+                <XCircle size={26} />
+              </div>
+              <h3 className="text-base font-black text-slate-900">Cancel This Order?</h3>
+              <p className="text-xs text-slate-500 font-medium mt-1.5 leading-relaxed">
+                Are you sure you want to cancel this order? Free cancellation applies before parcel pickup.
+              </p>
+              <div className="grid grid-cols-2 gap-2.5 mt-5">
+                <button
+                  type="button"
+                  disabled={loading}
+                  onClick={() => setShowCancelModal(false)}
+                  className="py-2.5 px-3 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700 font-bold text-xs transition-colors cursor-pointer disabled:opacity-50"
+                >
+                  Keep Order
+                </button>
+                <button
+                  type="button"
+                  disabled={loading}
+                  onClick={confirmCancelBooking}
+                  className="py-2.5 px-3 rounded-xl bg-red-600 hover:bg-red-700 text-white font-black text-xs shadow-md shadow-red-600/20 transition-all active:scale-[0.98] cursor-pointer disabled:opacity-50"
+                >
+                  {loading ? 'Cancelling...' : 'Yes, Cancel'}
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* Items Not Allowed for Shipping Bottom Sheet */}
+        {showProhibitedModal && (
+          <div
+            onClick={() => setShowProhibitedModal(false)}
+            className="fixed inset-0 z-[9999] bg-black/50 backdrop-blur-[1px] flex items-end justify-center animate-in fade-in"
+          >
+            <div
+              onClick={(e) => e.stopPropagation()}
+              className="w-full max-w-md bg-white rounded-t-[28px] px-5 pt-3 pb-6 shadow-2xl animate-in slide-in-from-bottom duration-200 max-h-[85vh] overflow-y-auto"
+            >
+              <div className="w-10 h-1 bg-slate-300 rounded-full mx-auto mb-4" />
+              <div className="flex items-start justify-between gap-3">
+                <div>
+                  <h3 className="text-[17px] font-black text-slate-900 leading-tight">
+                    Items not Allowed for Shipping
+                  </h3>
+                  <p className="text-[11.5px] text-slate-500 font-medium mt-1 leading-snug">
+                    The following items cannot be shipped due to safety and legal restrictions.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setShowProhibitedModal(false)}
+                  className="p-1.5 rounded-full text-slate-500 hover:text-slate-800 hover:bg-slate-100 transition-colors cursor-pointer shrink-0"
+                >
+                  <X size={18} />
+                </button>
+              </div>
+
+              <div className="grid grid-cols-3 gap-x-3 gap-y-5 mt-5">
+                {[
+                  { label: 'Passport', Icon: BookOpen },
+                  { label: 'Drugs & Narcotics', Icon: Leaf },
+                  { label: 'Cheques/Drafts', Icon: Banknote },
+                  { label: 'Credit and ATM cards', Icon: CreditCard },
+                  { label: 'Batteries', Icon: BatteryCharging },
+                  { label: 'Industrial Solvents', Icon: FlaskConical },
+                  { label: 'Jewellery', Icon: Gem },
+                  { label: 'Explosives', Icon: Flame },
+                  { label: 'Liquor', Icon: Wine },
+                ].map(({ label, Icon }) => (
+                  <div key={label} className="flex flex-col items-center text-center">
+                    <div className="relative w-12 h-12 rounded-full border-[2.5px] border-[#DC2626] bg-white flex items-center justify-center shadow-xs">
+                      <Icon size={22} className="text-slate-900" strokeWidth={2.2} />
+                      <span className="absolute w-11 h-[2.5px] bg-[#DC2626] -rotate-45 rounded-full pointer-events-none" />
+                    </div>
+                    <span className="text-[11px] font-semibold text-slate-700 leading-tight mt-1.5 px-0.5">
+                      {label}
+                    </span>
+                  </div>
+                ))}
+              </div>
+
               <button
                 type="button"
                 onClick={() => setShowProhibitedModal(false)}
-                className="p-1.5 rounded-full text-slate-500 hover:text-slate-800 hover:bg-slate-100 transition-colors cursor-pointer shrink-0"
+                className="w-full mt-6 py-3 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-black text-xs transition-all active:scale-[0.98] cursor-pointer"
               >
-                <X size={18} />
+                Got it
               </button>
             </div>
-
-            <div className="grid grid-cols-3 gap-x-3 gap-y-5 mt-5">
-              {[
-                { label: 'Passport', Icon: BookOpen },
-                { label: 'Drugs & Narcotics', Icon: Leaf },
-                { label: 'Cheques/Drafts', Icon: Banknote },
-                { label: 'Credit and ATM cards', Icon: CreditCard },
-                { label: 'Batteries', Icon: BatteryCharging },
-                { label: 'Industrial Solvents', Icon: FlaskConical },
-                { label: 'Jewellery', Icon: Gem },
-                { label: 'Explosives', Icon: Flame },
-                { label: 'Liquor', Icon: Wine },
-              ].map(({ label, Icon }) => (
-                <div key={label} className="flex flex-col items-center text-center">
-                  <div className="relative w-12 h-12 rounded-full border-[2.5px] border-[#DC2626] bg-white flex items-center justify-center shadow-xs">
-                    <Icon size={22} className="text-slate-900" strokeWidth={2.2} />
-                    <span className="absolute w-11 h-[2.5px] bg-[#DC2626] -rotate-45 rounded-full pointer-events-none" />
-                  </div>
-                  <span className="text-[11px] font-semibold text-slate-700 leading-tight mt-1.5 px-0.5">
-                    {label}
-                  </span>
-                </div>
-              ))}
-            </div>
-
-            <button
-              type="button"
-              onClick={() => setShowProhibitedModal(false)}
-              className="w-full mt-6 py-3 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-black text-xs transition-all active:scale-[0.98] cursor-pointer"
-            >
-              Got it
-            </button>
           </div>
-        </div>
-      )}
+        )}
 
       </div>
     </div>
@@ -3449,7 +3416,7 @@ function ToggleRow({ icon, label, name, checked, onChange, badge }) {
     <label className="flex items-center justify-between p-4 border border-slate-200 rounded-xl bg-white shadow-sm cursor-pointer active:scale-[0.98] transition-transform">
       <div className="flex items-center gap-3">
         <div className="w-8 h-8 rounded-full bg-slate-50 flex items-center justify-center border border-slate-100">
-           {icon}
+          {icon}
         </div>
         <div className="flex items-center gap-2">
           <span className="text-sm font-bold text-slate-800">{label}</span>
@@ -3472,11 +3439,10 @@ function VehicleOption({ vehicle, price, isRecommended, selected, onClick, onVie
   return (
     <div
       onClick={onClick}
-      className={`relative rounded-2xl p-2.5 flex flex-col justify-between cursor-pointer transition-all active:scale-[0.98] bg-white ${
-        selected
+      className={`relative rounded-2xl p-2.5 flex flex-col justify-between cursor-pointer transition-all active:scale-[0.98] bg-white ${selected
           ? 'border-2 border-[#0052CC] ring-2 ring-[#0052CC]/15 shadow-md bg-blue-50/20'
           : 'border border-slate-200 hover:border-blue-300 shadow-2xs'
-      }`}
+        }`}
     >
       {/* Top Row: Recommended Tag + Selection Indicator */}
       <div className="flex items-center justify-between gap-1 min-h-[20px]">
@@ -3488,9 +3454,8 @@ function VehicleOption({ vehicle, price, isRecommended, selected, onClick, onVie
           <span />
         )}
         <div
-          className={`w-5 h-5 rounded-full border flex items-center justify-center shrink-0 ${
-            selected ? 'border-[#0052CC] bg-[#0052CC] text-white' : 'border-slate-300 bg-white'
-          }`}
+          className={`w-5 h-5 rounded-full border flex items-center justify-center shrink-0 ${selected ? 'border-[#0052CC] bg-[#0052CC] text-white' : 'border-slate-300 bg-white'
+            }`}
         >
           {selected && <Check size={11} strokeWidth={3.5} />}
         </div>

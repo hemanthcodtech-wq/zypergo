@@ -84,8 +84,8 @@ export default function TermsPage() {
     },
     {
       num: 15,
-      title: "Real-Time GPS Tracking & Satellite Telemetry",
-      desc: "ZyperGo provides continuous real-time satellite telemetry showing estimated vehicle location and ETA. Live tracking is subject to cellular network coverage, GPS satellite line-of-sight, and traffic conditions, and is provided on a commercially best-effort basis without warranty against transient latency."
+      title: "Real-Time GPS Tracking & Background Location Consent",
+      desc: "Customer location is accessed only in the foreground while using the app when explicitly requested via Locate Me. Delivery Captains/Drivers consent to foreground and background GPS location collection (including speed and heading) even when the app is closed or not in use, so live tracking and navigation remain active and shared with assigned Customers, Hubs, and ZyperGo Dispatch during active shifts and deliveries."
     },
     {
       num: 16,

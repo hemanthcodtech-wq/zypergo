@@ -23,6 +23,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { GoogleSignin, statusCodes } from '@react-native-google-signin/google-signin';
 import * as Notifications from 'expo-notifications';
 import * as Updates from 'expo-updates';
+import LocationDisclosureModal from './src/components/LocationDisclosureModal';
 
 Notifications.setNotificationHandler({
   handleNotification: async () => ({
@@ -53,6 +54,62 @@ export default function App() {
   // Dev URL modal state
   const [showConfigModal, setShowConfigModal] = useState(false);
   const [customUrlInput, setCustomUrlInput] = useState('');
+  const [showLocationDisclosure, setShowLocationDisclosure] = useState(false);
+
+  const sendLocationResultToWebView = (granted) => {
+    if (!webViewRef.current) return;
+    webViewRef.current.injectJavaScript(`
+      (function() {
+        try {
+          if (window.__onCustomerLocationDisclosureResult) {
+            window.__onCustomerLocationDisclosureResult({ granted: ${Boolean(granted)} });
+          }
+        } catch (e) {}
+      })();
+      true;
+    `);
+  };
+
+  const handleRequestForegroundLocation = async () => {
+    if (Platform.OS !== 'android') {
+      sendLocationResultToWebView(true);
+      return;
+    }
+    try {
+      const fineGranted = await PermissionsAndroid.check(PermissionsAndroid.PERMISSIONS.ACCESS_FINE_LOCATION);
+      if (fineGranted) {
+        sendLocationResultToWebView(true);
+        return;
+      }
+    } catch (_) {}
+    setShowLocationDisclosure(true);
+  };
+
+  const handleAcceptCustomerLocation = async () => {
+    setShowLocationDisclosure(false);
+    if (Platform.OS !== 'android') {
+      sendLocationResultToWebView(true);
+      return;
+    }
+    try {
+      // Customer app ONLY requests foreground location (NEVER background location)
+      const results = await PermissionsAndroid.requestMultiple([
+        PermissionsAndroid.PERMISSIONS.ACCESS_FINE_LOCATION,
+        PermissionsAndroid.PERMISSIONS.ACCESS_COARSE_LOCATION
+      ]);
+      const granted =
+        results[PermissionsAndroid.PERMISSIONS.ACCESS_FINE_LOCATION] === PermissionsAndroid.RESULTS.GRANTED ||
+        results[PermissionsAndroid.PERMISSIONS.ACCESS_COARSE_LOCATION] === PermissionsAndroid.RESULTS.GRANTED;
+      sendLocationResultToWebView(granted);
+    } catch (_) {
+      sendLocationResultToWebView(false);
+    }
+  };
+
+  const handleDeclineCustomerLocation = () => {
+    setShowLocationDisclosure(false);
+    sendLocationResultToWebView(false);
+  };
 
   const dismissSplash = () => {
     if (splashDismissedRef.current) return;
@@ -261,6 +318,10 @@ export default function App() {
         } catch (err) {}
         return;
       }
+      if (data?.type === 'REQUEST_FOREGROUND_LOCATION') {
+        handleRequestForegroundLocation();
+        return;
+      }
       if (data?.type === 'EXIT_APP') {
         const now = Date.now();
         if (now - lastBackPressTime.current < 2000) {
@@ -460,6 +521,13 @@ export default function App() {
           </View>
         )}
       </View>
+
+      {/* Foreground-Only Prominent Disclosure for Customer Locate Me */}
+      <LocationDisclosureModal
+        visible={showLocationDisclosure}
+        onAccept={handleAcceptCustomerLocation}
+        onDecline={handleDeclineCustomerLocation}
+      />
 
       {/* Dev IP Config Modal */}
       <Modal visible={showConfigModal} transparent={true} animationType="fade">

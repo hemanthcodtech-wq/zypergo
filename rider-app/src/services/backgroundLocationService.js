@@ -77,15 +77,11 @@ export async function startBackgroundLocationTracking(orderIds = []) {
       return false;
     }
 
+    // Guard: NEVER trigger an OS permission prompt from background startup.
+    // Foreground permission must already be granted via the Prominent Disclosure flow.
     const fg = await Location.getForegroundPermissionsAsync();
     if (fg.status !== 'granted') {
-      const reqFg = await Location.requestForegroundPermissionsAsync();
-      if (reqFg.status !== 'granted') return false;
-    }
-
-    const bg = await Location.getBackgroundPermissionsAsync();
-    if (bg.status !== 'granted') {
-      await Location.requestBackgroundPermissionsAsync().catch(() => {});
+      return false;
     }
 
     const alreadyStarted = await Location.hasStartedLocationUpdatesAsync(BACKGROUND_LOCATION_TASK);

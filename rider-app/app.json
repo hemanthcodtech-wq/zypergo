@@ -77,7 +77,9 @@
         "expo-location",
         {
           "isAndroidBackgroundLocationEnabled": true,
-          "isAndroidForegroundServiceEnabled": true
+          "isAndroidForegroundServiceEnabled": true,
+          "locationAlwaysAndWhenInUsePermission": "ZyperGo Captain collects precise GPS location, speed, and heading to enable nearby delivery order matching, turn-by-turn navigation, and live shipment tracking even when the app is closed or not in use.",
+          "locationWhenInUsePermission": "ZyperGo Captain uses your location to match nearby delivery orders and navigate to pickup and drop points."
         }
       ],
       [

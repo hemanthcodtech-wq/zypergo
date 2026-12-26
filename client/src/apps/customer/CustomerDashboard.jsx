@@ -10,6 +10,7 @@ import L from 'leaflet';
 import api from '../../api';
 import { ZYPERGO_LOGO } from '../../assets/logoDataUri';
 import { reverseGeocode } from '../../utils/locationService';
+import { requestForegroundLocationConsent } from '../../utils/locationDisclosure';
 import PinLocationModal from '../../components/common/PinLocationModal';
 import { createLiveVehicleMarkerIcon } from '../../utils/mapVehicleIcons';
 
@@ -113,25 +114,7 @@ export default function CustomerDashboard() {
       } catch (e) {}
     }
 
-    // Fetch Location with high accuracy & update map coordinates
-    if (navigator.geolocation && !savedPin) {
-      navigator.geolocation.getCurrentPosition(async (position) => {
-        try {
-          const { latitude, longitude } = position.coords;
-          setUserCoords([latitude, longitude]);
-          const loc = await reverseGeocode(latitude, longitude);
-          if (loc && loc.city) {
-            setUserLocationName(loc.colony ? `${loc.colony}, ${loc.city}` : `${loc.city}, ${loc.state || 'Telangana'}`);
-          }
-        } catch (error) {
-          console.error("Error geocoding location:", error);
-        }
-      }, (err) => {
-        console.warn("Geolocation warning:", err.message);
-      }, { enableHighAccuracy: true, timeout: 8000 });
-    }
-
-    // Fetch recent orders
+    // Fetch recent orders (do NOT auto-request GPS on startup/mount — Play Store Policy)
     const fetchOrders = async () => {
       try {
         const res = await api.get('/bookings/my-bookings');
@@ -227,7 +210,9 @@ export default function CustomerDashboard() {
     };
   }, [userCoords[0], userCoords[1]]);
 
-  const handleRecenter = () => {
+  const handleRecenter = async () => {
+    const allowed = await requestForegroundLocationConsent();
+    if (!allowed) return;
     if (navigator.geolocation) {
       navigator.geolocation.getCurrentPosition((pos) => {
         setUserCoords([pos.coords.latitude, pos.coords.longitude]);

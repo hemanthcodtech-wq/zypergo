@@ -25,6 +25,7 @@ import { GoogleSignin, statusCodes } from '@react-native-google-signin/google-si
 import * as Notifications from 'expo-notifications';
 import * as Device from 'expo-device';
 import * as Updates from 'expo-updates';
+import LocationDisclosureModal from './src/components/LocationDisclosureModal';
 import { floatingOverlayService } from './src/services/floatingOverlayService';
 import {
   startBackgroundLocationTracking,
@@ -489,6 +490,11 @@ export default function App() {
         }
         return;
       }
+      if (data?.type === 'REQUEST_GPS_DISCLOSURE' || data?.type === 'REQUEST_BACKGROUND_GPS_DISCLOSURE') {
+        hasPromptedGpsRef.current = false;
+        checkAndPromptGps();
+        return;
+      }
       if (data?.type === 'CAPTAIN_ONLINE_STATUS') {
         isCaptainOnlineRef.current = !!data.isOnline;
         if (!data.isOnline) {
@@ -820,61 +826,12 @@ export default function App() {
 {/* Native Android Floating Screen Overlay handled in background by FloatingOverlayService */}
 
       {/* Google Play Store Compliant Prominent Disclosure for Location & Background Tracking */}
-      <Modal
+      <LocationDisclosureModal
         visible={showGpsModal}
-        transparent={true}
-        animationType="fade"
-        onRequestClose={handleDenyGps}
-      >
-        <View style={styles.gpsModalBackdrop}>
-          <View style={styles.gpsModalCard}>
-            <View style={styles.gpsIconCircle}>
-              <Text style={{ fontSize: 30 }}>📍</Text>
-            </View>
-            <Text style={styles.gpsDisclosureBadge}>LOCATION ACCESS DISCLOSURE</Text>
-            <Text style={styles.gpsModalTitle}>Turn on GPS &amp; Background Location</Text>
-            <Text style={styles.gpsModalDesc}>
-              ZyperGo Captain collects location data to enable nearby delivery order matching, turn-by-turn navigation, and live shipment tracking even when the app is closed or not in use.
-            </Text>
-
-            <View style={styles.gpsBulletsBox}>
-              <Text style={styles.gpsBulletItem}>
-                <Text style={styles.gpsBulletBold}>• Nearby Order Alerts: </Text>
-                Match you with pickup and delivery jobs near your live location.
-              </Text>
-              <Text style={styles.gpsBulletItem}>
-                <Text style={styles.gpsBulletBold}>• Always-On Live Tracking: </Text>
-                Update customers &amp; hubs with real-time delivery progress even when the app is minimized or closed.
-              </Text>
-              <Text style={styles.gpsBulletItem}>
-                <Text style={styles.gpsBulletBold}>• Route &amp; Distance Accuracy: </Text>
-                Calculate exact trip distance and On-My-Way-Home route matches.
-              </Text>
-            </View>
-
-            <Text style={styles.gpsPolicyNote}>
-              Location data is used solely for active delivery operations and is never sold to third parties.
-            </Text>
-
-            <View style={styles.gpsModalActions}>
-              <TouchableOpacity
-                style={styles.gpsDenyButton}
-                activeOpacity={0.7}
-                onPress={handleDenyGps}
-              >
-                <Text style={styles.gpsDenyText}>Not Now</Text>
-              </TouchableOpacity>
-              <TouchableOpacity
-                style={styles.gpsAllowButton}
-                activeOpacity={0.85}
-                onPress={handleAllowGps}
-              >
-                <Text style={styles.gpsAllowText}>Accept &amp; Allow</Text>
-              </TouchableOpacity>
-            </View>
-          </View>
-        </View>
-      </Modal>
+        mode="background"
+        onAccept={handleAllowGps}
+        onDecline={handleDenyGps}
+      />
 
       {/* Dev IP Config Modal */}
       <Modal visible={showConfigModal} transparent={true} animationType="fade">

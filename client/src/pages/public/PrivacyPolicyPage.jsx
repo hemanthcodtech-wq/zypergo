@@ -25,7 +25,7 @@ export default function PrivacyPolicyPage() {
     {
       num: 3,
       title: "Real-Time GPS & Background Location Telemetry",
-      desc: "For Captains and active shipment senders, we collect precise foreground and background GPS coordinates, velocity, and bearing angles. This data powers live map tracking, turn-by-turn navigation, proximity trip dispatch, and accurate customer arrival estimates (ETA)."
+      desc: "For Customers, ZyperGo accesses precise foreground GPS location only when you tap Locate Me while using the app to detect your pickup address. For Delivery Captains/Drivers, ZyperGo collects precise GPS coordinates, speed, and heading—including in the background even when the app is closed or not in use—to enable nearby order matching, turn-by-turn navigation, and live shipment tracking shared with assigned Customers, Hubs, and ZyperGo Dispatch/Admin."
     },
     {
       num: 4,
