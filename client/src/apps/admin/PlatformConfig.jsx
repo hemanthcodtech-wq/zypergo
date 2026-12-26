@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
-import { Save, Settings, ShieldAlert, Truck, MapPin, UserPlus, Package, AlertTriangle, CheckCircle, Clock, Plus, Trash2, HelpCircle } from 'lucide-react';
+import { Save, Settings, ShieldAlert, Truck, MapPin, UserPlus, Package, AlertTriangle, CheckCircle, Clock, Plus, Trash2, HelpCircle, Image as ImageIcon, Film, Upload } from 'lucide-react';
 import api from '../../api';
+import { getImageUrl } from '../../utils/imageUrl';
 
 export default function PlatformConfig() {
   const [config, setConfig] = useState({
@@ -76,6 +77,14 @@ export default function PlatformConfig() {
   const [faqsSaving, setFaqsSaving] = useState(false);
   const [faqsMsg, setFaqsMsg] = useState('');
 
+  // Customer Ad Banners & Story Ads State
+  const [homeBanners, setHomeBanners] = useState([]);
+  const [storyAds, setStoryAds] = useState([]);
+  const [homeIntervalMs, setHomeIntervalMs] = useState(1000);
+  const [bannersSaving, setBannersSaving] = useState(false);
+  const [bannersMsg, setBannersMsg] = useState('');
+  const [uploadingBannerIdx, setUploadingBannerIdx] = useState(null);
+
   useEffect(() => {
     api.get('/pricing/admin-additional-services')
       .then(res => {
@@ -124,7 +133,61 @@ export default function PlatformConfig() {
         }
       })
       .catch(() => {});
+
+    api.get('/support/banners')
+      .then(res => {
+        if (res.data?.success && res.data?.data) {
+          setHomeBanners(res.data.data.homeBanners || []);
+          setStoryAds(res.data.data.storyAds || []);
+          setHomeIntervalMs(res.data.data.homeIntervalMs || 1000);
+        }
+      })
+      .catch(() => {});
   }, []);
+
+  const handleUploadBannerFile = async (e, type, idx) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setUploadingBannerIdx(`${type}_${idx}`);
+    const fd = new FormData();
+    fd.append('file', file);
+    try {
+      const res = await api.post('/upload', fd);
+      if (res.data?.success && res.data?.url) {
+        if (type === 'home') {
+          setHomeBanners(prev => prev.map((b, i) => (i === idx ? { ...b, imageUrl: res.data.url } : b)));
+        } else {
+          const isVideo = file.type.startsWith('video/') || /\.(mp4|webm|mov)$/i.test(file.name);
+          setStoryAds(prev => prev.map((s, i) => (i === idx ? { ...s, mediaUrl: res.data.url, mediaType: isVideo ? 'video' : 'image' } : s)));
+        }
+      }
+    } catch {
+      setBannersMsg('Failed to upload media file');
+    } finally {
+      setUploadingBannerIdx(null);
+    }
+  };
+
+  const handleSaveBanners = async () => {
+    setBannersSaving(true);
+    setBannersMsg('');
+    try {
+      const res = await api.put('/support/banners', { homeBanners, storyAds, homeIntervalMs });
+      if (res.data?.success && res.data?.data) {
+        setHomeBanners(res.data.data.homeBanners || []);
+        setStoryAds(res.data.data.storyAds || []);
+        setHomeIntervalMs(res.data.data.homeIntervalMs || 1000);
+        setBannersMsg('Ad Banners & Story Ads saved globally!');
+        setTimeout(() => setBannersMsg(''), 3000);
+      } else {
+        setBannersMsg('Failed to save banners');
+      }
+    } catch {
+      setBannersMsg('Error saving banners');
+    } finally {
+      setBannersSaving(false);
+    }
+  };
 
   const handleAddFaq = () => {
     setSupportFaqs(prev => [...prev, { question: '', answer: '' }]);
@@ -828,6 +891,195 @@ export default function PlatformConfig() {
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+
+        {/* Customer App Ad Banners & Full-Screen Story Ads */}
+        <div className="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden md:col-span-2">
+          <div className="bg-slate-50 border-b border-slate-200 p-4 font-bold text-slate-700 flex items-center justify-between flex-wrap gap-3">
+            <span className="flex items-center gap-2">
+              <ImageIcon size={18} className="text-[#0052CC]" /> Customer Ad Banners &amp; Story Intro Ads
+            </span>
+            <button
+              type="button"
+              onClick={handleSaveBanners}
+              disabled={bannersSaving}
+              className="flex items-center gap-1.5 bg-slate-900 hover:bg-slate-800 text-white px-4 py-1.5 rounded-lg text-xs font-bold shadow-xs transition cursor-pointer disabled:opacity-50"
+            >
+              <Save size={14} /> {bannersSaving ? 'Saving...' : 'Save Banners & Ads'}
+            </button>
+          </div>
+
+          <div className="p-6 space-y-6">
+            {bannersMsg && (
+              <div className="p-3 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-700 text-xs font-bold">
+                {bannersMsg}
+              </div>
+            )}
+
+            {/* 1. Home Ad Banners (Auto-streaming every 1s) */}
+            <div className="space-y-3">
+              <div className="flex items-center justify-between flex-wrap gap-2">
+                <div>
+                  <h4 className="text-sm font-black text-slate-900">Home Ad Banners (Auto-Stream in Place)</h4>
+                  <p className="text-xs text-slate-500">
+                    Recommended Size: <span className="font-bold text-[#0052CC]">1080 × 360 px (3:1 Landscape)</span> • Streams automatically inside the Home Ad Banner box.
+                  </p>
+                </div>
+                <div className="flex items-center gap-2">
+                  <label className="text-[11px] font-bold text-slate-600">Interval (ms):</label>
+                  <input
+                    type="number"
+                    min={500}
+                    max={10000}
+                    step={500}
+                    value={homeIntervalMs}
+                    onChange={(e) => setHomeIntervalMs(Number(e.target.value) || 1000)}
+                    className="w-20 px-2 py-1 border border-slate-300 rounded text-xs font-bold"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setHomeBanners(prev => [...prev, { imageUrl: '', title: '', linkUrl: '', isActive: true }])}
+                    className="inline-flex items-center gap-1 bg-[#0052CC] hover:bg-blue-700 text-white px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer"
+                  >
+                    <Plus size={14} /> Add Banner
+                  </button>
+                </div>
+              </div>
+
+              <div className="space-y-2.5">
+                {homeBanners.map((banner, idx) => (
+                  <div key={banner._id || idx} className="p-3.5 rounded-xl border border-slate-200 bg-slate-50/70 flex flex-col sm:flex-row items-start sm:items-center gap-3">
+                    <div className="w-full sm:w-44 h-16 rounded-xl bg-white border border-slate-200 overflow-hidden flex items-center justify-center shrink-0">
+                      {banner.imageUrl ? (
+                        <img src={getImageUrl(banner.imageUrl)} alt="Banner" className="w-full h-full object-cover" />
+                      ) : (
+                        <span className="text-[10px] font-bold text-slate-400">1080 × 360 px</span>
+                      )}
+                    </div>
+                    <div className="flex-1 grid grid-cols-1 sm:grid-cols-2 gap-2 w-full">
+                      <input
+                        type="text"
+                        value={banner.title}
+                        onChange={(e) => setHomeBanners(prev => prev.map((b, i) => (i === idx ? { ...b, title: e.target.value } : b)))}
+                        placeholder="Banner Title (Optional)"
+                        className="px-3 py-1.5 text-xs font-semibold border border-slate-300 rounded-lg bg-white"
+                      />
+                      <input
+                        type="text"
+                        value={banner.linkUrl}
+                        onChange={(e) => setHomeBanners(prev => prev.map((b, i) => (i === idx ? { ...b, linkUrl: e.target.value } : b)))}
+                        placeholder="Click Link e.g. /booking (Optional)"
+                        className="px-3 py-1.5 text-xs font-semibold border border-slate-300 rounded-lg bg-white"
+                      />
+                    </div>
+                    <div className="flex items-center gap-2 shrink-0">
+                      <label className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-white border border-slate-300 text-xs font-bold text-slate-700 hover:bg-slate-100 cursor-pointer">
+                        <Upload size={13} />
+                        <span>{uploadingBannerIdx === `home_${idx}` ? 'Uploading...' : 'Upload'}</span>
+                        <input type="file" accept="image/*" className="hidden" onChange={(e) => handleUploadBannerFile(e, 'home', idx)} />
+                      </label>
+                      <button
+                        type="button"
+                        onClick={() => setHomeBanners(prev => prev.filter((_, i) => i !== idx))}
+                        className="p-1.5 rounded-lg text-red-500 hover:bg-red-50 cursor-pointer"
+                      >
+                        <Trash2 size={15} />
+                      </button>
+                    </div>
+                  </div>
+                ))}
+                {homeBanners.length === 0 && (
+                  <div className="text-center py-4 text-xs text-slate-400 border border-dashed border-slate-200 rounded-xl">
+                    No Home Ad Banners added yet. Click &ldquo;Add Banner&rdquo; to upload up to 5 banners.
+                  </div>
+                )}
+              </div>
+            </div>
+
+            {/* 2. Full-Screen Story Intro Ads (Hotstar / WhatsApp Status Style) */}
+            <div className="pt-5 border-t border-slate-200 space-y-3">
+              <div className="flex items-center justify-between flex-wrap gap-2">
+                <div>
+                  <h4 className="text-sm font-black text-slate-900 flex items-center gap-1.5">
+                    <Film size={16} className="text-[#FF6B00]" /> App-Open Full-Screen Story Ads (Image / Video)
+                  </h4>
+                  <p className="text-xs text-slate-500">
+                    Recommended Size: <span className="font-bold text-[#FF6B00]">1080 × 1920 px (9:16 Portrait Image or MP4 Video)</span> • Shows after Splash with WhatsApp Status tap &amp; Skip button.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setStoryAds(prev => [...prev, { mediaUrl: '', mediaType: 'image', title: '', durationSec: 5, isActive: true }])}
+                  className="inline-flex items-center gap-1 bg-[#FF6B00] hover:bg-orange-600 text-white px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer"
+                >
+                  <Plus size={14} /> Add Story Ad
+                </button>
+              </div>
+
+              <div className="space-y-2.5">
+                {storyAds.map((ad, idx) => (
+                  <div key={ad._id || idx} className="p-3.5 rounded-xl border border-slate-200 bg-slate-50/70 flex flex-col sm:flex-row items-start sm:items-center gap-3">
+                    <div className="w-16 h-24 rounded-xl bg-black border border-slate-200 overflow-hidden flex items-center justify-center shrink-0">
+                      {ad.mediaUrl ? (
+                        ad.mediaType === 'video' ? (
+                          <video src={getImageUrl(ad.mediaUrl)} className="w-full h-full object-contain" muted />
+                        ) : (
+                          <img src={getImageUrl(ad.mediaUrl)} alt="Story Ad" className="w-full h-full object-contain" />
+                        )
+                      ) : (
+                        <span className="text-[9px] font-bold text-slate-400 text-center px-1">9:16</span>
+                      )}
+                    </div>
+                    <div className="flex-1 grid grid-cols-1 sm:grid-cols-3 gap-2 w-full">
+                      <input
+                        type="text"
+                        value={ad.title}
+                        onChange={(e) => setStoryAds(prev => prev.map((s, i) => (i === idx ? { ...s, title: e.target.value } : s)))}
+                        placeholder="Story Title (Optional)"
+                        className="px-3 py-1.5 text-xs font-semibold border border-slate-300 rounded-lg bg-white"
+                      />
+                      <select
+                        value={ad.mediaType}
+                        onChange={(e) => setStoryAds(prev => prev.map((s, i) => (i === idx ? { ...s, mediaType: e.target.value } : s)))}
+                        className="px-3 py-1.5 text-xs font-bold border border-slate-300 rounded-lg bg-white"
+                      >
+                        <option value="image">Image</option>
+                        <option value="video">Video (MP4)</option>
+                      </select>
+                      <input
+                        type="number"
+                        min={2}
+                        max={30}
+                        value={ad.durationSec}
+                        onChange={(e) => setStoryAds(prev => prev.map((s, i) => (i === idx ? { ...s, durationSec: Number(e.target.value) || 5 } : s)))}
+                        placeholder="Seconds (5)"
+                        className="px-3 py-1.5 text-xs font-bold border border-slate-300 rounded-lg bg-white"
+                      />
+                    </div>
+                    <div className="flex items-center gap-2 shrink-0">
+                      <label className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-white border border-slate-300 text-xs font-bold text-slate-700 hover:bg-slate-100 cursor-pointer">
+                        <Upload size={13} />
+                        <span>{uploadingBannerIdx === `story_${idx}` ? 'Uploading...' : 'Upload'}</span>
+                        <input type="file" accept="image/*,video/*" className="hidden" onChange={(e) => handleUploadBannerFile(e, 'story', idx)} />
+                      </label>
+                      <button
+                        type="button"
+                        onClick={() => setStoryAds(prev => prev.filter((_, i) => i !== idx))}
+                        className="p-1.5 rounded-lg text-red-500 hover:bg-red-50 cursor-pointer"
+                      >
+                        <Trash2 size={15} />
+                      </button>
+                    </div>
+                  </div>
+                ))}
+                {storyAds.length === 0 && (
+                  <div className="text-center py-4 text-xs text-slate-400 border border-dashed border-slate-200 rounded-xl">
+                    No App-Open Story Ads configured. Click &ldquo;Add Story Ad&rdquo; to upload image or video ads.
+                  </div>
+                )}
+              </div>
+            </div>
           </div>
         </div>
 

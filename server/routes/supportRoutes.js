@@ -2,6 +2,71 @@ const express = require('express');
 const router = express.Router();
 const supportController = require('../controllers/supportController');
 const { ensureSupportFaqConfig } = require('../models/SupportFaqConfig');
+const { ensurePromoBannerConfig } = require('../models/PromoBannerConfig');
+
+// --- Public / Global Customer Ad Banners & Story Ads ---
+router.get('/banners', async (req, res) => {
+  try {
+    const cfg = await ensurePromoBannerConfig();
+    res.json({
+      success: true,
+      data: {
+        homeIntervalMs: cfg.homeIntervalMs || 1000,
+        homeBanners: cfg.homeBanners || [],
+        storyAds: cfg.storyAds || []
+      }
+    });
+  } catch (err) {
+    res.status(500).json({ success: false, message: err.message });
+  }
+});
+
+router.put('/banners', async (req, res) => {
+  try {
+    const { homeBanners, storyAds, homeIntervalMs } = req.body || {};
+    const cfg = await ensurePromoBannerConfig();
+
+    if (Array.isArray(homeBanners)) {
+      cfg.homeBanners = homeBanners
+        .filter((b) => b && String(b.imageUrl || '').trim())
+        .map((b) => ({
+          imageUrl: String(b.imageUrl).trim(),
+          title: String(b.title || '').trim(),
+          linkUrl: String(b.linkUrl || '').trim(),
+          isActive: b.isActive !== false
+        }));
+    }
+
+    if (Array.isArray(storyAds)) {
+      cfg.storyAds = storyAds
+        .filter((s) => s && String(s.mediaUrl || '').trim())
+        .map((s) => ({
+          mediaUrl: String(s.mediaUrl).trim(),
+          mediaType: s.mediaType === 'video' ? 'video' : 'image',
+          title: String(s.title || '').trim(),
+          durationSec: Math.max(2, Math.min(30, Number(s.durationSec) || 5)),
+          linkUrl: String(s.linkUrl || '').trim(),
+          isActive: s.isActive !== false
+        }));
+    }
+
+    if (homeIntervalMs !== undefined) {
+      cfg.homeIntervalMs = Math.max(500, Math.min(10000, Number(homeIntervalMs) || 1000));
+    }
+
+    await cfg.save();
+    res.json({
+      success: true,
+      data: {
+        homeIntervalMs: cfg.homeIntervalMs,
+        homeBanners: cfg.homeBanners,
+        storyAds: cfg.storyAds
+      }
+    });
+  } catch (err) {
+    res.status(500).json({ success: false, message: err.message });
+  }
+});
 
 // --- Public / Global Support FAQs (Popular Queries) ---
 router.get('/faqs', async (req, res) => {

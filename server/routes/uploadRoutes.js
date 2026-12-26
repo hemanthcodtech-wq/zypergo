@@ -22,7 +22,7 @@ const storage = multer.diskStorage({
 
 const upload = multer({
   storage,
-  limits: { fileSize: 15 * 1024 * 1024 } // 15MB max
+  limits: { fileSize: 30 * 1024 * 1024 } // 30MB max (supports promo videos & images)
 });
 
 router.post('/', (req, res) => {

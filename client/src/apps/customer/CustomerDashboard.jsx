@@ -11,6 +11,7 @@ import api from '../../api';
 import { ZYPERGO_LOGO } from '../../assets/logoDataUri';
 import { reverseGeocode } from '../../utils/locationService';
 import { requestForegroundLocationConsent } from '../../utils/locationDisclosure';
+import { getImageUrl } from '../../utils/imageUrl';
 import PinLocationModal from '../../components/common/PinLocationModal';
 import { createLiveVehicleMarkerIcon } from '../../utils/mapVehicleIcons';
 
@@ -50,6 +51,9 @@ export default function CustomerDashboard() {
   const [user, setUser] = useState({ name: 'Customer' });
   const [recentOrders, setRecentOrders] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [homeBanners, setHomeBanners] = useState([]);
+  const [bannerIntervalMs, setBannerIntervalMs] = useState(1000);
+  const [activeBannerIdx, setActiveBannerIdx] = useState(0);
   const [unreadNotifCount, setUnreadNotifCount] = useState(() => {
     try {
       const stored = localStorage.getItem('zypergo_customer_notifications');
@@ -113,6 +117,16 @@ export default function CustomerDashboard() {
         }
       } catch (e) {}
     }
+
+    // Fetch Admin-configured Home Ad Banners
+    api.get('/support/banners')
+      .then((res) => {
+        const list = (res.data?.data?.homeBanners || []).filter((b) => b.isActive !== false && b.imageUrl);
+        setHomeBanners(list);
+        const ms = Number(res.data?.data?.homeIntervalMs) || 1000;
+        setBannerIntervalMs(Math.max(500, ms));
+      })
+      .catch(() => {});
 
     // Fetch recent orders (do NOT auto-request GPS on startup/mount — Play Store Policy)
     const fetchOrders = async () => {
@@ -209,6 +223,15 @@ export default function CustomerDashboard() {
       clearInterval(interval);
     };
   }, [userCoords[0], userCoords[1]]);
+
+  // Auto-stream Home Ad Banners in-place every 1 second (or configured interval)
+  useEffect(() => {
+    if (homeBanners.length <= 1) return;
+    const timer = setInterval(() => {
+      setActiveBannerIdx((prev) => (prev + 1) % homeBanners.length);
+    }, bannerIntervalMs);
+    return () => clearInterval(timer);
+  }, [homeBanners.length, bannerIntervalMs]);
 
   const handleRecenter = async () => {
     const allowed = await requestForegroundLocationConsent();
@@ -379,21 +402,6 @@ export default function CustomerDashboard() {
             </div>
           )}
 
-          {/* Rapido-Style Pin Current Location Top Badge */}
-          <div className="absolute top-3 left-3 z-10">
-            <button
-              type="button"
-              onClick={() => setShowPinModal(true)}
-              className="flex items-center gap-2 bg-white/95 backdrop-blur-md text-slate-800 px-3 py-1.5 rounded-full shadow-lg border border-slate-200 cursor-pointer hover:bg-white active:scale-95 transition-all group"
-            >
-              <span className="w-2 h-2 rounded-full bg-[#0052CC] animate-ping"></span>
-              <MapPin size={14} className="text-[#0052CC] shrink-0" />
-              <span className="text-xs font-black text-slate-900 group-hover:text-[#0052CC]">
-                Pin Current Location
-              </span>
-            </button>
-          </div>
-
           {/* Top Right Recenter Button */}
           <div className="absolute top-3 right-3 z-10">
             <button 
@@ -518,30 +526,63 @@ export default function CustomerDashboard() {
 
           </div>
 
-          {/* Refer Friends. Earn Rewards Banner */}
-          <div 
-            onClick={() => navigate('/refer')}
-            className="mt-3.5 bg-gradient-to-r from-amber-50 via-orange-50 to-amber-50/60 border border-amber-200/90 rounded-3xl p-4 flex items-center justify-between shadow-2xs cursor-pointer hover:border-amber-300 transition-all active:scale-[0.99] group"
-          >
-            <div className="flex-1 pr-3">
-              <div className="flex items-center gap-1.5 mb-1">
-                <span className="text-xs font-black text-amber-950">Refer Friends. Earn Rewards!</span>
-                <span className="bg-red-500 text-white text-[8px] font-black px-1.5 py-0.2 rounded-full uppercase">Hot</span>
+          {/* Auto-Streaming Ad Banner (Same size as previous Refer box: 1080x360 / 3:1) */}
+          {homeBanners.length > 0 ? (
+            <div
+              onClick={() => {
+                const current = homeBanners[activeBannerIdx % homeBanners.length];
+                if (current?.linkUrl) {
+                  if (current.linkUrl.startsWith('http')) {
+                    window.open(current.linkUrl, '_blank', 'noopener,noreferrer');
+                  } else {
+                    navigate(current.linkUrl);
+                  }
+                }
+              }}
+              className="mt-3.5 relative h-[124px] sm:h-[140px] w-full rounded-3xl overflow-hidden border border-slate-200/80 shadow-xs bg-slate-100 cursor-pointer"
+            >
+              {homeBanners.map((b, idx) => (
+                <img
+                  key={b._id || idx}
+                  src={getImageUrl(b.imageUrl)}
+                  alt={b.title || `Ad Banner ${idx + 1}`}
+                  className={`absolute inset-0 w-full h-full object-cover transition-opacity duration-300 ${
+                    idx === activeBannerIdx % homeBanners.length ? 'opacity-100 z-10' : 'opacity-0 z-0'
+                  }`}
+                />
+              ))}
+              <span className="absolute top-2.5 left-3 z-20 px-2 py-0.5 rounded-full bg-black/50 backdrop-blur-xs text-white text-[9px] font-black uppercase tracking-wider">
+                Ad Banner
+              </span>
+              {homeBanners.length > 1 && (
+                <div className="absolute bottom-2.5 left-1/2 -translate-x-1/2 z-20 flex items-center gap-1.5 bg-black/35 px-2 py-1 rounded-full backdrop-blur-xs">
+                  {homeBanners.map((b, idx) => (
+                    <span
+                      key={b._id || idx}
+                      className={`h-1.5 rounded-full transition-all ${
+                        idx === activeBannerIdx % homeBanners.length ? 'w-4 bg-white' : 'w-1.5 bg-white/50'
+                      }`}
+                    />
+                  ))}
+                </div>
+              )}
+            </div>
+          ) : (
+            <div className="mt-3.5 h-[124px] sm:h-[140px] w-full bg-gradient-to-r from-slate-100 via-blue-50/70 to-teal-50/70 border border-dashed border-slate-300 rounded-3xl p-4 flex items-center justify-between">
+              <div className="flex-1 pr-3">
+                <span className="inline-block bg-[#0052CC]/10 text-[#0052CC] text-[9px] font-black px-2 py-0.5 rounded-full uppercase tracking-wider mb-1">
+                  Ad Banner
+                </span>
+                <p className="text-xs font-black text-slate-800">Sponsored Promotions &amp; Offers</p>
+                <p className="text-[11px] text-slate-500 font-medium mt-0.5">
+                  Upload up to 5 banners (1080 × 360 px) from Admin Panel → Settings.
+                </p>
               </div>
-              <p className="text-[11px] text-slate-600 font-medium leading-relaxed mb-2.5">
-                Invite your friends to ZyperGo and earn exciting rewards on their first parcel delivery.
-              </p>
-              <button 
-                type="button"
-                className="inline-flex items-center gap-1 text-[11px] font-black text-white bg-gradient-to-r from-orange-500 to-amber-500 hover:from-orange-600 hover:to-amber-600 px-3.5 py-1.5 rounded-xl shadow-xs group-hover:shadow transition cursor-pointer"
-              >
-                Invite Now <ArrowRight size={13} />
-              </button>
+              <div className="w-14 h-14 rounded-2xl bg-white border border-slate-200 flex items-center justify-center text-[#0052CC] shrink-0 shadow-2xs">
+                <Sparkles size={24} />
+              </div>
             </div>
-            <div className="w-18 h-18 shrink-0 flex items-center justify-center text-5xl">
-              🎁
-            </div>
-          </div>
+          )}
         </div>
 
         {/* Recent Orders Section */}

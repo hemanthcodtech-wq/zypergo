@@ -19,6 +19,7 @@ import CustomerNotifications from './customer/CustomerNotifications';
 import OrderDetails from './customer/OrderDetails';
 import ReferAndEarn from './customer/ReferAndEarn';
 import MobileDeviceFrame from '../components/common/MobileDeviceFrame';
+import StoryAdsOverlay from '../components/customer/StoryAdsOverlay';
 import { ZYPERGO_LOGO } from '../assets/logoDataUri';
 
 function CustomerLayout() {
@@ -328,10 +329,16 @@ export default function CustomerApp() {
   if (isStandaloneApp) {
     return (
       <MobileDeviceFrame appName="ZyperGo Customer App">
+        <StoryAdsOverlay />
         {routesContent}
       </MobileDeviceFrame>
     );
   }
 
-  return routesContent;
+  return (
+    <>
+      <StoryAdsOverlay />
+      {routesContent}
+    </>
+  );
 }
