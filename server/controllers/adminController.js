@@ -492,6 +492,21 @@ exports.toggleUserStatus = async (req, res) => {
   }
 };
 
+exports.deleteUser = async (req, res) => {
+  try {
+    const user = await User.findById(req.params.id);
+    if (!user) return res.status(404).json({ success: false, error: 'User not found' });
+    if (user.role === 'SuperAdmin') {
+      return res.status(403).json({ success: false, error: 'Cannot delete SuperAdmin account' });
+    }
+    await User.findByIdAndDelete(req.params.id);
+    res.status(200).json({ success: true, message: 'User deleted permanently' });
+  } catch (error) {
+    console.error('deleteUser error:', error);
+    res.status(500).json({ success: false, error: 'Failed to delete user' });
+  }
+};
+
 exports.getWithdrawalRequests = async (req, res) => {
   try {
     const WithdrawalRequest = require('../models/WithdrawalRequest');

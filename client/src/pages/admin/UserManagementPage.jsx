@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import {
   Users, Search, RefreshCcw, Phone, Mail, Calendar, Package,
-  Eye, X, CheckCircle, Ban, MapPin, ShieldCheck
+  Eye, X, CheckCircle, Ban, MapPin, ShieldCheck, Trash2
 } from 'lucide-react';
 import api from '../../api';
 
@@ -19,6 +19,7 @@ export default function UserManagementPage() {
   const [search, setSearch] = useState('');
   const [selectedUser, setSelectedUser] = useState(null);
   const [togglingId, setTogglingId] = useState(null);
+  const [deletingId, setDeletingId] = useState(null);
 
   const fetchUsers = async (role = roleFilter) => {
     setLoading(true);
@@ -49,6 +50,25 @@ export default function UserManagementPage() {
       alert(err.response?.data?.error || 'Failed to update user status');
     } finally {
       setTogglingId(null);
+    }
+  };
+
+  const handleDeleteUser = async (user) => {
+    const label = user.name || user.phone || user.email || 'this user';
+    if (!window.confirm(`Are you sure you want to permanently delete "${label}"? This action cannot be undone.`)) {
+      return;
+    }
+    setDeletingId(user._id);
+    try {
+      await api.delete(`/admin/users/${user._id}`);
+      setUsers(prev => prev.filter(u => u._id !== user._id));
+      if (selectedUser?._id === user._id) {
+        setSelectedUser(null);
+      }
+    } catch (err) {
+      alert(err.response?.data?.error || 'Failed to delete user');
+    } finally {
+      setDeletingId(null);
     }
   };
 
@@ -206,18 +226,28 @@ export default function UserManagementPage() {
                           <Eye size={14} />
                         </button>
                         {u.role !== 'SuperAdmin' && (
-                          <button
-                            onClick={() => handleToggleStatus(u)}
-                            disabled={togglingId === u._id}
-                            className={`p-1.5 rounded-lg transition-colors ${
-                              u.isActive !== false
-                                ? 'bg-red-50 hover:bg-red-100 text-red-600'
-                                : 'bg-emerald-50 hover:bg-emerald-100 text-emerald-600'
-                            }`}
-                            title={u.isActive !== false ? 'Deactivate User' : 'Activate User'}
-                          >
-                            {u.isActive !== false ? <Ban size={14} /> : <CheckCircle size={14} />}
-                          </button>
+                          <>
+                            <button
+                              onClick={() => handleToggleStatus(u)}
+                              disabled={togglingId === u._id || deletingId === u._id}
+                              className={`p-1.5 rounded-lg transition-colors cursor-pointer ${
+                                u.isActive !== false
+                                  ? 'bg-red-50 hover:bg-red-100 text-red-600'
+                                  : 'bg-emerald-50 hover:bg-emerald-100 text-emerald-600'
+                              }`}
+                              title={u.isActive !== false ? 'Deactivate User' : 'Activate User'}
+                            >
+                              {u.isActive !== false ? <Ban size={14} /> : <CheckCircle size={14} />}
+                            </button>
+                            <button
+                              onClick={() => handleDeleteUser(u)}
+                              disabled={deletingId === u._id || togglingId === u._id}
+                              className="p-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-600 transition-colors cursor-pointer disabled:opacity-50"
+                              title="Delete User"
+                            >
+                              <Trash2 size={14} />
+                            </button>
+                          </>
                         )}
                       </div>
                     </td>
