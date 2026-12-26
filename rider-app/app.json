@@ -97,18 +97,18 @@
         }
       ]
     ],
-    "owner": "neelaakhil143",
+    "owner": "student18",
     "runtimeVersion": {
       "policy": "appVersion"
     },
     "updates": {
-      "url": "https://u.expo.dev/c60b3707-16b8-46fb-afb6-acdd4956c12c",
+      "url": "https://u.expo.dev/31343554-5918-4a3d-8b58-5e1bbe5e8f7a",
       "checkAutomatically": "ON_LOAD",
       "fallbackToCacheTimeout": 0
     },
     "extra": {
       "eas": {
-        "projectId": "c60b3707-16b8-46fb-afb6-acdd4956c12c"
+        "projectId": "31343554-5918-4a3d-8b58-5e1bbe5e8f7a"
       }
     }
   }
