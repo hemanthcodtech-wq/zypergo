@@ -5,6 +5,7 @@ import {
   User, Phone, Mail, CheckCircle2, Clock
 } from 'lucide-react';
 import api from '../../api';
+import { reverseGeocode as googleReverseGeocode } from '../../utils/locationService';
 
 export default function HubOnboarding() {
   const navigate = useNavigate();
@@ -40,33 +41,52 @@ export default function HubOnboarding() {
     }
   };
 
+  const extractLatLngFromText = (text = '') => {
+    const s = String(text || '').trim();
+    if (!s) return null;
+    const patterns = [
+      /@(-?\d+\.\d+),(-?\d+\.\d+)/,
+      /[?&](?:q|query|ll)=(-?\d+\.\d+),(-?\d+\.\d+)/,
+      /!3d(-?\d+\.\d+)!4d(-?\d+\.\d+)/,
+      /geo:(-?\d+\.\d+),(-?\d+\.\d+)/i,
+      /^\s*(-?\d+\.\d+)\s*,\s*(-?\d+\.\d+)\s*$/
+    ];
+    for (const p of patterns) {
+      const m = s.match(p);
+      if (m) {
+        const lat = parseFloat(m[1]);
+        const lng = parseFloat(m[2]);
+        if (!Number.isNaN(lat) && !Number.isNaN(lng) && Math.abs(lat) <= 90 && Math.abs(lng) <= 180) {
+          return { lat, lng };
+        }
+      }
+    }
+    return null;
+  };
+
   const reverseGeocode = async (lat, lng) => {
     try {
-      const res = await fetch(`https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lng}&addressdetails=1`);
-      const data = await res.json();
-      const addr = data?.address || {};
-      const line1 = [addr.house_number, addr.road, addr.suburb || addr.neighbourhood || addr.residential].filter(Boolean).join(', ') || data?.display_name?.split(',').slice(0, 3).join(', ') || '';
-      const city = addr.city || addr.town || addr.village || addr.state_district || '';
-      const state = addr.state || '';
-      const pincode = addr.postcode || '';
-      setForm(prev => ({
-        ...prev,
-        address: {
-          ...prev.address,
-          line1: line1 || prev.address.line1,
-          city: city || prev.address.city,
-          state: state || prev.address.state,
-          pincode: pincode || prev.address.pincode,
-          lat: Number(lat).toFixed(6),
-          lng: Number(lng).toFixed(6)
-        }
-      }));
-    } catch {
-      setForm(prev => ({
-        ...prev,
-        address: { ...prev.address, lat: Number(lat).toFixed(6), lng: Number(lng).toFixed(6) }
-      }));
-    }
+      const loc = await googleReverseGeocode(lat, lng);
+      if (loc) {
+        setForm(prev => ({
+          ...prev,
+          address: {
+            ...prev.address,
+            line1: loc.formattedAddress || prev.address.line1,
+            city: loc.city || prev.address.city,
+            state: loc.state || prev.address.state,
+            pincode: loc.pincode || prev.address.pincode,
+            lat: Number(lat).toFixed(6),
+            lng: Number(lng).toFixed(6)
+          }
+        }));
+        return;
+      }
+    } catch {}
+    setForm(prev => ({
+      ...prev,
+      address: { ...prev.address, lat: Number(lat).toFixed(6), lng: Number(lng).toFixed(6) }
+    }));
   };
 
   const handleLocateMe = () => {
@@ -94,15 +114,25 @@ export default function HubOnboarding() {
 
   const handleMapLinkChange = async (val) => {
     setForm(prev => ({ ...prev, mapLink: val }));
-    const match = val.match(/@?(-?\d+\.\d+),\s*(-?\d+\.\d+)/) || val.match(/[?&]q=(-?\d+\.\d+),(-?\d+\.\d+)/);
-    if (match) {
-      const lat = parseFloat(match[1]);
-      const lng = parseFloat(match[2]);
-      if (!isNaN(lat) && !isNaN(lng)) {
+    const trimmed = String(val || '').trim();
+    if (!trimmed) return;
+
+    let coords = extractLatLngFromText(trimmed);
+    if (!coords && /^https?:\/\//i.test(trimmed)) {
+      try {
         setLocating(true);
-        await reverseGeocode(lat, lng);
-        setLocating(false);
-      }
+        const res = await api.get(`/bookings/resolve-map-link?url=${encodeURIComponent(trimmed)}`);
+        if (res.data?.success && res.data.lat && res.data.lng) {
+          coords = { lat: Number(res.data.lat), lng: Number(res.data.lng) };
+        }
+      } catch {}
+      setLocating(false);
+    }
+
+    if (coords) {
+      setLocating(true);
+      await reverseGeocode(coords.lat, coords.lng);
+      setLocating(false);
     }
   };
 

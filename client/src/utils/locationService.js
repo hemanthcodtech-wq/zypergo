@@ -73,7 +73,14 @@ export const reverseGeocode = async (lat, lng) => {
     const data = await response.json();
 
     if (data.status === 'OK' && data.results && data.results.length > 0) {
-      formattedAddress = data.results[0].formatted_address;
+      const plusCodePrefixRegex = /^[23456789CFGHJMPQRVWX]{4,8}\+[23456789CFGHJMPQRVWX]{2,3},?\s*/i;
+      const bestFormattedResult =
+        data.results.find((r) => r.formatted_address && !plusCodePrefixRegex.test(r.formatted_address)) ||
+        data.results[0];
+      formattedAddress = (bestFormattedResult.formatted_address || '')
+        .replace(plusCodePrefixRegex, '')
+        .replace(/,\s*India$/i, '')
+        .trim();
 
       for (const res of data.results) {
         for (const comp of res.address_components) {
