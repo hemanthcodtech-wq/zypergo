@@ -29,6 +29,7 @@ import {
 } from 'lucide-react';
 import api from '../../api';
 import { getImageUrl } from '../../utils/imageUrl';
+import { compressImage } from '../../utils/imageCompressor';
 import { sanitizeDigits, handleNumericKeyDown } from '../../utils/inputValidation';
 import { openRazorpayCheckout } from '../../utils/razorpayCheckout';
 
@@ -247,74 +248,50 @@ export default function CustomerProfile({ defaultView = null }) {
     window.location.href = '/customer/login';
   };
 
-  // Profile Image Upload handler - Persists to database & localStorage permanently
+  // Profile Image Upload handler - Instant 0ms preview + fast compression + background DB sync
   const handlePhotoUpload = async (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
 
-    // Instant local preview
+    // Instant 0ms local preview (no loading spinner wait)
     const localPreview = URL.createObjectURL(file);
     setUser(prev => ({ ...prev, photoUrl: localPreview }));
     setImageError(false);
-    setUploadingPhoto(true);
     setMessage('');
 
-    const formData = new FormData();
-    formData.append('file', file);
-
     try {
-      let finalPhotoUrl = '';
-      try {
-        const res = await api.post('/upload', formData);
-        if (res.data?.success && res.data?.url) {
-          finalPhotoUrl = getImageUrl(res.data.url);
-        }
-      } catch (uploadErr) {
-        console.warn('Direct upload fallback to base64 data URL');
-      }
+      const finalPhotoUrl = await compressImage(file, { maxWidth: 420, maxHeight: 420, quality: 0.78 });
+      URL.revokeObjectURL(localPreview);
 
-      // If server upload returned error or 404, fallback to permanent base64 data URL
-      if (!finalPhotoUrl) {
-        finalPhotoUrl = await new Promise((resolve) => {
-          const reader = new FileReader();
-          reader.onloadend = () => resolve(reader.result);
-          reader.readAsDataURL(file);
-        });
-      }
-
-      // 1. Permanently store in dedicated persistent key
       const userId = user.id || user._id || user.phone;
       if (userId) {
-        localStorage.setItem('zypergo_profile_photo_' + userId, finalPhotoUrl);
+        try { localStorage.setItem('zypergo_profile_photo_' + userId, finalPhotoUrl); } catch {}
       }
-      localStorage.setItem('zypergo_customer_photo', finalPhotoUrl);
+      try { localStorage.setItem('zypergo_customer_photo', finalPhotoUrl); } catch {}
 
-      // 2. Update user state and zypergo_user storage
       const updatedUser = { ...user, photoUrl: finalPhotoUrl };
       setUser(updatedUser);
       setImageError(false);
-      localStorage.setItem('zypergo_user', JSON.stringify(updatedUser));
+      try { localStorage.setItem('zypergo_user', JSON.stringify(updatedUser)); } catch {}
+      window.dispatchEvent(new CustomEvent('zypergo_profile_photo_updated', { detail: finalPhotoUrl }));
 
-      // 3. Attempt to save to backend API
-      try {
-        await api.put('/users/profile', {
-          photoUrl: finalPhotoUrl,
-          phone: user.phone,
-          email: user.email,
-          name: user.name
-        });
-      } catch (apiErr) {
-        console.log('Background profile sync note:', apiErr.message);
-      }
+      setMessage('Profile photo updated!');
+      setTimeout(() => setMessage(''), 2500);
 
-      setMessage('Profile photo updated permanently!');
-      setTimeout(() => setMessage(''), 3500);
+      // Background persistent sync to database without blocking UI
+      api.put('/users/profile', {
+        photoUrl: finalPhotoUrl,
+        phone: user.phone,
+        email: user.email,
+        name: user.name
+      }).catch(apiErr => console.log('Background profile sync note:', apiErr.message));
     } catch (err) {
-      console.error('Failed to upload photo:', err);
+      console.error('Failed to process photo:', err);
       setMessage('Failed to process photo.');
       setTimeout(() => setMessage(''), 3000);
     } finally {
       setUploadingPhoto(false);
+      if (fileInputRef.current) fileInputRef.current.value = '';
     }
   };
 

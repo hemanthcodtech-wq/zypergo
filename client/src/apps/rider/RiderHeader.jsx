@@ -55,8 +55,18 @@ export default function RiderHeader({ user, onLogout, onShowEarnings, onStatusCh
         setUnreadNotifCount(list.filter(n => n.unread).length);
       } catch (e) {}
     };
+    const handlePhotoSync = (e) => {
+      if (e?.detail) {
+        setProfilePhoto(e.detail);
+        setPhotoError(false);
+      }
+    };
     window.addEventListener('zypergo_rider_notifications_changed', handleNotifSync);
-    return () => window.removeEventListener('zypergo_rider_notifications_changed', handleNotifSync);
+    window.addEventListener('zypergo_profile_photo_updated', handlePhotoSync);
+    return () => {
+      window.removeEventListener('zypergo_rider_notifications_changed', handleNotifSync);
+      window.removeEventListener('zypergo_profile_photo_updated', handlePhotoSync);
+    };
   }, []);
 
   useEffect(() => {

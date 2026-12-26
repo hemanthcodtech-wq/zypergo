@@ -3,7 +3,19 @@
  * Resizes large camera photos (often 5MB - 12MB) to a crisp, lightweight
  * web image (approx 40KB - 90KB) in 30-50 milliseconds.
  */
-export function compressImage(file, maxWidth = 800, maxHeight = 800, quality = 0.82) {
+export function compressImage(file, maxWidthOrOptions = 800, maxHeight = 800, quality = 0.82) {
+  let maxWidth = 800;
+  let resolvedMaxHeight = maxHeight;
+  let resolvedQuality = quality;
+
+  if (typeof maxWidthOrOptions === 'object' && maxWidthOrOptions !== null) {
+    maxWidth = Number(maxWidthOrOptions.maxWidth) || 800;
+    resolvedMaxHeight = Number(maxWidthOrOptions.maxHeight) || maxWidth;
+    resolvedQuality = typeof maxWidthOrOptions.quality === 'number' ? maxWidthOrOptions.quality : 0.82;
+  } else if (typeof maxWidthOrOptions === 'number') {
+    maxWidth = maxWidthOrOptions;
+  }
+
   return new Promise((resolve, reject) => {
     if (!file || !file.type.startsWith('image/')) {
       return reject(new Error('Invalid image file'));
@@ -25,9 +37,9 @@ export function compressImage(file, maxWidth = 800, maxHeight = 800, quality = 0
             width = maxWidth;
           }
         } else {
-          if (height > maxHeight) {
-            width = Math.round((width * maxHeight) / height);
-            height = maxHeight;
+          if (height > resolvedMaxHeight) {
+            width = Math.round((width * resolvedMaxHeight) / height);
+            height = resolvedMaxHeight;
           }
         }
 
@@ -46,7 +58,7 @@ export function compressImage(file, maxWidth = 800, maxHeight = 800, quality = 0
         ctx.drawImage(img, 0, 0, width, height);
 
         // Convert to lightweight JPEG data URL
-        const compressedDataUrl = canvas.toDataURL('image/jpeg', quality);
+        const compressedDataUrl = canvas.toDataURL('image/jpeg', resolvedQuality);
         resolve(compressedDataUrl);
       };
       img.src = e.target.result;

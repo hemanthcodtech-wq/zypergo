@@ -393,9 +393,15 @@ export default function RiderProfile({ user: initialUser, onLogout, onStatusChan
             if (vehPic && userId) {
               localStorage.setItem('zypergo_vehicle_photo_' + userId, vehPic);
             }
-            setUser(prev => ({ ...prev, ...dbUser }));
-            initEditForm(dbUser);
-            localStorage.setItem('zypergo_user', JSON.stringify({ ...parsed, ...dbUser }));
+            const dbPhoto = dbUser.photoUrl || dbUser.riderDetails?.documents?.profileImageUrl;
+            const mergedPhoto = dbPhoto || persistentPhoto || parsed.photoUrl || '';
+            if (dbPhoto && userId) {
+              try { localStorage.setItem('zypergo_profile_photo_' + userId, dbPhoto); } catch {}
+            }
+            const mergedUser = { ...parsed, ...dbUser, ...(mergedPhoto ? { photoUrl: mergedPhoto } : {}) };
+            setUser(prev => ({ ...prev, ...mergedUser }));
+            initEditForm(mergedUser);
+            try { localStorage.setItem('zypergo_user', JSON.stringify(mergedUser)); } catch {}
           }
         }).catch(() => {});
 
@@ -485,17 +491,20 @@ export default function RiderProfile({ user: initialUser, onLogout, onStatusChan
     const file = e.target.files?.[0];
     if (!file) return;
 
-    try {
-      setUploadingPhoto(true);
-      setMessage('');
-      setImageError(false);
+    // Instant 0ms local preview (no loading spinner freeze)
+    const instantPreview = URL.createObjectURL(file);
+    setImageError(false);
+    setMessage('');
+    setUser(prev => ({ ...prev, photoUrl: instantPreview }));
 
-      // Instant client-side compression (<25ms, lightweight base64)
-      const compressedBase64 = await compressImage(file, { maxWidth: 500, quality: 0.75 });
-      
+    try {
+      // Fast client-side compression (<30ms, ~25-40KB JPEG base64)
+      const compressedBase64 = await compressImage(file, { maxWidth: 420, maxHeight: 420, quality: 0.78 });
+      URL.revokeObjectURL(instantPreview);
+
       const userId = user.id || user._id || user.phone;
       if (userId) {
-        localStorage.setItem('zypergo_profile_photo_' + userId, compressedBase64);
+        try { localStorage.setItem('zypergo_profile_photo_' + userId, compressedBase64); } catch {}
       }
 
       const updatedUser = {
@@ -511,9 +520,10 @@ export default function RiderProfile({ user: initialUser, onLogout, onStatusChan
       };
 
       setUser(updatedUser);
-      localStorage.setItem('zypergo_user', JSON.stringify(updatedUser));
-      setMessage('Profile photo updated permanently!');
-      setTimeout(() => setMessage(''), 3000);
+      try { localStorage.setItem('zypergo_user', JSON.stringify(updatedUser)); } catch {}
+      window.dispatchEvent(new CustomEvent('zypergo_profile_photo_updated', { detail: compressedBase64 }));
+      setMessage('Profile photo updated!');
+      setTimeout(() => setMessage(''), 2500);
 
       // Background persistent save to database without blocking UI
       api.put('/users/profile', {
