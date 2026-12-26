@@ -632,14 +632,25 @@ exports.resolveMapLink = async (req, res) => {
       }
     }
 
-    // Fallback 1: Scan HTML body of Google Maps response for embedded coordinates
+    // Fallback 1: If we have placeAddress from /maps/place/..., geocode it first (avoids server-IP viewport coords in HTML)
+    if ((lat === null || lng === null) && placeAddress) {
+      try {
+        const apiKey = process.env.GOOGLE_MAPS_API_KEY || 'AIzaSyC6rEOoYoGpWqOFzSNcWNqjtthNOznD2_k';
+        const geoRes = await fetch(`https://maps.googleapis.com/maps/api/geocode/json?address=${encodeURIComponent(placeAddress)}&region=in&key=${apiKey}`);
+        const geoData = await geoRes.json();
+        if (geoData?.status === 'OK' && geoData.results?.[0]?.geometry?.location) {
+          lat = geoData.results[0].geometry.location.lat;
+          lng = geoData.results[0].geometry.location.lng;
+        }
+      } catch {}
+    }
+
+    // Fallback 2: Scan HTML body of Google Maps response for exact place pin coordinates (!3d...!4d...)
     if ((lat === null || lng === null) && response.ok) {
       try {
         const html = await response.text();
         const htmlPatterns = [
           /!3d(-?\d+\.\d+)!4d(-?\d+\.\d+)/,
-          /@(-?\d+\.\d+),(-?\d+\.\d+)/,
-          /center=(-?\d+\.\d+)%2C(-?\d+\.\d+)/i,
           /\[null,null,(-?\d+\.\d+),(-?\d+\.\d+)\]/
         ];
         for (const hp of htmlPatterns) {
@@ -653,19 +664,6 @@ exports.resolveMapLink = async (req, res) => {
               break;
             }
           }
-        }
-      } catch {}
-    }
-
-    // Fallback 2: If still missing coords but we have placeAddress, geocode it
-    if ((lat === null || lng === null) && placeAddress) {
-      try {
-        const apiKey = process.env.GOOGLE_MAPS_API_KEY || 'AIzaSyC6rEOoYoGpWqOFzSNcWNqjtthNOznD2_k';
-        const geoRes = await fetch(`https://maps.googleapis.com/maps/api/geocode/json?address=${encodeURIComponent(placeAddress)}&key=${apiKey}`);
-        const geoData = await geoRes.json();
-        if (geoData?.status === 'OK' && geoData.results?.[0]?.geometry?.location) {
-          lat = geoData.results[0].geometry.location.lat;
-          lng = geoData.results[0].geometry.location.lng;
         }
       } catch {}
     }
