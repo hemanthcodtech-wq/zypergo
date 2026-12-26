@@ -596,7 +596,13 @@ exports.resolveMapLink = async (req, res) => {
       return res.status(400).json({ success: false, error: 'Unsupported map host' });
     }
 
-    const response = await fetch(rawUrl, { method: 'GET', redirect: 'follow' });
+    const response = await fetch(rawUrl, {
+      method: 'GET',
+      redirect: 'follow',
+      headers: {
+        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36'
+      }
+    });
     const finalUrl = response.url || rawUrl;
 
     const patterns = [
@@ -615,7 +621,56 @@ exports.resolveMapLink = async (req, res) => {
       }
     }
 
-    res.status(200).json({ success: true, finalUrl, lat, lng });
+    // Extract place name / formatted address from /maps/place/<ADDRESS>/
+    let placeAddress = '';
+    const placeMatch = finalUrl.match(/\/maps\/place\/([^/]+)/i);
+    if (placeMatch && placeMatch[1]) {
+      try {
+        placeAddress = decodeURIComponent(placeMatch[1].replace(/\+/g, ' ')).trim();
+      } catch {
+        placeAddress = placeMatch[1].replace(/\+/g, ' ').trim();
+      }
+    }
+
+    // Fallback 1: Scan HTML body of Google Maps response for embedded coordinates
+    if ((lat === null || lng === null) && response.ok) {
+      try {
+        const html = await response.text();
+        const htmlPatterns = [
+          /!3d(-?\d+\.\d+)!4d(-?\d+\.\d+)/,
+          /@(-?\d+\.\d+),(-?\d+\.\d+)/,
+          /center=(-?\d+\.\d+)%2C(-?\d+\.\d+)/i,
+          /\[null,null,(-?\d+\.\d+),(-?\d+\.\d+)\]/
+        ];
+        for (const hp of htmlPatterns) {
+          const hm = html.match(hp);
+          if (hm) {
+            const cLat = parseFloat(hm[1]);
+            const cLng = parseFloat(hm[2]);
+            if (!Number.isNaN(cLat) && !Number.isNaN(cLng) && Math.abs(cLat) <= 90 && Math.abs(cLng) <= 180) {
+              lat = cLat;
+              lng = cLng;
+              break;
+            }
+          }
+        }
+      } catch {}
+    }
+
+    // Fallback 2: If still missing coords but we have placeAddress, geocode it
+    if ((lat === null || lng === null) && placeAddress) {
+      try {
+        const apiKey = process.env.GOOGLE_MAPS_API_KEY || 'AIzaSyC6rEOoYoGpWqOFzSNcWNqjtthNOznD2_k';
+        const geoRes = await fetch(`https://maps.googleapis.com/maps/api/geocode/json?address=${encodeURIComponent(placeAddress)}&key=${apiKey}`);
+        const geoData = await geoRes.json();
+        if (geoData?.status === 'OK' && geoData.results?.[0]?.geometry?.location) {
+          lat = geoData.results[0].geometry.location.lat;
+          lng = geoData.results[0].geometry.location.lng;
+        }
+      } catch {}
+    }
+
+    res.status(200).json({ success: true, finalUrl, lat, lng, placeAddress });
   } catch (err) {
     console.warn('resolveMapLink error:', err.message);
     res.status(500).json({ success: false, error: 'Failed to resolve map link' });

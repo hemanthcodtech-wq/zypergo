@@ -64,7 +64,7 @@ export default function HubOnboarding() {
     return null;
   };
 
-  const reverseGeocode = async (lat, lng) => {
+  const reverseGeocode = async (lat, lng, preferredAddress = '') => {
     try {
       const loc = await googleReverseGeocode(lat, lng);
       if (loc) {
@@ -72,7 +72,7 @@ export default function HubOnboarding() {
           ...prev,
           address: {
             ...prev.address,
-            line1: loc.formattedAddress || prev.address.line1,
+            line1: preferredAddress || loc.formattedAddress || prev.address.line1,
             city: loc.city || prev.address.city,
             state: loc.state || prev.address.state,
             pincode: loc.pincode || prev.address.pincode,
@@ -85,7 +85,12 @@ export default function HubOnboarding() {
     } catch {}
     setForm(prev => ({
       ...prev,
-      address: { ...prev.address, lat: Number(lat).toFixed(6), lng: Number(lng).toFixed(6) }
+      address: {
+        ...prev.address,
+        ...(preferredAddress ? { line1: preferredAddress } : {}),
+        lat: Number(lat).toFixed(6),
+        lng: Number(lng).toFixed(6)
+      }
     }));
   };
 
@@ -118,12 +123,16 @@ export default function HubOnboarding() {
     if (!trimmed) return;
 
     let coords = extractLatLngFromText(trimmed);
+    let placeAddress = '';
     if (!coords && /^https?:\/\//i.test(trimmed)) {
       try {
         setLocating(true);
         const res = await api.get(`/bookings/resolve-map-link?url=${encodeURIComponent(trimmed)}`);
-        if (res.data?.success && res.data.lat && res.data.lng) {
-          coords = { lat: Number(res.data.lat), lng: Number(res.data.lng) };
+        if (res.data?.success) {
+          if (res.data.placeAddress) placeAddress = res.data.placeAddress;
+          if (res.data.lat && res.data.lng) {
+            coords = { lat: Number(res.data.lat), lng: Number(res.data.lng) };
+          }
         }
       } catch {}
       setLocating(false);
@@ -131,8 +140,10 @@ export default function HubOnboarding() {
 
     if (coords) {
       setLocating(true);
-      await reverseGeocode(coords.lat, coords.lng);
+      await reverseGeocode(coords.lat, coords.lng, placeAddress);
       setLocating(false);
+    } else if (placeAddress) {
+      setForm(prev => ({ ...prev, address: { ...prev.address, line1: placeAddress } }));
     }
   };
 

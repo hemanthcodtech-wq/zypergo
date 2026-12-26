@@ -219,7 +219,7 @@ export default function HubManagement() {
     return null;
   };
 
-  const applyHubCoords = async (lat, lng, customLink = '', target = 'add') => {
+  const applyHubCoords = async (lat, lng, customLink = '', target = 'add', preferredAddress = '') => {
     const mapsLink = customLink || `https://www.google.com/maps?q=${Number(lat).toFixed(6)},${Number(lng).toFixed(6)}`;
     const setHubState = target === 'edit' ? setEditingHub : setNewHub;
     if (target === 'edit') setEditHubLocationLink(mapsLink);
@@ -235,7 +235,7 @@ export default function HubManagement() {
       if (loc) {
         setHubState(prev => ({
           ...prev,
-          addressLine1: loc.formattedAddress || prev.addressLine1 || `${Number(lat).toFixed(5)}, ${Number(lng).toFixed(5)}`,
+          addressLine1: preferredAddress || loc.formattedAddress || prev.addressLine1 || `${Number(lat).toFixed(5)}, ${Number(lng).toFixed(5)}`,
           city: loc.city || prev.city,
           state: loc.state || prev.state,
           pincode: loc.pincode || prev.pincode,
@@ -275,19 +275,23 @@ export default function HubManagement() {
     if (!trimmed) return;
 
     let coords = extractLatLngFromText(trimmed);
+    let placeAddress = '';
     if (!coords && /^https?:\/\//i.test(trimmed)) {
       try {
         setLocatingHub(true);
         const res = await api.get(`/bookings/resolve-map-link?url=${encodeURIComponent(trimmed)}`);
-        if (res.data?.success && res.data.lat && res.data.lng) {
-          coords = { lat: Number(res.data.lat), lng: Number(res.data.lng) };
+        if (res.data?.success) {
+          if (res.data.placeAddress) placeAddress = res.data.placeAddress;
+          if (res.data.lat && res.data.lng) {
+            coords = { lat: Number(res.data.lat), lng: Number(res.data.lng) };
+          }
         }
       } catch (e) {}
       setLocatingHub(false);
     }
     if (coords) {
       setLocatingHub(true);
-      await applyHubCoords(coords.lat, coords.lng, trimmed, target);
+      await applyHubCoords(coords.lat, coords.lng, trimmed, target, placeAddress);
       setLocatingHub(false);
     }
   };
