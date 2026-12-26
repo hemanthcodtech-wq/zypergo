@@ -98,6 +98,14 @@
       ]
     ],
     "owner": "neelaakhil143",
+    "runtimeVersion": {
+      "policy": "appVersion"
+    },
+    "updates": {
+      "url": "https://u.expo.dev/c60b3707-16b8-46fb-afb6-acdd4956c12c",
+      "checkAutomatically": "ON_LOAD",
+      "fallbackToCacheTimeout": 0
+    },
     "extra": {
       "eas": {
         "projectId": "c60b3707-16b8-46fb-afb6-acdd4956c12c"

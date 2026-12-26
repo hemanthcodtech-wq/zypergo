@@ -22,6 +22,7 @@ import { WebView } from 'react-native-webview';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { GoogleSignin, statusCodes } from '@react-native-google-signin/google-signin';
 import * as Notifications from 'expo-notifications';
+import * as Updates from 'expo-updates';
 
 Notifications.setNotificationHandler({
   handleNotification: async () => ({
@@ -82,6 +83,20 @@ export default function App() {
     }, 4500);
 
     return () => clearTimeout(timer);
+  }, []);
+
+  // 1b. Check for OTA Updates silently in background
+  useEffect(() => {
+    if (__DEV__) return;
+    (async () => {
+      try {
+        const update = await Updates.checkForUpdateAsync();
+        if (update.isAvailable) {
+          await Updates.fetchUpdateAsync();
+          await Updates.reloadAsync();
+        }
+      } catch (e) {}
+    })();
   }, []);
 
   // Setup Android notification channel & request POST_NOTIFICATIONS permission

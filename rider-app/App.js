@@ -24,6 +24,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { GoogleSignin, statusCodes } from '@react-native-google-signin/google-signin';
 import * as Notifications from 'expo-notifications';
 import * as Device from 'expo-device';
+import * as Updates from 'expo-updates';
 import { floatingOverlayService } from './src/services/floatingOverlayService';
 import {
   startBackgroundLocationTracking,
@@ -283,6 +284,19 @@ export default function App() {
       sendTokenToWebView(tokenRef.current);
     }
   };
+
+  useEffect(() => {
+    if (__DEV__) return;
+    (async () => {
+      try {
+        const update = await Updates.checkForUpdateAsync();
+        if (update.isAvailable) {
+          await Updates.fetchUpdateAsync();
+          await Updates.reloadAsync();
+        }
+      } catch (e) {}
+    })();
+  }, []);
 
   // 1. Splash screen animation with safety fallback timer (zero white screen)
   useEffect(() => {
