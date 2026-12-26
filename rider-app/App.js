@@ -73,13 +73,17 @@ export default function App() {
 
   const hasPromptedGpsRef = useRef(false);
 
-  // Prompt GPS Location ONLY after Captain logs in, and NEVER re-ask once granted
+  // Prompt Play Store Prominent Disclosure + GPS Location ONLY after Captain logs in, and NEVER re-ask once granted
   const checkAndPromptGps = async () => {
     if (hasPromptedGpsRef.current) return;
     if (Platform.OS === 'android') {
       try {
         const fineGranted = await PermissionsAndroid.check(PermissionsAndroid.PERMISSIONS.ACCESS_FINE_LOCATION);
-        if (fineGranted) {
+        const needsBgCheck = Platform.Version >= 29 && PermissionsAndroid.PERMISSIONS.ACCESS_BACKGROUND_LOCATION;
+        const bgGranted = needsBgCheck
+          ? await PermissionsAndroid.check(PermissionsAndroid.PERMISSIONS.ACCESS_BACKGROUND_LOCATION)
+          : true;
+        if (fineGranted && bgGranted) {
           hasPromptedGpsRef.current = true;
           setShowGpsModal(false);
           setGpsDenied(false);
@@ -104,6 +108,15 @@ export default function App() {
         ]);
         const isGranted = results[PermissionsAndroid.PERMISSIONS.ACCESS_FINE_LOCATION] === PermissionsAndroid.RESULTS.GRANTED;
         if (isGranted) {
+          // Request Background Location ("Allow all the time") after Foreground permission is granted
+          if (Platform.Version >= 29 && PermissionsAndroid.PERMISSIONS.ACCESS_BACKGROUND_LOCATION) {
+            try {
+              const bgAlready = await PermissionsAndroid.check(PermissionsAndroid.PERMISSIONS.ACCESS_BACKGROUND_LOCATION);
+              if (!bgAlready) {
+                await PermissionsAndroid.request(PermissionsAndroid.PERMISSIONS.ACCESS_BACKGROUND_LOCATION);
+              }
+            } catch (_) {}
+          }
           setGpsDenied(false);
           if (ToastAndroid && ToastAndroid.show) {
             ToastAndroid.show('GPS Location Granted • Live Tracking Active', ToastAndroid.SHORT);
@@ -806,7 +819,7 @@ export default function App() {
 
 {/* Native Android Floating Screen Overlay handled in background by FloatingOverlayService */}
 
-      {/* Turn on GPS Location Native Permission Modal */}
+      {/* Google Play Store Compliant Prominent Disclosure for Location & Background Tracking */}
       <Modal
         visible={showGpsModal}
         transparent={true}
@@ -816,26 +829,47 @@ export default function App() {
         <View style={styles.gpsModalBackdrop}>
           <View style={styles.gpsModalCard}>
             <View style={styles.gpsIconCircle}>
-              <Text style={{ fontSize: 32 }}>📍</Text>
+              <Text style={{ fontSize: 30 }}>📍</Text>
             </View>
-            <Text style={styles.gpsModalTitle}>Turn on your GPS Location</Text>
+            <Text style={styles.gpsDisclosureBadge}>LOCATION ACCESS DISCLOSURE</Text>
+            <Text style={styles.gpsModalTitle}>Turn on GPS &amp; Background Location</Text>
             <Text style={styles.gpsModalDesc}>
-              Allow ZyperGo Captain to access your real-time GPS location to receive nearby delivery orders, navigate, and provide sub-second live tracking to customers.
+              ZyperGo Captain collects location data to enable nearby delivery order matching, turn-by-turn navigation, and live shipment tracking even when the app is closed or not in use.
             </Text>
+
+            <View style={styles.gpsBulletsBox}>
+              <Text style={styles.gpsBulletItem}>
+                <Text style={styles.gpsBulletBold}>• Nearby Order Alerts: </Text>
+                Match you with pickup and delivery jobs near your live location.
+              </Text>
+              <Text style={styles.gpsBulletItem}>
+                <Text style={styles.gpsBulletBold}>• Always-On Live Tracking: </Text>
+                Update customers &amp; hubs with real-time delivery progress even when the app is minimized or closed.
+              </Text>
+              <Text style={styles.gpsBulletItem}>
+                <Text style={styles.gpsBulletBold}>• Route &amp; Distance Accuracy: </Text>
+                Calculate exact trip distance and On-My-Way-Home route matches.
+              </Text>
+            </View>
+
+            <Text style={styles.gpsPolicyNote}>
+              Location data is used solely for active delivery operations and is never sold to third parties.
+            </Text>
+
             <View style={styles.gpsModalActions}>
               <TouchableOpacity
                 style={styles.gpsDenyButton}
                 activeOpacity={0.7}
                 onPress={handleDenyGps}
               >
-                <Text style={styles.gpsDenyText}>Deny</Text>
+                <Text style={styles.gpsDenyText}>Not Now</Text>
               </TouchableOpacity>
               <TouchableOpacity
                 style={styles.gpsAllowButton}
                 activeOpacity={0.85}
                 onPress={handleAllowGps}
               >
-                <Text style={styles.gpsAllowText}>Allow</Text>
+                <Text style={styles.gpsAllowText}>Accept &amp; Allow</Text>
               </TouchableOpacity>
             </View>
           </View>
@@ -1140,19 +1174,57 @@ const styles = StyleSheet.create({
     borderColor: '#FDE68A',
   },
   gpsModalTitle: {
-    fontSize: 18,
+    fontSize: 17,
     fontWeight: '900',
     color: '#0F172A',
     textAlign: 'center',
     marginBottom: 8,
   },
+  gpsDisclosureBadge: {
+    fontSize: 10,
+    fontWeight: '800',
+    color: '#B45309',
+    backgroundColor: '#FEF3C7',
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 999,
+    letterSpacing: 0.8,
+    marginBottom: 8,
+    overflow: 'hidden',
+  },
   gpsModalDesc: {
-    fontSize: 13,
+    fontSize: 12.5,
+    color: '#334155',
+    textAlign: 'center',
+    lineHeight: 18,
+    marginBottom: 12,
+    fontWeight: '600',
+  },
+  gpsBulletsBox: {
+    width: '100%',
+    backgroundColor: '#F8FAFC',
+    borderRadius: 14,
+    padding: 12,
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+    marginBottom: 10,
+    gap: 6,
+  },
+  gpsBulletItem: {
+    fontSize: 11.5,
+    color: '#475569',
+    lineHeight: 16.5,
+  },
+  gpsBulletBold: {
+    fontWeight: '800',
+    color: '#0F172A',
+  },
+  gpsPolicyNote: {
+    fontSize: 10.5,
     color: '#64748B',
     textAlign: 'center',
-    lineHeight: 19,
-    marginBottom: 20,
-    fontWeight: '500',
+    lineHeight: 15,
+    marginBottom: 16,
   },
   gpsModalActions: {
     flexDirection: 'row',
