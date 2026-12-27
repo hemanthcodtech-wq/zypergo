@@ -923,7 +923,7 @@ export default function PlatformConfig() {
                 <div>
                   <h4 className="text-sm font-black text-slate-900">Home Ad Banners (Auto-Stream in Place)</h4>
                   <p className="text-xs text-slate-500">
-                    Recommended Size: <span className="font-bold text-[#0052CC]">1080 × 360 px (3:1 Landscape)</span> • Streams automatically inside the Home Ad Banner box.
+                    Recommended Size: <span className="font-bold text-[#0052CC]">1080 × 540 px (2:1 Landscape)</span> • Streams automatically inside the Home Ad Banner box.
                   </p>
                 </div>
                 <div className="flex items-center gap-2">
@@ -954,7 +954,7 @@ export default function PlatformConfig() {
                       {banner.imageUrl ? (
                         <img src={getImageUrl(banner.imageUrl)} alt="Banner" className="w-full h-full object-cover" />
                       ) : (
-                        <span className="text-[10px] font-bold text-slate-400">1080 × 360 px</span>
+                        <span className="text-[10px] font-bold text-slate-400">1080 × 540 px</span>
                       )}
                     </div>
                     <div className="flex-1 grid grid-cols-1 sm:grid-cols-2 gap-2 w-full">

@@ -539,7 +539,7 @@ export default function CustomerDashboard() {
                   }
                 }
               }}
-              className="mt-3.5 relative h-[124px] sm:h-[140px] w-full rounded-3xl overflow-hidden border border-slate-200/80 shadow-xs bg-slate-100 cursor-pointer"
+              className="mt-3.5 relative h-[185px] sm:h-[210px] w-full rounded-lg overflow-hidden border border-slate-200 shadow-xs bg-slate-100 cursor-pointer"
             >
               {homeBanners.map((b, idx) => (
                 <img
@@ -568,14 +568,14 @@ export default function CustomerDashboard() {
               )}
             </div>
           ) : (
-            <div className="mt-3.5 h-[124px] sm:h-[140px] w-full bg-gradient-to-r from-slate-100 via-blue-50/70 to-teal-50/70 border border-dashed border-slate-300 rounded-3xl p-4 flex items-center justify-between">
+            <div className="mt-3.5 h-[185px] sm:h-[210px] w-full bg-gradient-to-r from-slate-100 via-blue-50/70 to-teal-50/70 border border-dashed border-slate-300 rounded-lg p-5 flex items-center justify-between">
               <div className="flex-1 pr-3">
                 <span className="inline-block bg-[#0052CC]/10 text-[#0052CC] text-[9px] font-black px-2 py-0.5 rounded-full uppercase tracking-wider mb-1">
                   Ad Banner
                 </span>
                 <p className="text-xs font-black text-slate-800">Sponsored Promotions &amp; Offers</p>
                 <p className="text-[11px] text-slate-500 font-medium mt-0.5">
-                  Upload up to 5 banners (1080 × 360 px) from Admin Panel → Settings.
+                  Upload up to 5 banners (1080 × 540 px) from Admin Panel → Settings.
                 </p>
               </div>
               <div className="w-14 h-14 rounded-2xl bg-white border border-slate-200 flex items-center justify-center text-[#0052CC] shrink-0 shadow-2xs">
