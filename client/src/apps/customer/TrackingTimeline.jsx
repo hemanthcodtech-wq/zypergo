@@ -127,6 +127,7 @@ export default function TrackingTimeline() {
   // Real-Time Captain Live GPS Coordinates & Route State
   const [riderLocation, setRiderLocation] = useState(null);
   const [routeCoordinates, setRouteCoordinates] = useState([]);
+  const [routeRoadInfo, setRouteRoadInfo] = useState(null);
   const [showArrivalBanner, setShowArrivalBanner] = useState(false);
   const [arrivalBannerText, setArrivalBannerText] = useState('Your ZyperGo Captain is waiting for you at pickup location.');
   const [showInvoice, setShowInvoice] = useState(false);
@@ -445,32 +446,44 @@ export default function TrackingTimeline() {
 
     if (!start || !end || !start[0] || !start[1] || !end[0] || !end[1]) return;
 
-    // Throttle OSRM calls: only refetch if start position moved > 25 meters
-    if (lastFetchedPosRef.current) {
+    const targetKey = `${Number(end[1]).toFixed(5)},${Number(end[0]).toFixed(5)}`;
+
+    // Throttle OSRM calls: only refetch if start position moved > 25 meters or target changed
+    if (lastFetchedPosRef.current && lastFetchedPosRef.current.targetKey === targetKey) {
       const dist = calculateHaversineKm(lastFetchedPosRef.current.lat, lastFetchedPosRef.current.lng, start[1], start[0]);
       if (dist !== null && dist < 0.025 && routeCoordinates.length > 0) {
         return;
       }
     }
 
-    lastFetchedPosRef.current = { lat: start[1], lng: start[0] };
+    lastFetchedPosRef.current = { lat: start[1], lng: start[0], targetKey };
 
     const osrmUrl = `https://router.project-osrm.org/route/v1/driving/${start[0]},${start[1]};${end[0]},${end[1]}?overview=full&geometries=geojson`;
 
     fetch(osrmUrl)
       .then(r => r.json())
       .then(data => {
-        if (data?.routes?.[0]?.geometry?.coordinates?.length) {
+        const route = data?.routes?.[0];
+        if (route?.geometry?.coordinates?.length) {
           // OSRM coordinates are [lng, lat], Leaflet Polyline needs [lat, lng]
-          const latLngs = data.routes[0].geometry.coordinates.map(([lng, lat]) => [lat, lng]);
+          const latLngs = route.geometry.coordinates.map(([lng, lat]) => [lat, lng]);
           setRouteCoordinates(latLngs);
+          if (typeof route.distance === 'number') {
+            setRouteRoadInfo({
+              distanceKm: route.distance / 1000,
+              durationMin: typeof route.duration === 'number' ? Math.max(1, Math.round(route.duration / 60)) : null,
+              targetKey
+            });
+          }
         } else {
           setRouteCoordinates([[start[1], start[0]], [end[1], end[0]]]);
+          setRouteRoadInfo(null);
         }
       })
       .catch(() => {
         // Fallback straight line if OSRM is unreachable
         setRouteCoordinates([[start[1], start[0]], [end[1], end[0]]]);
+        setRouteRoadInfo(null);
       });
   }, [riderLocation?.lat, riderLocation?.lng, booking?.status, booking?.pickupLocation?.lat, booking?.dropLocation?.lat]);
 
@@ -674,27 +687,33 @@ export default function TrackingTimeline() {
     liveEtaShortLabel = 'Delivered';
   } else if (riderLocation && riderLocation.lat && riderLocation.lng) {
     if (isPickupStage && pickupLat && pickupLng) {
-      distanceKm = calculateHaversineKm(riderLocation.lat, riderLocation.lng, pickupLat, pickupLng);
+      const pickupKey = `${Number(pickupLat).toFixed(5)},${Number(pickupLng).toFixed(5)}`;
+      const hasRoad = routeRoadInfo?.targetKey === pickupKey && typeof routeRoadInfo.distanceKm === 'number';
+      const straightKm = calculateHaversineKm(riderLocation.lat, riderLocation.lng, pickupLat, pickupLng);
+      distanceKm = hasRoad ? routeRoadInfo.distanceKm : straightKm;
       if (distanceKm !== null) {
         liveDistanceLabel = formatLiveDistance(distanceKm);
-        if (distanceKm <= 0.12 || booking.status === 'Arrived at Pickup') {
+        if ((straightKm !== null && straightKm <= 0.12) || distanceKm <= 0.12 || booking.status === 'Arrived at Pickup') {
           dynamicEta = '⚡ Captain has arrived at pickup!';
           liveEtaShortLabel = 'Arrived';
         } else {
-          const mins = Math.round((distanceKm / effectiveSpeedKmh) * 60);
+          const mins = (hasRoad && routeRoadInfo.durationMin) ? routeRoadInfo.durationMin : Math.round((distanceKm / effectiveSpeedKmh) * 60);
           liveEtaShortLabel = mins < 1 ? '< 1 min' : `~${mins} min${mins > 1 ? 's' : ''}`;
           dynamicEta = `Arriving in ${liveEtaShortLabel} (${liveDistanceLabel} away)`;
         }
       }
     } else if (!isPickupStage && dropLat && dropLng) {
-      distanceKm = calculateHaversineKm(riderLocation.lat, riderLocation.lng, dropLat, dropLng);
+      const dropKey = `${Number(dropLat).toFixed(5)},${Number(dropLng).toFixed(5)}`;
+      const hasRoad = routeRoadInfo?.targetKey === dropKey && typeof routeRoadInfo.distanceKm === 'number';
+      const straightKm = calculateHaversineKm(riderLocation.lat, riderLocation.lng, dropLat, dropLng);
+      distanceKm = hasRoad ? routeRoadInfo.distanceKm : straightKm;
       if (distanceKm !== null) {
         liveDistanceLabel = formatLiveDistance(distanceKm);
-        if (distanceKm <= 0.15) {
+        if ((straightKm !== null && straightKm <= 0.15) || distanceKm <= 0.15) {
           dynamicEta = '⚡ Arrived at destination!';
           liveEtaShortLabel = 'Arrived';
         } else {
-          const mins = Math.round((distanceKm / effectiveSpeedKmh) * 60);
+          const mins = (hasRoad && routeRoadInfo.durationMin) ? routeRoadInfo.durationMin : Math.round((distanceKm / effectiveSpeedKmh) * 60);
           liveEtaShortLabel = mins < 1 ? '< 1 min' : `~${mins} min${mins > 1 ? 's' : ''}`;
           dynamicEta = `Reaching destination in ${liveEtaShortLabel} (${liveDistanceLabel} away)`;
         }

@@ -497,7 +497,30 @@ export default function BookingFlow() {
     return [17.3850, 78.4867];
   });
   const [dropCoords, setDropCoords] = useState([17.4120, 78.5040]);
+  const [roadDistanceKm, setRoadDistanceKm] = useState(null);
   const [realNearbyCaptains, setRealNearbyCaptains] = useState([]);
+
+  // Fetch accurate road driving distance via OSRM whenever pickup/drop coordinates change
+  useEffect(() => {
+    if (!pickupCoords?.[0] || !pickupCoords?.[1] || !dropCoords?.[0] || !dropCoords?.[1]) return;
+    let active = true;
+    const osrmUrl = `https://router.project-osrm.org/route/v1/driving/${pickupCoords[1]},${pickupCoords[0]};${dropCoords[1]},${dropCoords[0]}?overview=false`;
+    fetch(osrmUrl)
+      .then((r) => r.json())
+      .then((data) => {
+        if (!active) return;
+        const meters = data?.routes?.[0]?.distance;
+        if (typeof meters === 'number' && meters > 0) {
+          setRoadDistanceKm(Math.max(1, Number((meters / 1000).toFixed(1))));
+        } else {
+          setRoadDistanceKm(null);
+        }
+      })
+      .catch(() => {
+        if (active) setRoadDistanceKm(null);
+      });
+    return () => { active = false; };
+  }, [pickupCoords[0], pickupCoords[1], dropCoords[0], dropCoords[1]]);
 
   // Live polling of real-time online nearby captains from database
   useEffect(() => {
@@ -765,7 +788,7 @@ export default function BookingFlow() {
 
   useEffect(() => {
     const selectedVeh = availableVehicles.find((v) => v.id === formData.vehicle) || availableVehicles[0];
-    const distKm = calcDistanceKm(pickupCoords, dropCoords);
+    const distKm = roadDistanceKm || calcDistanceKm(pickupCoords, dropCoords);
     setEstimatedFare(getVehicleEstimatedPrice(selectedVeh, distKm));
 
     // If Outstation, fetch live Distance + Weight Intercity Matrix quote
@@ -811,7 +834,7 @@ export default function BookingFlow() {
     if (formData.dropAddress) {
       fetchEstimate();
     }
-  }, [formData.weight, formData.lengthCm, formData.widthCm, formData.heightCm, formData.serviceType, formData.intercityServiceType, formData.parcelType, formData.vehicle, formData.pickupAddress, formData.dropAddress, pickupCoords, dropCoords]);
+  }, [formData.weight, formData.lengthCm, formData.widthCm, formData.heightCm, formData.serviceType, formData.intercityServiceType, formData.parcelType, formData.vehicle, formData.pickupAddress, formData.dropAddress, pickupCoords, dropCoords, roadDistanceKm]);
 
   const submitBooking = async (paymentDetails = null) => {
     setError('');
@@ -1639,7 +1662,7 @@ export default function BookingFlow() {
         )}
 
         {step === 2 && (() => {
-          const distanceKm = calcDistanceKm(pickupCoords, dropCoords);
+          const distanceKm = roadDistanceKm || calcDistanceKm(pickupCoords, dropCoords);
           const recommendedVehicle = getRecommendedVehicle(formData.weight, availableVehicles);
           const selectedVehicle = availableVehicles.find((v) => v.id === formData.vehicle) || recommendedVehicle;
           const selectedPrice = getVehicleEstimatedPrice(selectedVehicle, distanceKm);
