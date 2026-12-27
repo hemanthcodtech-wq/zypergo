@@ -1,46 +1,95 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
-import { X, ChevronRight } from 'lucide-react';
+import { ChevronRight, Volume2, VolumeX } from 'lucide-react';
 import api from '../../api';
 import { getImageUrl } from '../../utils/imageUrl';
 
+const STORY_CACHE_KEY = 'zypergo_story_ads_cache';
+
+function readCachedAds() {
+  try {
+    const raw = localStorage.getItem(STORY_CACHE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+
 /**
- * Hotstar / WhatsApp-Status style full-screen Story Ads overlay shown right after splash.
- * - Tap Right (65%) -> Next slide
- * - Tap Left (35%) -> Previous slide
- * - Skip button -> Exits immediately to Dashboard (if logged in) or Login (if logged out)
+ * Hotstar / WhatsApp-Status style full-screen Story Ads overlay shown immediately after Splash.
+ * - Reads cached ads synchronously so there is ZERO flash of the Home/Login page.
+ * - Tap Right (65%) -> Next slide | Tap Left (35%) -> Previous slide
+ * - Skip / Finish -> Reveals Dashboard (if logged in) or Login (if logged out).
  */
-export default function StoryAdsOverlay() {
+export default function StoryAdsOverlay({ onBlockingChange }) {
   const navigate = useNavigate();
   const location = useLocation();
-  const [slides, setSlides] = useState([]);
-  const [visible, setVisible] = useState(false);
+  const alreadySeen = sessionStorage.getItem('zypergo_story_ads_seen') === '1';
+
+  const initialCached = !alreadySeen ? readCachedAds() : null;
+  const [slides, setSlides] = useState(() => (initialCached && initialCached.length > 0 ? initialCached : []));
+  const [checking, setChecking] = useState(() => !alreadySeen && initialCached === null);
+  const [visible, setVisible] = useState(() => !alreadySeen && Boolean(initialCached && initialCached.length > 0));
   const [currentIndex, setCurrentIndex] = useState(0);
   const [progress, setProgress] = useState(0);
+  const [isMuted, setIsMuted] = useState(false);
   const videoRef = useRef(null);
 
   useEffect(() => {
-    // Only show once per app launch/session
-    if (sessionStorage.getItem('zypergo_story_ads_seen') === '1') {
+    if (typeof onBlockingChange === 'function') {
+      onBlockingChange(checking || visible);
+    }
+  }, [checking, visible, onBlockingChange]);
+
+  useEffect(() => {
+    if (alreadySeen) {
+      setChecking(false);
       return;
     }
 
     let mounted = true;
-    api.get('/support/banners')
+    api.get('/support/banners', { timeout: 2500 })
       .then((res) => {
         if (!mounted) return;
         const activeAds = (res.data?.data?.storyAds || []).filter((s) => s.isActive !== false && s.mediaUrl);
+        try {
+          localStorage.setItem(STORY_CACHE_KEY, JSON.stringify(activeAds));
+        } catch {}
+
+        // Preload images for instant zero-lag transitions
+        activeAds.forEach((ad) => {
+          if (ad.mediaType !== 'video') {
+            const img = new Image();
+            img.src = getImageUrl(ad.mediaUrl);
+          }
+        });
+
         if (activeAds.length > 0) {
-          setSlides(activeAds);
-          setCurrentIndex(0);
-          setProgress(0);
+          setSlides((prev) => {
+            // Avoid resetting current playback if cached slides already started
+            if (prev.length > 0 && prev[0]?.mediaUrl === activeAds[0]?.mediaUrl && prev.length === activeAds.length) {
+              return prev;
+            }
+            setCurrentIndex(0);
+            setProgress(0);
+            return activeAds;
+          });
           setVisible(true);
         } else {
           sessionStorage.setItem('zypergo_story_ads_seen', '1');
+          setVisible(false);
         }
+        setChecking(false);
       })
       .catch(() => {
-        sessionStorage.setItem('zypergo_story_ads_seen', '1');
+        if (!mounted) return;
+        if (!initialCached || initialCached.length === 0) {
+          sessionStorage.setItem('zypergo_story_ads_seen', '1');
+          setVisible(false);
+        }
+        setChecking(false);
       });
 
     return () => {
@@ -51,6 +100,7 @@ export default function StoryAdsOverlay() {
   const finishAds = () => {
     sessionStorage.setItem('zypergo_story_ads_seen', '1');
     setVisible(false);
+    setChecking(false);
 
     const token = localStorage.getItem('zypergo_token');
     let isCustomerAuth = false;
@@ -87,7 +137,7 @@ export default function StoryAdsOverlay() {
     }
   };
 
-  // Auto-advance timer for image slides (videos advance on onTimeUpdate / onEnded)
+  // Auto-advance timer for image slides
   useEffect(() => {
     if (!visible || slides.length === 0) return;
     const active = slides[currentIndex];
@@ -109,6 +159,29 @@ export default function StoryAdsOverlay() {
     return () => clearInterval(timer);
   }, [visible, currentIndex, slides.length]);
 
+  // Ensure instant video playback (auto-fallback to muted if WebView/browser blocks unmuted autoplay)
+  useEffect(() => {
+    if (!visible || slides.length === 0) return;
+    const active = slides[currentIndex];
+    if (!active || active.mediaType !== 'video') return;
+    const vid = videoRef.current;
+    if (!vid) return;
+
+    vid.muted = isMuted;
+    const playPromise = vid.play();
+    if (playPromise && typeof playPromise.catch === 'function') {
+      playPromise.catch(() => {
+        setIsMuted(true);
+        vid.muted = true;
+        vid.play().catch(() => {});
+      });
+    }
+  }, [visible, currentIndex, slides.length]);
+
+  if (checking && !visible) {
+    return <div className="fixed inset-0 z-[99999] bg-black" />;
+  }
+
   if (!visible || slides.length === 0) return null;
 
   const currentSlide = slides[currentIndex];
@@ -126,7 +199,7 @@ export default function StoryAdsOverlay() {
 
   return (
     <div className="fixed inset-0 z-[99999] bg-black flex flex-col justify-between select-none overflow-hidden">
-      {/* Top WhatsApp-Status Segmented Progress Bars + Skip Button */}
+      {/* Top WhatsApp-Status Segmented Progress Bars + Controls */}
       <div className="relative z-30 pt-3 px-3 pb-2 bg-gradient-to-b from-black/75 via-black/35 to-transparent">
         <div className="flex items-center gap-1.5 mb-3">
           {slides.map((s, idx) => {
@@ -146,8 +219,8 @@ export default function StoryAdsOverlay() {
           })}
         </div>
 
-        <div className="flex items-center justify-between">
-          <div className="min-w-0 pr-3">
+        <div className="flex items-center justify-between gap-2">
+          <div className="min-w-0 pr-2">
             {currentSlide?.title ? (
               <span className="text-xs font-black text-white drop-shadow truncate block">
                 {currentSlide.title}
@@ -159,17 +232,35 @@ export default function StoryAdsOverlay() {
             )}
           </div>
 
-          <button
-            type="button"
-            onClick={(e) => {
-              e.stopPropagation();
-              finishAds();
-            }}
-            className="inline-flex items-center gap-1 px-3.5 py-1.5 rounded-full bg-white/20 hover:bg-white/30 backdrop-blur-md border border-white/30 text-white text-xs font-black shadow-md cursor-pointer active:scale-95 transition"
-          >
-            <span>Skip</span>
-            <ChevronRight size={14} />
-          </button>
+          <div className="flex items-center gap-2 shrink-0">
+            {currentSlide?.mediaType === 'video' && (
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  const nextMuted = !isMuted;
+                  setIsMuted(nextMuted);
+                  if (videoRef.current) videoRef.current.muted = nextMuted;
+                }}
+                className="p-1.5 rounded-full bg-white/20 hover:bg-white/30 backdrop-blur-md border border-white/30 text-white cursor-pointer"
+                title={isMuted ? 'Unmute' : 'Mute'}
+              >
+                {isMuted ? <VolumeX size={14} /> : <Volume2 size={14} />}
+              </button>
+            )}
+
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                finishAds();
+              }}
+              className="inline-flex items-center gap-1 px-3.5 py-1.5 rounded-full bg-white/20 hover:bg-white/30 backdrop-blur-md border border-white/30 text-white text-xs font-black shadow-md cursor-pointer active:scale-95 transition"
+            >
+              <span>Skip</span>
+              <ChevronRight size={14} />
+            </button>
+          </div>
         </div>
       </div>
 
@@ -185,7 +276,8 @@ export default function StoryAdsOverlay() {
             src={mediaSrc}
             autoPlay
             playsInline
-            muted={false}
+            preload="auto"
+            muted={isMuted}
             onTimeUpdate={(e) => {
               const v = e.currentTarget;
               if (v.duration > 0) {
@@ -200,6 +292,8 @@ export default function StoryAdsOverlay() {
           <img
             src={mediaSrc}
             alt={currentSlide?.title || 'ZyperGo Ad'}
+            loading="eager"
+            decoding="sync"
             className="w-full h-full object-contain"
           />
         )}

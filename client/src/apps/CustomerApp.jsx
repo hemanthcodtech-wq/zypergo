@@ -215,6 +215,7 @@ function CustomerLayout() {
 
 export default function CustomerApp() {
   const [isAuthenticated, setIsAuthenticated] = useState(!!localStorage.getItem('zypergo_token'));
+  const [adsBlocking, setAdsBlocking] = useState(() => sessionStorage.getItem('zypergo_story_ads_seen') !== '1');
   const navigate = useNavigate();
 
   const handleClearAuth = () => {
@@ -329,16 +330,16 @@ export default function CustomerApp() {
   if (isStandaloneApp) {
     return (
       <MobileDeviceFrame appName="ZyperGo Customer App">
-        <StoryAdsOverlay />
-        {routesContent}
+        <StoryAdsOverlay onBlockingChange={setAdsBlocking} />
+        {!adsBlocking && routesContent}
       </MobileDeviceFrame>
     );
   }
 
   return (
     <>
-      <StoryAdsOverlay />
-      {routesContent}
+      <StoryAdsOverlay onBlockingChange={setAdsBlocking} />
+      {!adsBlocking && routesContent}
     </>
   );
 }
