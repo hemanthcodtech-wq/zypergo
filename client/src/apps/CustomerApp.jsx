@@ -21,12 +21,29 @@ import ReferAndEarn from './customer/ReferAndEarn';
 import MobileDeviceFrame from '../components/common/MobileDeviceFrame';
 import StoryAdsOverlay from '../components/customer/StoryAdsOverlay';
 import { ZYPERGO_LOGO } from '../assets/logoDataUri';
+import api from '../api';
+import { setCachedShipments, clearCustomerDataCache } from '../utils/customerDataCache';
 
 function CustomerLayout() {
   const location = useLocation();
   const navigate = useNavigate();
-  const [user, setUser] = useState({ name: 'Customer User', role: 'Customer' });
-  const [locationLabel, setLocationLabel] = useState('Hyderabad');
+  const [user, setUser] = useState(() => {
+    try {
+      const userData = localStorage.getItem('zypergo_user');
+      if (userData) return JSON.parse(userData);
+    } catch {}
+    return { name: 'Customer User', role: 'Customer' };
+  });
+  const [locationLabel, setLocationLabel] = useState(() => {
+    try {
+      const savedLoc = localStorage.getItem('zypergo_customer_location');
+      if (savedLoc) {
+        const parsed = JSON.parse(savedLoc);
+        if (parsed?.address) return parsed.address.split(',')[0].trim();
+      }
+    } catch {}
+    return 'Hyderabad';
+  });
   const [unreadNotifCount, setUnreadNotifCount] = useState(0);
 
   const isCustomerPrefix = location.pathname.startsWith('/customer');
@@ -231,9 +248,21 @@ export default function CustomerApp() {
     localStorage.removeItem('zypergo_token');
     localStorage.removeItem('zypergo_user');
     sessionStorage.removeItem('zypergo_portal');
+    clearCustomerDataCache();
     setIsAuthenticated(false);
     navigate('/customer/login', { replace: true });
   };
+
+  useEffect(() => {
+    if (!isAuthenticated) return;
+    api.get('/bookings/my-shipments')
+      .then((res) => {
+        if (res.data?.success && Array.isArray(res.data.data)) {
+          setCachedShipments(res.data.data);
+        }
+      })
+      .catch(() => {});
+  }, [isAuthenticated]);
 
   const handleLoginSuccess = () => {
     setIsAuthenticated(true);

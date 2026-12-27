@@ -6,6 +6,7 @@ import 'leaflet/dist/leaflet.css';
 import L from 'leaflet';
 import { io } from 'socket.io-client';
 import api from '../../api';
+import { getCachedShipments, setCachedShipments, getCachedBookingById } from '../../utils/customerDataCache';
 import { addCustomerNotification } from '../../utils/customerNotificationService';
 import { createLiveVehicleMarkerIcon, getVehicleConfig } from '../../utils/mapVehicleIcons';
 import SmoothVehicleMarker from '../../components/common/SmoothVehicleMarker';
@@ -117,9 +118,11 @@ export default function TrackingTimeline() {
   const [searchParams] = useSearchParams();
   const trackingId = paramId || searchParams.get('id');
   const navigate = useNavigate();
-  const [booking, setBooking] = useState(null);
-  const [activeShipments, setActiveShipments] = useState([]);
-  const [loading, setLoading] = useState(true);
+  const [booking, setBooking] = useState(() => (trackingId ? getCachedBookingById(trackingId) : null));
+  const [activeShipments, setActiveShipments] = useState(() => getCachedShipments().data);
+  const [loading, setLoading] = useState(() =>
+    trackingId ? !getCachedBookingById(trackingId) : !getCachedShipments().hit
+  );
 
   // Real-Time Captain Live GPS Coordinates & Route State
   const [riderLocation, setRiderLocation] = useState(null);
@@ -402,7 +405,8 @@ export default function TrackingTimeline() {
     } else {
       api.get('/bookings/my-shipments')
         .then(res => {
-          const shipments = res.data?.data || [];
+          const shipments = Array.isArray(res.data?.data) ? res.data.data : [];
+          setCachedShipments(shipments);
           setActiveShipments(shipments);
           setLoading(false);
         })

@@ -36,7 +36,23 @@ import { openRazorpayCheckout } from '../../utils/razorpayCheckout';
 export default function CustomerProfile({ defaultView = null }) {
   const navigate = useNavigate();
   const location = useLocation();
-  const [user, setUser] = useState({ name: 'Guest', email: 'guest@zypergo.com', phone: '0000000000', photoUrl: '' });
+  const [user, setUser] = useState(() => {
+    try {
+      const userData = localStorage.getItem('zypergo_user');
+      if (userData) {
+        const parsed = JSON.parse(userData);
+        const userId = parsed.id || parsed._id || parsed.phone;
+        const persistentPhoto = localStorage.getItem('zypergo_profile_photo_' + userId);
+        if (persistentPhoto) {
+          parsed.photoUrl = persistentPhoto;
+        } else if (parsed.photoUrl && parsed.photoUrl.includes('file-1791713104986')) {
+          parsed.photoUrl = '';
+        }
+        return parsed;
+      }
+    } catch {}
+    return { name: 'Guest', email: 'guest@zypergo.com', phone: '0000000000', photoUrl: '' };
+  });
   const [activeView, setActiveView] = useState(() => {
     try {
       const qView = new URLSearchParams(location.search).get('view');
@@ -45,8 +61,33 @@ export default function CustomerProfile({ defaultView = null }) {
       return defaultView;
     }
   }); // 'wallet' | 'rateCard' | 'edit' | null
-  const [walletBalance, setWalletBalance] = useState(0);
-  const [walletTransactions, setWalletTransactions] = useState([]);
+  const [walletBalance, setWalletBalance] = useState(() => {
+    try {
+      const userData = localStorage.getItem('zypergo_user');
+      if (userData) {
+        const parsed = JSON.parse(userData);
+        const userId = parsed.id || parsed._id || parsed.phone;
+        const storedWallet = Number(localStorage.getItem('zypergo_wallet_' + userId));
+        if (!Number.isNaN(storedWallet) && storedWallet >= 0 && localStorage.getItem('zypergo_wallet_' + userId) !== null) {
+          return storedWallet;
+        }
+        if (typeof parsed.walletBalance === 'number') return parsed.walletBalance;
+      }
+    } catch {}
+    return 0;
+  });
+  const [walletTransactions, setWalletTransactions] = useState(() => {
+    try {
+      const userData = localStorage.getItem('zypergo_user');
+      if (userData) {
+        const parsed = JSON.parse(userData);
+        const userId = parsed.id || parsed._id || parsed.phone;
+        const storedTx = JSON.parse(localStorage.getItem('zypergo_wallet_tx_' + userId) || '[]');
+        if (Array.isArray(storedTx)) return storedTx;
+      }
+    } catch {}
+    return [];
+  });
   const [maxWalletPerOrder, setMaxWalletPerOrder] = useState(50);
   const [walletLoading, setWalletLoading] = useState(false);
 

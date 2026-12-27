@@ -5,27 +5,30 @@ import {
   ArrowLeft, CheckCircle2, XCircle, Package, Search, ChevronRight, Loader2, ArrowRight, MapPin, Calendar, Filter, Headphones } from 'lucide-react';
 import { Link, useNavigate } from 'react-router-dom';
 import api from '../../api';
+import { getCachedShipments, setCachedShipments } from '../../utils/customerDataCache';
 
 export default function MyShipments() {
   const navigate = useNavigate();
   const [searchTerm, setSearchTerm] = useState('');
   const [activeFilter, setActiveFilter] = useState('all'); // 'all', 'active', 'delivered'
-  const [shipments, setShipments] = useState([]);
-  const [loading, setLoading] = useState(true);
+  const [shipments, setShipments] = useState(() => getCachedShipments().data);
+  const [loading, setLoading] = useState(() => !getCachedShipments().hit);
 
   useEffect(() => {
     const fetchShipments = async () => {
+      const hadCache = getCachedShipments().hit;
       try {
-        setLoading(true);
+        if (!hadCache) setLoading(true);
         const res = await api.get('/bookings/my-shipments');
         if (res.data && res.data.success && Array.isArray(res.data.data)) {
+          setCachedShipments(res.data.data);
           setShipments(res.data.data);
-        } else {
+        } else if (!hadCache) {
           setShipments([]);
         }
       } catch (err) {
         console.error('Failed to fetch shipments', err);
-        setShipments([]);
+        if (!hadCache) setShipments([]);
       } finally {
         setLoading(false);
       }

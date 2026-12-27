@@ -2,13 +2,14 @@ import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { ArrowLeft, MapPin, Package, Phone, MessageCircle, Truck, Info, CreditCard, Clock, ChevronRight, XCircle, FileText } from 'lucide-react';
 import api from '../../api';
+import { getCachedBookingById } from '../../utils/customerDataCache';
 import InvoiceModal from '../../components/common/InvoiceModal';
 
 export default function OrderDetails() {
   const { id } = useParams();
   const navigate = useNavigate();
-  const [booking, setBooking] = useState(null);
-  const [loading, setLoading] = useState(true);
+  const [booking, setBooking] = useState(() => getCachedBookingById(id));
+  const [loading, setLoading] = useState(() => !getCachedBookingById(id));
 
   const [cancelling, setCancelling] = useState(false);
   const [showInvoice, setShowInvoice] = useState(false);

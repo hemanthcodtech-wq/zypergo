@@ -13,6 +13,7 @@ import { reverseGeocode } from '../../utils/locationService';
 import { requestForegroundLocationConsent } from '../../utils/locationDisclosure';
 import { getImageUrl } from '../../utils/imageUrl';
 import { getCachedMediaUrl, warmMediaCache } from '../../utils/mediaCache';
+import { getCachedShipments, setCachedShipments } from '../../utils/customerDataCache';
 import PinLocationModal from '../../components/common/PinLocationModal';
 import { createLiveVehicleMarkerIcon } from '../../utils/mapVehicleIcons';
 
@@ -50,8 +51,8 @@ function RecenterMap({ center }) {
 export default function CustomerDashboard() {
   const navigate = useNavigate();
   const [user, setUser] = useState({ name: 'Customer' });
-  const [recentOrders, setRecentOrders] = useState([]);
-  const [loading, setLoading] = useState(true);
+  const [recentOrders, setRecentOrders] = useState(() => getCachedShipments().data.slice(0, 5));
+  const [loading, setLoading] = useState(() => !getCachedShipments().hit);
   const [homeBanners, setHomeBanners] = useState(() => {
     try {
       const raw = localStorage.getItem('zypergo_home_banners_cache');
@@ -161,14 +162,17 @@ export default function CustomerDashboard() {
     const fetchOrders = async () => {
       try {
         const res = await api.get('/bookings/my-bookings');
-        if (res.data.success && Array.isArray(res.data.data) && res.data.data.length > 0) {
+        if (res.data.success && Array.isArray(res.data.data)) {
+          setCachedShipments(res.data.data);
           setRecentOrders(res.data.data.slice(0, 5));
-        } else {
+        } else if (!getCachedShipments().hit) {
           setRecentOrders([]);
         }
       } catch (err) {
         console.error("Failed to fetch orders", err);
-        setRecentOrders([]);
+        if (!getCachedShipments().hit) {
+          setRecentOrders([]);
+        }
       } finally {
         setLoading(false);
       }

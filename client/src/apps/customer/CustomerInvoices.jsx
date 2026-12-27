@@ -3,11 +3,12 @@ import { useNavigate } from 'react-router-dom';
 import { FileText, Download, Clock, CheckCircle2, Search, ArrowUpRight, ChevronLeft, ArrowLeft } from 'lucide-react';
 import { motion } from 'framer-motion';
 import api from '../../api';
+import { getCachedShipments, setCachedShipments } from '../../utils/customerDataCache';
 
 export default function CustomerInvoices() {
   const navigate = useNavigate();
-  const [invoices, setInvoices] = useState([]);
-  const [loading, setLoading] = useState(true);
+  const [invoices, setInvoices] = useState(() => getCachedShipments().data);
+  const [loading, setLoading] = useState(() => !getCachedShipments().hit);
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedInvoice, setSelectedInvoice] = useState(null);
 
@@ -22,7 +23,8 @@ export default function CustomerInvoices() {
   const fetchInvoices = async () => {
     try {
       const res = await api.get('/bookings/my-shipments');
-      if (res.data && res.data.success) {
+      if (res.data && res.data.success && Array.isArray(res.data.data)) {
+        setCachedShipments(res.data.data);
         setInvoices(res.data.data);
       }
     } catch (err) {

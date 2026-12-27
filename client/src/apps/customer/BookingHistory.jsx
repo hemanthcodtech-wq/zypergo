@@ -16,31 +16,34 @@ import {
   Filter 
 } from 'lucide-react';
 import api from '../../api';
+import { getCachedShipments, setCachedShipments } from '../../utils/customerDataCache';
 
 export default function BookingHistory() {
   const navigate = useNavigate();
   const location = useLocation();
   const [searchTerm, setSearchTerm] = useState('');
   const [activeFilter, setActiveFilter] = useState('all'); // 'all', 'delivered', 'cancelled'
-  const [bookings, setBookings] = useState([]);
-  const [loading, setLoading] = useState(true);
+  const [bookings, setBookings] = useState(() => getCachedShipments().data);
+  const [loading, setLoading] = useState(() => !getCachedShipments().hit);
 
   const isCustomerPrefix = location.pathname.startsWith('/customer');
   const base = isCustomerPrefix ? '/customer' : '';
 
   useEffect(() => {
     const fetchHistory = async () => {
-      setLoading(true);
+      const hadCache = getCachedShipments().hit;
+      if (!hadCache) setLoading(true);
       try {
         const res = await api.get('/bookings/my-shipments');
         if (res.data && res.data.success && Array.isArray(res.data.data)) {
+          setCachedShipments(res.data.data);
           setBookings(res.data.data);
-        } else {
+        } else if (!hadCache) {
           setBookings([]);
         }
       } catch (err) {
         console.error('Failed to fetch booking history', err);
-        setBookings([]);
+        if (!hadCache) setBookings([]);
       } finally {
         setLoading(false);
       }
