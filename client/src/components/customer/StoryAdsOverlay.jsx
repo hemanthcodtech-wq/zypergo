@@ -3,6 +3,7 @@ import { useNavigate, useLocation } from 'react-router-dom';
 import { ChevronRight, Volume2, VolumeX } from 'lucide-react';
 import api from '../../api';
 import { getImageUrl } from '../../utils/imageUrl';
+import { getCachedMediaUrl, warmMediaCache } from '../../utils/mediaCache';
 
 const STORY_CACHE_KEY = 'zypergo_story_ads_cache';
 const HOME_BANNERS_CACHE_KEY = 'zypergo_home_banners_cache';
@@ -34,6 +35,7 @@ export default function StoryAdsOverlay({ onBlockingChange }) {
   const [currentIndex, setCurrentIndex] = useState(0);
   const [progress, setProgress] = useState(0);
   const [mediaReady, setMediaReady] = useState(false);
+  const [resolvedUrls, setResolvedUrls] = useState({});
   const [isMuted, setIsMuted] = useState(false);
   const videoRef = useRef(null);
 
@@ -61,17 +63,17 @@ export default function StoryAdsOverlay({ onBlockingChange }) {
           localStorage.setItem(STORY_CACHE_KEY, JSON.stringify(activeAds));
         } catch {}
 
-        // Preload all images in browser cache immediately
-        activeHome.forEach((b) => {
-          const img = new Image();
-          img.src = getImageUrl(b.imageUrl);
-        });
-        activeAds.forEach((ad) => {
-          if (ad.mediaType !== 'video') {
-            const img = new Image();
-            img.src = getImageUrl(ad.mediaUrl);
-          }
-        });
+        // Preload all images & videos into persistent Cache Storage (0ms even with LOAD_NO_CACHE)
+        warmMediaCache([
+          ...activeHome.map((b) => b.imageUrl),
+          ...activeAds.map((ad) => ad.mediaUrl)
+        ]);
+        Promise.all(
+          activeAds.map(async (ad) => [ad.mediaUrl, await getCachedMediaUrl(ad.mediaUrl)])
+        ).then((entries) => {
+          if (!mounted) return;
+          setResolvedUrls((prev) => ({ ...prev, ...Object.fromEntries(entries) }));
+        }).catch(() => {});
 
         if (alreadySeen) return;
 
@@ -202,10 +204,23 @@ export default function StoryAdsOverlay({ onBlockingChange }) {
     }
   }, [visible, currentIndex, slides.length]);
 
+  // Resolve cached blob URLs for initial slides immediately on mount
+  useEffect(() => {
+    if (!visible || slides.length === 0) return;
+    let mounted = true;
+    Promise.all(
+      slides.map(async (ad) => [ad.mediaUrl, await getCachedMediaUrl(ad.mediaUrl)])
+    ).then((entries) => {
+      if (!mounted) return;
+      setResolvedUrls((prev) => ({ ...prev, ...Object.fromEntries(entries) }));
+    }).catch(() => {});
+    return () => { mounted = false; };
+  }, [visible, slides]);
+
   if (!visible || slides.length === 0) return null;
 
   const currentSlide = slides[currentIndex];
-  const mediaSrc = getImageUrl(currentSlide?.mediaUrl);
+  const mediaSrc = resolvedUrls[currentSlide?.mediaUrl] || getImageUrl(currentSlide?.mediaUrl);
 
   const handleTapZone = (e) => {
     const rect = e.currentTarget.getBoundingClientRect();

@@ -12,6 +12,7 @@ import { ZYPERGO_LOGO } from '../../assets/logoDataUri';
 import { reverseGeocode } from '../../utils/locationService';
 import { requestForegroundLocationConsent } from '../../utils/locationDisclosure';
 import { getImageUrl } from '../../utils/imageUrl';
+import { getCachedMediaUrl, warmMediaCache } from '../../utils/mediaCache';
 import PinLocationModal from '../../components/common/PinLocationModal';
 import { createLiveVehicleMarkerIcon } from '../../utils/mapVehicleIcons';
 
@@ -72,6 +73,7 @@ export default function CustomerDashboard() {
     return 1000;
   });
   const [activeBannerIdx, setActiveBannerIdx] = useState(0);
+  const [resolvedBannerUrls, setResolvedBannerUrls] = useState({});
   const [unreadNotifCount, setUnreadNotifCount] = useState(() => {
     try {
       const stored = localStorage.getItem('zypergo_customer_notifications');
@@ -136,7 +138,7 @@ export default function CustomerDashboard() {
       } catch (e) {}
     }
 
-    // Fetch Admin-configured Home Ad Banners & preload images into browser cache
+    // Fetch Admin-configured Home Ad Banners & persist in Cache Storage for 0ms render
     api.get('/support/banners')
       .then((res) => {
         const list = (res.data?.data?.homeBanners || []).filter((b) => b.isActive !== false && b.imageUrl);
@@ -146,10 +148,12 @@ export default function CustomerDashboard() {
         try {
           localStorage.setItem('zypergo_home_banners_cache', JSON.stringify({ banners: list, intervalMs: ms }));
         } catch {}
-        list.forEach((b) => {
-          const img = new Image();
-          img.src = getImageUrl(b.imageUrl);
-        });
+        warmMediaCache(list.map((b) => b.imageUrl));
+        Promise.all(
+          list.map(async (b) => [b.imageUrl, await getCachedMediaUrl(b.imageUrl)])
+        ).then((entries) => {
+          setResolvedBannerUrls((prev) => ({ ...prev, ...Object.fromEntries(entries) }));
+        }).catch(() => {});
       })
       .catch(() => {});
 
@@ -198,6 +202,19 @@ export default function CustomerDashboard() {
       clearInterval(interval);
     };
   }, [userCoords[0], userCoords[1]]);
+
+  // Resolve cached Home Banner blob URLs immediately on mount
+  useEffect(() => {
+    if (homeBanners.length === 0) return;
+    let mounted = true;
+    Promise.all(
+      homeBanners.map(async (b) => [b.imageUrl, await getCachedMediaUrl(b.imageUrl)])
+    ).then((entries) => {
+      if (!mounted) return;
+      setResolvedBannerUrls((prev) => ({ ...prev, ...Object.fromEntries(entries) }));
+    }).catch(() => {});
+    return () => { mounted = false; };
+  }, [homeBanners]);
 
   // Auto-stream Home Ad Banners in-place every 1 second (or configured interval)
   useEffect(() => {
@@ -526,7 +543,7 @@ export default function CustomerDashboard() {
                     }`}
                   >
                     <img
-                      src={getImageUrl(b.imageUrl)}
+                      src={resolvedBannerUrls[b.imageUrl] || getImageUrl(b.imageUrl)}
                       alt={`Banner ${idx + 1}`}
                       loading="eager"
                       decoding="sync"
