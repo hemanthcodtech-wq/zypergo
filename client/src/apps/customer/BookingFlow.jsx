@@ -476,8 +476,26 @@ export default function BookingFlow() {
   const [isResolving, setIsResolving] = useState(false);
   const [flyTarget, setFlyTarget] = useState(null);
   const [tempLocation, setTempLocation] = useState(null);
-  const [userLocation, setUserLocation] = useState([17.3850, 78.4867]);
-  const [pickupCoords, setPickupCoords] = useState([17.3850, 78.4867]);
+  const [userLocation, setUserLocation] = useState(() => {
+    try {
+      const savedPin = localStorage.getItem('zypergo_customer_location');
+      if (savedPin) {
+        const parsed = JSON.parse(savedPin);
+        if (parsed?.lat && parsed?.lng) return [Number(parsed.lat), Number(parsed.lng)];
+      }
+    } catch {}
+    return [17.3850, 78.4867];
+  });
+  const [pickupCoords, setPickupCoords] = useState(() => {
+    try {
+      const savedPin = localStorage.getItem('zypergo_customer_location');
+      if (savedPin) {
+        const parsed = JSON.parse(savedPin);
+        if (parsed?.lat && parsed?.lng) return [Number(parsed.lat), Number(parsed.lng)];
+      }
+    } catch {}
+    return [17.3850, 78.4867];
+  });
   const [dropCoords, setDropCoords] = useState([17.4120, 78.5040]);
   const [realNearbyCaptains, setRealNearbyCaptains] = useState([]);
 
@@ -577,13 +595,15 @@ export default function BookingFlow() {
     if (savedPin) {
       try {
         const parsed = JSON.parse(savedPin);
-        if (parsed.formattedAddress) {
-          setFormData(prev => ({ ...prev, pickupAddress: parsed.formattedAddress }));
-          if (parsed.lat && parsed.lng) {
-            setUserLocation([parsed.lat, parsed.lng]);
-            setPickupCoords([parsed.lat, parsed.lng]);
-          }
-          return;
+        const addrText = parsed.formattedAddress || parsed.address;
+        if (addrText) {
+          setFormData(prev => ({ ...prev, pickupAddress: addrText }));
+        }
+        if (parsed.lat && parsed.lng) {
+          const coords = [Number(parsed.lat), Number(parsed.lng)];
+          setUserLocation(coords);
+          setPickupCoords(coords);
+          if (addrText) return;
         }
       } catch (e) { }
     }
@@ -959,14 +979,71 @@ export default function BookingFlow() {
   };
 
   // Rapido Map Picker Handlers
-  const openMapPicker = (targetField) => {
+  const openMapPicker = async (targetField) => {
     const currentVal = formData[targetField];
     setMapSearchQuery('');
     setSearchResults([]);
+
+    let initialCoords = userLocation;
+    let hasSavedLocation = false;
+    try {
+      const savedPin = localStorage.getItem('zypergo_customer_location');
+      if (savedPin) {
+        const parsed = JSON.parse(savedPin);
+        if (parsed?.lat && parsed?.lng) {
+          hasSavedLocation = true;
+          if (targetField === 'pickupAddress') {
+            initialCoords = [Number(parsed.lat), Number(parsed.lng)];
+          }
+        }
+      }
+    } catch {}
+
+    if (targetField === 'pickupAddress' && pickupCoords?.[0] && pickupCoords?.[1] && !(pickupCoords[0] === 17.3850 && pickupCoords[1] === 78.4867)) {
+      initialCoords = pickupCoords;
+      hasSavedLocation = true;
+    } else if (targetField === 'dropAddress' && dropCoords?.[0] && dropCoords?.[1] && !(dropCoords[0] === 17.4120 && dropCoords[1] === 78.5040)) {
+      initialCoords = dropCoords;
+      hasSavedLocation = true;
+    }
+
     setResolvedAddress(currentVal && currentVal !== 'Locating...' ? currentVal : '');
-    setTempLocation({ lat: userLocation[0], lng: userLocation[1] });
-    setFlyTarget([userLocation[0], userLocation[1]]);
+    setTempLocation({ lat: initialCoords[0], lng: initialCoords[1] });
+    setFlyTarget([initialCoords[0], initialCoords[1]]);
     setMapModal({ show: true, targetField });
+
+    // Auto-detect live GPS for pickup (or when no location is saved yet) without showing hardcoded Koti
+    if (targetField === 'pickupAddress' || !hasSavedLocation) {
+      try {
+        let canAutoDetect = false;
+        if (navigator.permissions && navigator.permissions.query) {
+          const perm = await navigator.permissions.query({ name: 'geolocation' });
+          canAutoDetect = perm.state === 'granted';
+        }
+        if (!canAutoDetect && !hasSavedLocation) {
+          canAutoDetect = await requestForegroundLocationConsent();
+        }
+        if (canAutoDetect && navigator.geolocation) {
+          setIsResolving(true);
+          navigator.geolocation.getCurrentPosition(
+            (pos) => {
+              const { latitude, longitude } = pos.coords;
+              setUserLocation([latitude, longitude]);
+              if (targetField === 'pickupAddress') {
+                setPickupCoords([latitude, longitude]);
+              }
+              setFlyTarget([latitude, longitude]);
+              setTempLocation({ lat: latitude, lng: longitude });
+              handleMapMoveEnd(latitude, longitude);
+            },
+            () => {
+              setIsResolving(false);
+            },
+            { enableHighAccuracy: true, timeout: 8000, maximumAge: 10000 }
+          );
+        }
+      } catch {}
+    }
   };
 
   const handleMapSearchChange = async (query) => {
@@ -1130,14 +1207,23 @@ export default function BookingFlow() {
     }
   };
 
-  const handleRecenterToGPS = () => {
+  const handleRecenterToGPS = async () => {
+    const allowed = await requestForegroundLocationConsent();
+    if (!allowed) return;
     if (navigator.geolocation) {
-      navigator.geolocation.getCurrentPosition((pos) => {
-        const { latitude, longitude } = pos.coords;
-        setUserLocation([latitude, longitude]);
-        setFlyTarget([latitude, longitude]);
-        handleMapMoveEnd(latitude, longitude);
-      });
+      setIsResolving(true);
+      navigator.geolocation.getCurrentPosition(
+        (pos) => {
+          const { latitude, longitude } = pos.coords;
+          setUserLocation([latitude, longitude]);
+          setFlyTarget([latitude, longitude]);
+          handleMapMoveEnd(latitude, longitude);
+        },
+        () => {
+          setIsResolving(false);
+        },
+        { enableHighAccuracy: true, timeout: 8000, maximumAge: 5000 }
+      );
     }
   };
 
