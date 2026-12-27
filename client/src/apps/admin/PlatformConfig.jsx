@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Save, Settings, ShieldAlert, Truck, MapPin, UserPlus, Package, AlertTriangle, CheckCircle, Clock, Plus, Trash2, HelpCircle, Image as ImageIcon, Film, Upload } from 'lucide-react';
+import { Save, Settings, ShieldAlert, Truck, MapPin, UserPlus, Package, AlertTriangle, CheckCircle, Clock, Plus, Trash2, HelpCircle, Image as ImageIcon, Film, Upload, DollarSign } from 'lucide-react';
 import api from '../../api';
 import { getImageUrl } from '../../utils/imageUrl';
 
