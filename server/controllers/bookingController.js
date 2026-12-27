@@ -1,4 +1,6 @@
 const Booking = require('../models/Booking');
+const User = require('../models/User');
+const jwt = require('jsonwebtoken');
 const RoutingRule = require('../models/RoutingRule');
 const VehicleConfig = require('../models/VehicleConfig');
 const Hub = require('../models/Hub');
@@ -461,9 +463,33 @@ exports.createBooking = async (req, res) => {
 
 exports.getMyBookings = async (req, res) => {
   try {
-    // In a real app, we'd filter by req.user._id (from auth middleware)
-    // For now, since auth is mocked, we'll just return recent bookings
-    const bookings = await Booking.find().populate('sender', 'name phone email pickupOtp').sort({ createdAt: -1 }).limit(20);
+    let userId = req.user?.id || req.user?._id;
+
+    if (!userId && req.headers.authorization && req.headers.authorization.startsWith('Bearer')) {
+      const token = req.headers.authorization.split(' ')[1];
+      if (token && token !== 'null' && token !== 'undefined') {
+        try {
+          const decoded = jwt.verify(token, process.env.JWT_SECRET || 'fallback_secret');
+          userId = decoded.id || decoded._id;
+        } catch (err) {
+          return res.status(200).json({ success: true, data: [] });
+        }
+      }
+    }
+
+    if (!userId) {
+      return res.status(200).json({ success: true, data: [] });
+    }
+
+    const user = await User.findById(userId).select('phone').lean();
+    const query = user?.phone
+      ? { $or: [{ sender: userId }, { 'senderDetails.phone': user.phone }] }
+      : { sender: userId };
+
+    const bookings = await Booking.find(query)
+      .populate('sender', 'name phone email pickupOtp')
+      .sort({ createdAt: -1 })
+      .limit(20);
     
     res.status(200).json({
       success: true,

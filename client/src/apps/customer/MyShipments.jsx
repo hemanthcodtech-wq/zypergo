@@ -18,87 +18,14 @@ export default function MyShipments() {
       try {
         setLoading(true);
         const res = await api.get('/bookings/my-shipments');
-        if (res.data && res.data.success && res.data.data?.length > 0) {
+        if (res.data && res.data.success && Array.isArray(res.data.data)) {
           setShipments(res.data.data);
         } else {
-          // Demo fallback orders for rich initial experience
-          setShipments([
-            {
-              _id: 'ord-1',
-              trackingId: 'ZYP95589497',
-              pickupLocation: { city: 'Kosgi', address: 'Kosgi Main Road' },
-              dropLocation: { city: 'Sindhanur', address: 'Sindhanur Market Yard' },
-              status: 'Booking Confirmed',
-              createdAt: new Date(Date.now() - 3600000).toISOString(),
-              pricing: { totalAmount: 350 },
-              packageDetails: { weight: 2.5 }
-            },
-            {
-              _id: 'ord-2',
-              trackingId: 'ZYP29317407',
-              pickupLocation: { city: 'Vijayashree Colony', address: 'Plot 42, Vijayashree Colony' },
-              dropLocation: { city: 'Musarambad', address: 'Musarambad Cross' },
-              status: 'Picked Up',
-              createdAt: new Date(Date.now() - 7200000).toISOString(),
-              pricing: { totalAmount: 220 },
-              packageDetails: { weight: 1.2 }
-            },
-            {
-              _id: 'ord-3',
-              trackingId: 'ZYP88123056',
-              pickupLocation: { city: 'Kurnool', address: 'Kurnool Old City' },
-              dropLocation: { city: 'Hyderabad', address: 'Madhapur, Hitec City' },
-              status: 'In Transit',
-              createdAt: new Date(Date.now() - 86400000).toISOString(),
-              pricing: { totalAmount: 850 },
-              packageDetails: { weight: 8.0 }
-            },
-            {
-              _id: 'ord-4',
-              trackingId: 'ZYP41029412',
-              pickupLocation: { city: 'Adoni', address: 'Adoni Railway Station Road' },
-              dropLocation: { city: 'Bengaluru', address: 'Indiranagar 100ft Road' },
-              status: 'Delivered',
-              createdAt: new Date(Date.now() - 172800000).toISOString(),
-              pricing: { totalAmount: 520 },
-              packageDetails: { weight: 4.0 }
-            }
-          ]);
+          setShipments([]);
         }
       } catch (err) {
         console.error('Failed to fetch shipments', err);
-        setShipments([
-          {
-            _id: 'ord-1',
-            trackingId: 'ZYP95589497',
-            pickupLocation: { city: 'Kosgi', address: 'Kosgi Main Road' },
-            dropLocation: { city: 'Sindhanur', address: 'Sindhanur Market Yard' },
-            status: 'Booking Confirmed',
-            createdAt: new Date(Date.now() - 3600000).toISOString(),
-            pricing: { totalAmount: 350 },
-            packageDetails: { weight: 2.5 }
-          },
-          {
-            _id: 'ord-2',
-            trackingId: 'ZYP29317407',
-            pickupLocation: { city: 'Vijayashree Colony', address: 'Plot 42, Vijayashree Colony' },
-            dropLocation: { city: 'Musarambad', address: 'Musarambad Cross' },
-            status: 'Picked Up',
-            createdAt: new Date(Date.now() - 7200000).toISOString(),
-            pricing: { totalAmount: 220 },
-            packageDetails: { weight: 1.2 }
-          },
-          {
-            _id: 'ord-3',
-            trackingId: 'ZYP88123056',
-            pickupLocation: { city: 'Kurnool', address: 'Kurnool Old City' },
-            dropLocation: { city: 'Hyderabad', address: 'Madhapur, Hitec City' },
-            status: 'In Transit',
-            createdAt: new Date(Date.now() - 86400000).toISOString(),
-            pricing: { totalAmount: 850 },
-            packageDetails: { weight: 8.0 }
-          }
-        ]);
+        setShipments([]);
       } finally {
         setLoading(false);
       }

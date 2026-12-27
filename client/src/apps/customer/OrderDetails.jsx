@@ -37,31 +37,17 @@ export default function OrderDetails() {
           if (res.data && res.data.data) {
             setBooking(res.data.data);
           } else {
-            setBooking(getDemoBooking(id));
+            setBooking(null);
           }
           setLoading(false);
         })
         .catch(err => {
           console.error(err);
-          setBooking(getDemoBooking(id));
+          setBooking(null);
           setLoading(false);
         });
     }
   }, [id]);
-
-  function getDemoBooking(orderId) {
-    return {
-      _id: orderId || 'ZYP95589497',
-      trackingId: orderId || 'ZYP95589497',
-      status: 'Booking Confirmed',
-      createdAt: new Date().toISOString(),
-      pickupLocation: { address: 'Kosgi Main Road, Kosgi, Telangana', city: 'Kosgi' },
-      dropLocation: { address: 'Market Yard, Sindhanur, Karnataka', city: 'Sindhanur' },
-      packageDetails: { category: 'Documents & Box', weight: 2.5 },
-      pricing: { total: 350 },
-      payment: { mode: 'Online', status: 'Completed' }
-    };
-  }
 
   if (loading) {
     return (
