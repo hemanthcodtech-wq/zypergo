@@ -157,64 +157,14 @@ export default function CustomerDashboard() {
     const fetchOrders = async () => {
       try {
         const res = await api.get('/bookings/my-bookings');
-        if (res.data.success && res.data.data?.length > 0) {
+        if (res.data.success && Array.isArray(res.data.data) && res.data.data.length > 0) {
           setRecentOrders(res.data.data.slice(0, 5));
         } else {
-          setRecentOrders([
-            {
-              _id: 'demo-1',
-              trackingId: 'ZYP95589497',
-              origin: 'Kosgi',
-              destination: 'Sindhanur',
-              status: 'BOOKING CONFIRMED',
-              date: 'Aug 22, 8:51 AM'
-            },
-            {
-              _id: 'demo-2',
-              trackingId: 'ZYP29317407',
-              origin: 'Vijayashree Colony',
-              destination: 'Musar ambad',
-              status: 'PICKED UP',
-              date: 'Aug 22, 8:41 AM'
-            },
-            {
-              _id: 'demo-3',
-              trackingId: 'ZYP88123056',
-              origin: 'Kurnool',
-              destination: 'Hyderabad',
-              status: 'IN TRANSIT',
-              date: 'Aug 22, 7:30 AM'
-            }
-          ]);
+          setRecentOrders([]);
         }
       } catch (err) {
         console.error("Failed to fetch orders", err);
-        setRecentOrders([
-          {
-            _id: 'demo-1',
-            trackingId: 'ZYP95589497',
-            origin: 'Kosgi',
-            destination: 'Sindhanur',
-            status: 'BOOKING CONFIRMED',
-            date: 'Aug 22, 8:51 AM'
-          },
-          {
-            _id: 'demo-2',
-            trackingId: 'ZYP29317407',
-            origin: 'Vijayashree Colony',
-            destination: 'Musar ambad',
-            status: 'PICKED UP',
-            date: 'Aug 22, 8:41 AM'
-          },
-          {
-            _id: 'demo-3',
-            trackingId: 'ZYP88123056',
-            origin: 'Kurnool',
-            destination: 'Hyderabad',
-            status: 'IN TRANSIT',
-            date: 'Aug 22, 7:30 AM'
-          }
-        ]);
+        setRecentOrders([]);
       } finally {
         setLoading(false);
       }
@@ -629,7 +579,26 @@ export default function CustomerDashboard() {
           </div>
 
           <div className="space-y-2.5">
-            {recentOrders.map((order) => {
+            {!loading && recentOrders.length === 0 ? (
+              <div className="bg-white rounded-2xl p-6 border border-slate-100 shadow-xs text-center space-y-2">
+                <div className="w-11 h-11 rounded-2xl bg-slate-50 border border-slate-100 text-slate-400 flex items-center justify-center mx-auto">
+                  <Package size={20} />
+                </div>
+                <p className="text-xs font-black text-slate-800">No recent orders yet</p>
+                <p className="text-[11px] font-medium text-slate-500">
+                  Your parcel bookings will appear here once you place an order.
+                </p>
+                <button
+                  type="button"
+                  onClick={() => navigate('/booking')}
+                  className="mt-1 inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#0052CC] hover:bg-blue-700 text-white text-xs font-black cursor-pointer transition"
+                >
+                  <span>Book a Parcel</span>
+                  <ArrowRight size={13} />
+                </button>
+              </div>
+            ) : (
+              recentOrders.map((order) => {
               const trackingNumber = order.trackingId || order._id;
               const routeOrigin = order.pickupLocation?.address?.split(',')[0] || order.origin || 'Origin Hub';
               const routeDest = order.dropLocation?.address?.split(',')[0] || order.destination || 'Destination Hub';
@@ -664,7 +633,8 @@ export default function CustomerDashboard() {
                   </div>
                 </div>
               );
-            })}
+            })
+            )}
           </div>
         </div>
 
