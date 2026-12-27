@@ -51,8 +51,26 @@ export default function CustomerDashboard() {
   const [user, setUser] = useState({ name: 'Customer' });
   const [recentOrders, setRecentOrders] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [homeBanners, setHomeBanners] = useState([]);
-  const [bannerIntervalMs, setBannerIntervalMs] = useState(1000);
+  const [homeBanners, setHomeBanners] = useState(() => {
+    try {
+      const raw = localStorage.getItem('zypergo_home_banners_cache');
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed?.banners)) return parsed.banners;
+      }
+    } catch {}
+    return [];
+  });
+  const [bannerIntervalMs, setBannerIntervalMs] = useState(() => {
+    try {
+      const raw = localStorage.getItem('zypergo_home_banners_cache');
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed?.intervalMs) return Math.max(500, Number(parsed.intervalMs) || 1000);
+      }
+    } catch {}
+    return 1000;
+  });
   const [activeBannerIdx, setActiveBannerIdx] = useState(0);
   const [unreadNotifCount, setUnreadNotifCount] = useState(() => {
     try {
@@ -118,13 +136,20 @@ export default function CustomerDashboard() {
       } catch (e) {}
     }
 
-    // Fetch Admin-configured Home Ad Banners
+    // Fetch Admin-configured Home Ad Banners & preload images into browser cache
     api.get('/support/banners')
       .then((res) => {
         const list = (res.data?.data?.homeBanners || []).filter((b) => b.isActive !== false && b.imageUrl);
+        const ms = Math.max(500, Number(res.data?.data?.homeIntervalMs) || 1000);
         setHomeBanners(list);
-        const ms = Number(res.data?.data?.homeIntervalMs) || 1000;
-        setBannerIntervalMs(Math.max(500, ms));
+        setBannerIntervalMs(ms);
+        try {
+          localStorage.setItem('zypergo_home_banners_cache', JSON.stringify({ banners: list, intervalMs: ms }));
+        } catch {}
+        list.forEach((b) => {
+          const img = new Image();
+          img.src = getImageUrl(b.imageUrl);
+        });
       })
       .catch(() => {});
 
@@ -541,16 +566,32 @@ export default function CustomerDashboard() {
               }}
               className="mt-3.5 relative h-[185px] sm:h-[210px] w-full rounded-lg overflow-hidden border border-slate-200 shadow-xs bg-slate-100 cursor-pointer"
             >
-              {homeBanners.map((b, idx) => (
-                <img
-                  key={b._id || idx}
-                  src={getImageUrl(b.imageUrl)}
-                  alt={b.title || `Ad Banner ${idx + 1}`}
-                  className={`absolute inset-0 w-full h-full object-cover transition-opacity duration-300 ${
-                    idx === activeBannerIdx % homeBanners.length ? 'opacity-100 z-10' : 'opacity-0 z-0'
-                  }`}
-                />
-              ))}
+              {homeBanners.map((b, idx) => {
+                const isActiveSlide = idx === activeBannerIdx % homeBanners.length;
+                return (
+                  <div
+                    key={b._id || idx}
+                    className={`absolute inset-0 w-full h-full transition-opacity duration-300 ${
+                      isActiveSlide ? 'opacity-100 z-10' : 'opacity-0 z-0'
+                    }`}
+                  >
+                    <img
+                      src={getImageUrl(b.imageUrl)}
+                      alt={b.title || `Banner ${idx + 1}`}
+                      loading="eager"
+                      decoding="sync"
+                      className="w-full h-full object-cover"
+                    />
+                    {b.title && (
+                      <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/75 via-black/35 to-transparent px-4 pt-6 pb-3.5">
+                        <p className="text-white text-xs sm:text-sm font-black tracking-tight drop-shadow line-clamp-2">
+                          {b.title}
+                        </p>
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
               {homeBanners.length > 1 && (
                 <div className="absolute bottom-2.5 left-1/2 -translate-x-1/2 z-20 flex items-center gap-1.5 bg-black/35 px-2 py-1 rounded-full backdrop-blur-xs">
                   {homeBanners.map((b, idx) => (

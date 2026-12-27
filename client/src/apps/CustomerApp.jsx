@@ -215,7 +215,16 @@ function CustomerLayout() {
 
 export default function CustomerApp() {
   const [isAuthenticated, setIsAuthenticated] = useState(!!localStorage.getItem('zypergo_token'));
-  const [adsBlocking, setAdsBlocking] = useState(() => sessionStorage.getItem('zypergo_story_ads_seen') !== '1');
+  const [adsBlocking, setAdsBlocking] = useState(() => {
+    try {
+      if (sessionStorage.getItem('zypergo_story_ads_seen') === '1') return false;
+      const raw = localStorage.getItem('zypergo_story_ads_cache');
+      const parsed = raw ? JSON.parse(raw) : [];
+      return Array.isArray(parsed) && parsed.length > 0;
+    } catch {
+      return false;
+    }
+  });
   const navigate = useNavigate();
 
   const handleClearAuth = () => {

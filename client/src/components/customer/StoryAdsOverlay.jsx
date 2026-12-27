@@ -5,6 +5,7 @@ import api from '../../api';
 import { getImageUrl } from '../../utils/imageUrl';
 
 const STORY_CACHE_KEY = 'zypergo_story_ads_cache';
+const HOME_BANNERS_CACHE_KEY = 'zypergo_home_banners_cache';
 
 function readCachedAds() {
   try {
@@ -19,9 +20,8 @@ function readCachedAds() {
 
 /**
  * Hotstar / WhatsApp-Status style full-screen Story Ads overlay shown immediately after Splash.
- * - Reads cached ads synchronously so there is ZERO flash of the Home/Login page.
- * - Tap Right (65%) -> Next slide | Tap Left (35%) -> Previous slide
- * - Skip / Finish -> Reveals Dashboard (if logged in) or Login (if logged out).
+ * - Reads cached ads synchronously so there is ZERO black screen & ZERO Home page flash.
+ * - Preloads both Story Ads and Home Banners so switching/rendering is instant.
  */
 export default function StoryAdsOverlay({ onBlockingChange }) {
   const navigate = useNavigate();
@@ -30,35 +30,42 @@ export default function StoryAdsOverlay({ onBlockingChange }) {
 
   const initialCached = !alreadySeen ? readCachedAds() : null;
   const [slides, setSlides] = useState(() => (initialCached && initialCached.length > 0 ? initialCached : []));
-  const [checking, setChecking] = useState(() => !alreadySeen && initialCached === null);
   const [visible, setVisible] = useState(() => !alreadySeen && Boolean(initialCached && initialCached.length > 0));
   const [currentIndex, setCurrentIndex] = useState(0);
   const [progress, setProgress] = useState(0);
+  const [mediaReady, setMediaReady] = useState(false);
   const [isMuted, setIsMuted] = useState(false);
   const videoRef = useRef(null);
 
   useEffect(() => {
     if (typeof onBlockingChange === 'function') {
-      onBlockingChange(checking || visible);
+      onBlockingChange(visible);
     }
-  }, [checking, visible, onBlockingChange]);
+  }, [visible, onBlockingChange]);
 
   useEffect(() => {
-    if (alreadySeen) {
-      setChecking(false);
-      return;
-    }
-
     let mounted = true;
-    api.get('/support/banners', { timeout: 2500 })
+    api.get('/support/banners', { timeout: 3000 })
       .then((res) => {
         if (!mounted) return;
-        const activeAds = (res.data?.data?.storyAds || []).filter((s) => s.isActive !== false && s.mediaUrl);
+        const data = res.data?.data || {};
+        const activeHome = (data.homeBanners || []).filter((b) => b.isActive !== false && b.imageUrl);
+        const activeAds = (data.storyAds || []).filter((s) => s.isActive !== false && s.mediaUrl);
+
+        // Cache Home Banners & Story Ads for instant 0ms render
         try {
+          localStorage.setItem(HOME_BANNERS_CACHE_KEY, JSON.stringify({
+            banners: activeHome,
+            intervalMs: Math.max(500, Number(data.homeIntervalMs) || 1000)
+          }));
           localStorage.setItem(STORY_CACHE_KEY, JSON.stringify(activeAds));
         } catch {}
 
-        // Preload images for instant zero-lag transitions
+        // Preload all images in browser cache immediately
+        activeHome.forEach((b) => {
+          const img = new Image();
+          img.src = getImageUrl(b.imageUrl);
+        });
         activeAds.forEach((ad) => {
           if (ad.mediaType !== 'video') {
             const img = new Image();
@@ -66,22 +73,39 @@ export default function StoryAdsOverlay({ onBlockingChange }) {
           }
         });
 
+        if (alreadySeen) return;
+
         if (activeAds.length > 0) {
-          setSlides((prev) => {
-            // Avoid resetting current playback if cached slides already started
-            if (prev.length > 0 && prev[0]?.mediaUrl === activeAds[0]?.mediaUrl && prev.length === activeAds.length) {
-              return prev;
-            }
-            setCurrentIndex(0);
-            setProgress(0);
-            return activeAds;
-          });
-          setVisible(true);
+          // If first slide is an image and not cached yet, preload before showing so there's zero black screen
+          const first = activeAds[0];
+          const showNow = () => {
+            if (!mounted) return;
+            setSlides((prev) => {
+              if (prev.length > 0 && prev[0]?.mediaUrl === activeAds[0]?.mediaUrl && prev.length === activeAds.length) {
+                return prev;
+              }
+              setCurrentIndex(0);
+              setProgress(0);
+              setMediaReady(false);
+              return activeAds;
+            });
+            setVisible(true);
+          };
+
+          if (visible) {
+            showNow();
+          } else if (first.mediaType !== 'video') {
+            const preImg = new Image();
+            preImg.onload = showNow;
+            preImg.onerror = showNow;
+            preImg.src = getImageUrl(first.mediaUrl);
+          } else {
+            showNow();
+          }
         } else {
           sessionStorage.setItem('zypergo_story_ads_seen', '1');
           setVisible(false);
         }
-        setChecking(false);
       })
       .catch(() => {
         if (!mounted) return;
@@ -89,7 +113,6 @@ export default function StoryAdsOverlay({ onBlockingChange }) {
           sessionStorage.setItem('zypergo_story_ads_seen', '1');
           setVisible(false);
         }
-        setChecking(false);
       });
 
     return () => {
@@ -100,7 +123,6 @@ export default function StoryAdsOverlay({ onBlockingChange }) {
   const finishAds = () => {
     sessionStorage.setItem('zypergo_story_ads_seen', '1');
     setVisible(false);
-    setChecking(false);
 
     const token = localStorage.getItem('zypergo_token');
     let isCustomerAuth = false;
@@ -123,6 +145,7 @@ export default function StoryAdsOverlay({ onBlockingChange }) {
     if (currentIndex + 1 < slides.length) {
       setCurrentIndex((prev) => prev + 1);
       setProgress(0);
+      setMediaReady(false);
     } else {
       finishAds();
     }
@@ -132,14 +155,15 @@ export default function StoryAdsOverlay({ onBlockingChange }) {
     if (currentIndex > 0) {
       setCurrentIndex((prev) => prev - 1);
       setProgress(0);
+      setMediaReady(false);
     } else {
       setProgress(0);
     }
   };
 
-  // Auto-advance timer for image slides
+  // Auto-advance timer for image slides (only ticks once image is decoded/ready)
   useEffect(() => {
-    if (!visible || slides.length === 0) return;
+    if (!visible || slides.length === 0 || !mediaReady) return;
     const active = slides[currentIndex];
     if (!active || active.mediaType === 'video') return;
 
@@ -157,7 +181,7 @@ export default function StoryAdsOverlay({ onBlockingChange }) {
     }, 50);
 
     return () => clearInterval(timer);
-  }, [visible, currentIndex, slides.length]);
+  }, [visible, currentIndex, slides.length, mediaReady]);
 
   // Ensure instant video playback (auto-fallback to muted if WebView/browser blocks unmuted autoplay)
   useEffect(() => {
@@ -177,10 +201,6 @@ export default function StoryAdsOverlay({ onBlockingChange }) {
       });
     }
   }, [visible, currentIndex, slides.length]);
-
-  if (checking && !visible) {
-    return <div className="fixed inset-0 z-[99999] bg-black" />;
-  }
 
   if (!visible || slides.length === 0) return null;
 
@@ -278,6 +298,7 @@ export default function StoryAdsOverlay({ onBlockingChange }) {
             playsInline
             preload="auto"
             muted={isMuted}
+            onCanPlay={() => setMediaReady(true)}
             onTimeUpdate={(e) => {
               const v = e.currentTarget;
               if (v.duration > 0) {
@@ -294,6 +315,8 @@ export default function StoryAdsOverlay({ onBlockingChange }) {
             alt={currentSlide?.title || 'ZyperGo Ad'}
             loading="eager"
             decoding="sync"
+            onLoad={() => setMediaReady(true)}
+            onError={() => setMediaReady(true)}
             className="w-full h-full object-contain"
           />
         )}
