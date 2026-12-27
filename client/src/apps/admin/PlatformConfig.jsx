@@ -957,20 +957,13 @@ export default function PlatformConfig() {
                         <span className="text-[10px] font-bold text-slate-400">1080 × 540 px</span>
                       )}
                     </div>
-                    <div className="flex-1 grid grid-cols-1 sm:grid-cols-2 gap-2 w-full">
-                      <input
-                        type="text"
-                        value={banner.title}
-                        onChange={(e) => setHomeBanners(prev => prev.map((b, i) => (i === idx ? { ...b, title: e.target.value } : b)))}
-                        placeholder="Banner Title (Optional)"
-                        className="px-3 py-1.5 text-xs font-semibold border border-slate-300 rounded-lg bg-white"
-                      />
+                    <div className="flex-1 w-full">
                       <input
                         type="text"
                         value={banner.linkUrl}
                         onChange={(e) => setHomeBanners(prev => prev.map((b, i) => (i === idx ? { ...b, linkUrl: e.target.value } : b)))}
                         placeholder="Click Link e.g. /booking (Optional)"
-                        className="px-3 py-1.5 text-xs font-semibold border border-slate-300 rounded-lg bg-white"
+                        className="w-full px-3 py-1.5 text-xs font-semibold border border-slate-300 rounded-lg bg-white"
                       />
                     </div>
                     <div className="flex items-center gap-2 shrink-0">
@@ -1031,14 +1024,7 @@ export default function PlatformConfig() {
                         <span className="text-[9px] font-bold text-slate-400 text-center px-1">9:16</span>
                       )}
                     </div>
-                    <div className="flex-1 grid grid-cols-1 sm:grid-cols-3 gap-2 w-full">
-                      <input
-                        type="text"
-                        value={ad.title}
-                        onChange={(e) => setStoryAds(prev => prev.map((s, i) => (i === idx ? { ...s, title: e.target.value } : s)))}
-                        placeholder="Story Title (Optional)"
-                        className="px-3 py-1.5 text-xs font-semibold border border-slate-300 rounded-lg bg-white"
-                      />
+                    <div className="flex-1 grid grid-cols-1 sm:grid-cols-2 gap-2 w-full">
                       <select
                         value={ad.mediaType}
                         onChange={(e) => setStoryAds(prev => prev.map((s, i) => (i === idx ? { ...s, mediaType: e.target.value } : s)))}

@@ -577,18 +577,11 @@ export default function CustomerDashboard() {
                   >
                     <img
                       src={getImageUrl(b.imageUrl)}
-                      alt={b.title || `Banner ${idx + 1}`}
+                      alt={`Banner ${idx + 1}`}
                       loading="eager"
                       decoding="sync"
                       className="w-full h-full object-cover"
                     />
-                    {b.title && (
-                      <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/75 via-black/35 to-transparent px-4 pt-6 pb-3.5">
-                        <p className="text-white text-xs sm:text-sm font-black tracking-tight drop-shadow line-clamp-2">
-                          {b.title}
-                        </p>
-                      </div>
-                    )}
                   </div>
                 );
               })}

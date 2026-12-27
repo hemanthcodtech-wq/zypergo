@@ -239,18 +239,7 @@ export default function StoryAdsOverlay({ onBlockingChange }) {
           })}
         </div>
 
-        <div className="flex items-center justify-between gap-2">
-          <div className="min-w-0 pr-2">
-            {currentSlide?.title ? (
-              <span className="text-xs font-black text-white drop-shadow truncate block">
-                {currentSlide.title}
-              </span>
-            ) : (
-              <span className="text-[11px] font-bold text-white/80 uppercase tracking-wider">
-                ZyperGo Featured
-              </span>
-            )}
-          </div>
+        <div className="flex items-center justify-end gap-2">
 
           <div className="flex items-center gap-2 shrink-0">
             {currentSlide?.mediaType === 'video' && (
