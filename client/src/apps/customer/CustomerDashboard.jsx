@@ -551,9 +551,6 @@ export default function CustomerDashboard() {
                   }`}
                 />
               ))}
-              <span className="absolute top-2.5 left-3 z-20 px-2 py-0.5 rounded-full bg-black/50 backdrop-blur-xs text-white text-[9px] font-black uppercase tracking-wider">
-                Ad Banner
-              </span>
               {homeBanners.length > 1 && (
                 <div className="absolute bottom-2.5 left-1/2 -translate-x-1/2 z-20 flex items-center gap-1.5 bg-black/35 px-2 py-1 rounded-full backdrop-blur-xs">
                   {homeBanners.map((b, idx) => (
