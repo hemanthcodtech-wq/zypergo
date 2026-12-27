@@ -32,6 +32,7 @@ export default function StoryAdsOverlay({ onBlockingChange }) {
   const initialCached = !alreadySeen ? readCachedAds() : null;
   const [slides, setSlides] = useState(() => (initialCached && initialCached.length > 0 ? initialCached : []));
   const [visible, setVisible] = useState(() => !alreadySeen && Boolean(initialCached && initialCached.length > 0));
+  const [checking, setChecking] = useState(() => !alreadySeen && initialCached === null);
   const [currentIndex, setCurrentIndex] = useState(0);
   const [progress, setProgress] = useState(0);
   const [mediaReady, setMediaReady] = useState(false);
@@ -41,9 +42,9 @@ export default function StoryAdsOverlay({ onBlockingChange }) {
 
   useEffect(() => {
     if (typeof onBlockingChange === 'function') {
-      onBlockingChange(visible);
+      onBlockingChange(visible || checking);
     }
-  }, [visible, onBlockingChange]);
+  }, [visible, checking, onBlockingChange]);
 
   useEffect(() => {
     let mounted = true;
@@ -92,6 +93,7 @@ export default function StoryAdsOverlay({ onBlockingChange }) {
               return activeAds;
             });
             setVisible(true);
+            setChecking(false);
           };
 
           if (visible) {
@@ -107,6 +109,7 @@ export default function StoryAdsOverlay({ onBlockingChange }) {
         } else {
           sessionStorage.setItem('zypergo_story_ads_seen', '1');
           setVisible(false);
+          setChecking(false);
         }
       })
       .catch(() => {
@@ -115,6 +118,7 @@ export default function StoryAdsOverlay({ onBlockingChange }) {
           sessionStorage.setItem('zypergo_story_ads_seen', '1');
           setVisible(false);
         }
+        setChecking(false);
       });
 
     return () => {
@@ -216,6 +220,10 @@ export default function StoryAdsOverlay({ onBlockingChange }) {
     }).catch(() => {});
     return () => { mounted = false; };
   }, [visible, slides]);
+
+  if (checking && !visible) {
+    return <div className="fixed inset-0 z-100 bg-slate-950" />;
+  }
 
   if (!visible || slides.length === 0) return null;
 

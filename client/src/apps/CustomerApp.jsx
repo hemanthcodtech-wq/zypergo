@@ -236,7 +236,8 @@ export default function CustomerApp() {
     try {
       if (sessionStorage.getItem('zypergo_story_ads_seen') === '1') return false;
       const raw = localStorage.getItem('zypergo_story_ads_cache');
-      const parsed = raw ? JSON.parse(raw) : [];
+      if (raw === null) return true;
+      const parsed = JSON.parse(raw);
       return Array.isArray(parsed) && parsed.length > 0;
     } catch {
       return false;
