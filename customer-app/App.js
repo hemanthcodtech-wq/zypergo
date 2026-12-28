@@ -46,6 +46,7 @@ export default function App() {
   const [currentUrl, setCurrentUrl] = useState(DEFAULT_URL);
   const [hasError, setHasError] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
+  const [webViewKey, setWebViewKey] = useState(0);
 
   // Instant native splash state (0ms display, zero white screen delay)
   const [showSplash, setShowSplash] = useState(true);
@@ -475,6 +476,7 @@ export default function App() {
 
       <View style={styles.webViewContainer}>
         <WebView
+          key={webViewKey}
           ref={webViewRef}
           source={{ uri: currentUrl }}
           style={styles.webView}
@@ -490,9 +492,9 @@ export default function App() {
           mediaPlaybackRequiresUserAction={false}
           mixedContentMode="always"
           androidHardwareAccelerationDisabled={false}
-          androidLayerType="hardware"
+          androidLayerType="none"
           cacheEnabled={true}
-          cacheMode="LOAD_NO_CACHE"
+          cacheMode="LOAD_DEFAULT"
           incognito={false}
           thirdPartyCookiesEnabled={true}
           setSupportMultipleWindows={false}
@@ -517,6 +519,15 @@ export default function App() {
             return true;
           }}
           onLoadEnd={handleWebViewLoadEnd}
+          onRenderProcessGone={() => {
+            setHasError(false);
+            setWebViewKey((k) => k + 1);
+            return true;
+          }}
+          onContentProcessDidTerminate={() => {
+            setHasError(false);
+            setWebViewKey((k) => k + 1);
+          }}
           onError={(syntheticEvent) => {
             const { nativeEvent } = syntheticEvent;
             if (nativeEvent.description && nativeEvent.description.includes('net::ERR_NAME_NOT_RESOLVED')) {
