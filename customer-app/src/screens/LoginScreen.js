@@ -146,7 +146,7 @@ export default function LoginScreen({ onSwitchToSignup }) {
         {/* Top Brand + Help & Support */}
         <View style={styles.topHeader}>
           <View>
-            <Image source={{ uri: `${SERVER_ORIGIN}/images/logo.png` }} style={styles.logo} resizeMode="contain" />
+            <Image source={require('../../assets/logo.png')} style={styles.logo} resizeMode="contain" fadeDuration={0} />
             <Text style={styles.tagline}>— Moving Beyond Boundaries —</Text>
           </View>
           <TouchableOpacity style={styles.helpBtn} onPress={openHelp}>
@@ -165,9 +165,10 @@ export default function LoginScreen({ onSwitchToSignup }) {
             </Text>
           </View>
           <Image
-            source={{ uri: `${SERVER_ORIGIN}/images/customer_login_hero.jpg` }}
+            source={require('../../assets/customer_login_hero.jpg')}
             style={styles.heroImg}
             resizeMode="cover"
+            fadeDuration={0}
           />
         </View>
 
@@ -339,9 +340,10 @@ export default function LoginScreen({ onSwitchToSignup }) {
       {/* Bottom Skyline & Curved Wave Accent (Always visible at bottom without scrolling) */}
       <View style={styles.bottomWaveWrap} pointerEvents="none">
         <Image
-          source={{ uri: `${SERVER_ORIGIN}/images/customer_footer_skyline.jpg` }}
+          source={require('../../assets/customer_footer_skyline.jpg')}
           style={styles.skylineImg}
           resizeMode="cover"
+          fadeDuration={0}
         />
         <View style={styles.waveOrange} />
         <View style={styles.waveBlue} />

@@ -107,7 +107,7 @@ export default function SignupScreen({ initialMode = 'Captain', onSwitchToLogin 
         <TouchableOpacity onPress={onSwitchToLogin} style={{ padding: 4 }}>
           <Ionicons name="arrow-back" size={22} color="#0F172A" />
         </TouchableOpacity>
-        <Image source={{ uri: `${SERVER_ORIGIN}/images/logo.png` }} style={{ width: 110, height: 34 }} resizeMode="contain" />
+        <Image source={require('../../assets/logo.png')} style={{ width: 110, height: 34 }} resizeMode="contain" fadeDuration={0} />
         <Text style={styles.title}>
           {partnerMode === 'Helper' ? 'Helper Signup' : 'Captain Signup'}
         </Text>

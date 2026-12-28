@@ -67,7 +67,7 @@ export default function SignupScreen({ onSwitchToLogin }) {
             <Ionicons name="arrow-back" size={20} color="#0F172A" />
           </TouchableOpacity>
           <View style={{ alignItems: 'center' }}>
-            <Image source={{ uri: `${SERVER_ORIGIN}/images/logo.png` }} style={styles.logo} resizeMode="contain" />
+            <Image source={require('../../assets/logo.png')} style={styles.logo} resizeMode="contain" fadeDuration={0} />
             <Text style={styles.tagline}>— Moving Beyond Boundaries —</Text>
           </View>
           <TouchableOpacity

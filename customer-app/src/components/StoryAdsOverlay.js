@@ -186,26 +186,53 @@ export default function StoryAdsOverlay({ onFinish }) {
       </SafeAreaView>
 
       <TouchableOpacity activeOpacity={1} onPress={handleTap} style={styles.mediaArea}>
-        {currentSlide.mediaType === 'video' ? (
-          <Video
-            source={{ uri: mediaUrl }}
-            style={styles.media}
-            resizeMode={ResizeMode.CONTAIN}
-            shouldPlay
-            isMuted={isMuted}
-            onPlaybackStatusUpdate={(status) => {
-              if (status.isLoaded && status.durationMillis > 0) {
-                setProgress(status.positionMillis / status.durationMillis);
-                if (status.didJustFinish) {
-                  handleNext();
-                }
-              }
-            }}
-            onError={handleNext}
-          />
-        ) : (
-          <Image source={{ uri: mediaUrl }} style={styles.media} resizeMode="contain" fadeDuration={0} />
-        )}
+        {slides.map((s, idx) => {
+          const isCurrent = idx === currentIndex;
+          const sUrl = getImageUrl(s.mediaUrl);
+          if (s.mediaType === 'video') {
+            if (!isCurrent) return null;
+            return (
+              <Video
+                key={s._id || sUrl || idx}
+                source={{ uri: sUrl }}
+                style={styles.media}
+                resizeMode={ResizeMode.CONTAIN}
+                shouldPlay
+                isMuted={isMuted}
+                progressUpdateIntervalMillis={100}
+                onPlaybackStatusUpdate={(status) => {
+                  if (status.isLoaded && status.durationMillis > 0) {
+                    setProgress(status.positionMillis / status.durationMillis);
+                    if (status.didJustFinish) {
+                      handleNext();
+                    }
+                  }
+                }}
+                onError={handleNext}
+              />
+            );
+          }
+          return (
+            <Image
+              key={s._id || sUrl || idx}
+              source={{ uri: sUrl }}
+              style={[
+                styles.media,
+                {
+                  position: 'absolute',
+                  top: 0,
+                  left: 0,
+                  right: 0,
+                  bottom: 0,
+                  opacity: isCurrent ? 1 : 0,
+                  zIndex: isCurrent ? 2 : 1,
+                },
+              ]}
+              resizeMode="contain"
+              fadeDuration={0}
+            />
+          );
+        })}
       </TouchableOpacity>
     </View>
   );

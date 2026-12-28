@@ -172,9 +172,10 @@ export default function LoginScreen({ onSwitchToSignup }) {
         {/* Top Full-Bleed Logistics Hero (Matches Screenshot 1-to-1) */}
         <View style={styles.heroWrap}>
           <Image
-            source={{ uri: `${SERVER_ORIGIN}/images/captain_login_hero.jpg` }}
+            source={require('../../assets/captain_login_hero.jpg')}
             style={styles.heroImg}
             resizeMode="cover"
+            fadeDuration={0}
           />
           <View style={styles.heroTopBar}>
             <TouchableOpacity style={styles.helpBtn} onPress={openHelp}>
@@ -313,9 +314,10 @@ export default function LoginScreen({ onSwitchToSignup }) {
                     </View>
                   </View>
                   <Image
-                    source={{ uri: `${SERVER_ORIGIN}/images/captain_scooter_badge.jpg` }}
+                    source={require('../../assets/captain_scooter_badge.jpg')}
                     style={styles.scooterBadge}
                     resizeMode="contain"
+                    fadeDuration={0}
                   />
                 </View>
 
