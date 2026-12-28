@@ -10,6 +10,8 @@ import {
   Animated,
   Alert,
   RefreshControl,
+  Modal,
+  TextInput,
 } from 'react-native';
 import { io } from 'socket.io-client';
 import * as Location from 'expo-location';
@@ -30,16 +32,38 @@ export default function DashboardScreen({ onRequestBackgroundDisclosure }) {
   const [availableJobs, setAvailableJobs] = useState([]);
   const [activeJob, setActiveJob] = useState(null);
   const [refreshing, setRefreshing] = useState(false);
+  const [otpModal, setOtpModal] = useState({ visible: false, targetStatus: '' });
+  const [otpInput, setOtpInput] = useState('');
+  const [submittingStatus, setSubmittingStatus] = useState(false);
 
   const pulseAnim = useRef(new Animated.Value(0.6)).current;
+  const radar1 = useRef(new Animated.Value(0)).current;
+  const radar2 = useRef(new Animated.Value(0)).current;
 
   useEffect(() => {
-    Animated.loop(
+    const pulseLoop = Animated.loop(
       Animated.sequence([
-        Animated.timing(pulseAnim, { toValue: 1, duration: 900, useNativeDriver: true }),
-        Animated.timing(pulseAnim, { toValue: 0.6, duration: 900, useNativeDriver: true }),
+        Animated.timing(pulseAnim, { toValue: 1, duration: 850, useNativeDriver: true }),
+        Animated.timing(pulseAnim, { toValue: 0.6, duration: 850, useNativeDriver: true }),
       ])
-    ).start();
+    );
+    const r1Loop = Animated.loop(
+      Animated.timing(radar1, { toValue: 1, duration: 1800, useNativeDriver: true })
+    );
+    const r2Loop = Animated.loop(
+      Animated.sequence([
+        Animated.delay(900),
+        Animated.timing(radar2, { toValue: 1, duration: 1800, useNativeDriver: true }),
+      ])
+    );
+    pulseLoop.start();
+    r1Loop.start();
+    r2Loop.start();
+    return () => {
+      pulseLoop.stop();
+      r1Loop.stop();
+      r2Loop.stop();
+    };
   }, []);
 
   const fetchJobs = async () => {
@@ -143,28 +167,90 @@ export default function DashboardScreen({ onRequestBackgroundDisclosure }) {
     }
   };
 
-  const handleAdvanceStatus = async (nextStatus) => {
+  const handleAdvanceStatus = async (nextStatus, otpCode = '') => {
     if (!activeJob) return;
+    setSubmittingStatus(true);
     try {
-      const res = await api.post(`/rider/jobs/${activeJob._id}/update-status`, {
+      const payload = {
         status: nextStatus,
         userId: riderUid,
-      });
-      if (res.data?.success) {
-        await fetchJobs();
+      };
+      if (otpCode) {
+        payload.otp = otpCode.trim();
       }
-    } catch {
-      Alert.alert('Error', 'Failed to update status.');
+      if (nextStatus === 'Picked Up' || nextStatus === 'Delivered') {
+        payload.photoUrl = 'https://zypergo.com/images/default-delivery.png';
+        try {
+          const perm = await Location.getForegroundPermissionsAsync();
+          if (perm.status === 'granted') {
+            const pos = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
+            if (pos?.coords) {
+              payload.gpsLocation = { lat: pos.coords.latitude, lng: pos.coords.longitude };
+            }
+          }
+        } catch {}
+      }
+
+      const res = await api.post(`/rider/jobs/${activeJob._id}/update-status`, payload);
+      if (res.data?.success) {
+        setOtpModal({ visible: false, targetStatus: '' });
+        setOtpInput('');
+        await fetchJobs();
+        if (nextStatus === 'Delivered') {
+          Alert.alert('Delivery Completed!', 'Trip marked as Delivered and earnings updated.');
+        }
+      } else {
+        Alert.alert('Error', res.data?.error || 'Failed to update status.');
+      }
+    } catch (err) {
+      Alert.alert('Update Failed', err.response?.data?.error || 'Failed to update status.');
+    } finally {
+      setSubmittingStatus(false);
     }
   };
 
-  const openGoogleMaps = (loc) => {
-    if (!loc) return;
-    const dest = loc.lat && loc.lng ? `${loc.lat},${loc.lng}` : encodeURIComponent(loc.address || '');
-    const navUrl = `google.navigation:q=${dest}&mode=d`;
-    Linking.openURL(navUrl).catch(() =>
-      Linking.openURL(`https://www.google.com/maps/dir/?api=1&destination=${dest}`).catch(() => {})
-    );
+  const handleConfirmPayment = async () => {
+    if (!activeJob) return;
+    setSubmittingStatus(true);
+    try {
+      const res = await api.post(`/rider/jobs/${activeJob._id}/confirm-payment`, {
+        userId: riderUid,
+        method: 'Cash',
+      });
+      if (res.data?.success) {
+        Alert.alert('Payment Confirmed', 'Cash collection confirmed. You can now complete the step.');
+        await fetchJobs();
+      } else {
+        Alert.alert('Error', res.data?.error || 'Failed to confirm payment.');
+      }
+    } catch (err) {
+      Alert.alert('Error', err.response?.data?.error || 'Failed to confirm payment.');
+    } finally {
+      setSubmittingStatus(false);
+    }
+  };
+
+  const openGoogleMaps = async (loc) => {
+    const lat = Number(loc?.lat);
+    const lng = Number(loc?.lng);
+    const hasCoords = Number.isFinite(lat) && Number.isFinite(lng) && (lat !== 0 || lng !== 0);
+    const addr = (loc?.address || '').trim();
+    if (!hasCoords && !addr) {
+      Alert.alert('Location Missing', 'Coordinates or address are not available for this stop.');
+      return;
+    }
+    const dest = hasCoords ? `${lat},${lng}` : encodeURIComponent(addr);
+    const webDirUrl = `https://www.google.com/maps/dir/?api=1&destination=${dest}&travelmode=driving`;
+    const geoUrl = `geo:0,0?q=${dest}`;
+    try {
+      await Linking.openURL(webDirUrl);
+    } catch {
+      try {
+        await Linking.openURL(geoUrl);
+      } catch {
+        Alert.alert('Maps Error', 'Could not open Google Maps on this device.');
+      }
+    }
   };
 
   const onRefresh = async () => {
@@ -209,6 +295,38 @@ export default function DashboardScreen({ onRequestBackgroundDisclosure }) {
           <Text style={styles.addrLabel}>DROP</Text>
           <Text style={styles.addrVal}>{activeJob.dropLocation?.address}</Text>
 
+          <View style={styles.metaStrip}>
+            <Text style={styles.metaText}>
+              Payout: ₹{activeJob.pricing?.riderPayout || activeJob.pricing?.total || 0}
+            </Text>
+            {!!(activeJob.receiver?.phone || activeJob.senderDetails?.phone) && (
+              <TouchableOpacity
+                style={styles.callBtn}
+                onPress={() => {
+                  const isPickupPhase = ['Rider Assigned', 'Rider On the Way', 'Arrived at Pickup'].includes(activeJob.status);
+                  const phone = isPickupPhase
+                    ? activeJob.senderDetails?.phone || activeJob.sender?.phone
+                    : activeJob.receiver?.phone;
+                  if (phone) Linking.openURL(`tel:${phone}`).catch(() => {});
+                }}
+              >
+                <Ionicons name="call" size={13} color="#0F172A" />
+                <Text style={styles.callBtnText}>Call</Text>
+              </TouchableOpacity>
+            )}
+          </View>
+
+          {((activeJob.paymentFlow?.payment_mode === 'TO_PAY' &&
+            (activeJob.paymentFlow?.shipment_charge || 0) > 0 &&
+            activeJob.paymentFlow?.shipment_payment?.status !== 'PAID') ||
+            ((Number(activeJob.paymentFlow?.last_mile_charge) || 0) > 0 &&
+              activeJob.paymentFlow?.last_mile_payment?.status !== 'PAID')) && (
+            <TouchableOpacity style={styles.payConfirmBtn} onPress={handleConfirmPayment} disabled={submittingStatus}>
+              <Ionicons name="cash-outline" size={16} color="#0F172A" />
+              <Text style={styles.payConfirmText}>Confirm Cash Collected</Text>
+            </TouchableOpacity>
+          )}
+
           <View style={styles.actionRow}>
             <TouchableOpacity
               style={styles.navBtn}
@@ -222,17 +340,35 @@ export default function DashboardScreen({ onRequestBackgroundDisclosure }) {
             </TouchableOpacity>
 
             {['Rider Assigned', 'Rider On the Way'].includes(activeJob.status) && (
-              <TouchableOpacity style={styles.nextBtn} onPress={() => handleAdvanceStatus('Arrived at Pickup')}>
+              <TouchableOpacity
+                style={styles.nextBtn}
+                onPress={() => handleAdvanceStatus('Arrived at Pickup')}
+                disabled={submittingStatus}
+              >
                 <Text style={styles.nextBtnText}>Arrived</Text>
               </TouchableOpacity>
             )}
             {activeJob.status === 'Arrived at Pickup' && (
-              <TouchableOpacity style={styles.nextBtn} onPress={() => handleAdvanceStatus('Picked Up')}>
+              <TouchableOpacity
+                style={styles.nextBtn}
+                onPress={() => {
+                  setOtpInput('');
+                  setOtpModal({ visible: true, targetStatus: 'Picked Up' });
+                }}
+                disabled={submittingStatus}
+              >
                 <Text style={styles.nextBtnText}>Mark Picked Up</Text>
               </TouchableOpacity>
             )}
             {['Picked Up', 'In Transit', 'Out for Delivery'].includes(activeJob.status) && (
-              <TouchableOpacity style={[styles.nextBtn, { backgroundColor: '#16A34A' }]} onPress={() => handleAdvanceStatus('Delivered')}>
+              <TouchableOpacity
+                style={[styles.nextBtn, { backgroundColor: '#16A34A' }]}
+                onPress={() => {
+                  setOtpInput('');
+                  setOtpModal({ visible: true, targetStatus: 'Delivered' });
+                }}
+                disabled={submittingStatus}
+              >
                 <Text style={styles.nextBtnText}>Complete Delivery</Text>
               </TouchableOpacity>
             )}
@@ -247,14 +383,40 @@ export default function DashboardScreen({ onRequestBackgroundDisclosure }) {
 
       {availableJobs.length === 0 ? (
         <View style={styles.searchingCard}>
-          <Animated.View style={[styles.pulseCircle, { opacity: pulseAnim }]}>
-            <Ionicons name="radio" size={28} color="#EA580C" />
-          </Animated.View>
+          <View style={styles.radarWrap}>
+            {isOnline && (
+              <>
+                <Animated.View
+                  style={[
+                    styles.radarRing,
+                    {
+                      opacity: radar1.interpolate({ inputRange: [0, 1], outputRange: [0.65, 0] }),
+                      transform: [{ scale: radar1.interpolate({ inputRange: [0, 1], outputRange: [0.7, 2.1] }) }],
+                    },
+                  ]}
+                />
+                <Animated.View
+                  style={[
+                    styles.radarRing,
+                    {
+                      opacity: radar2.interpolate({ inputRange: [0, 1], outputRange: [0.65, 0] }),
+                      transform: [{ scale: radar2.interpolate({ inputRange: [0, 1], outputRange: [0.7, 2.1] }) }],
+                    },
+                  ]}
+                />
+              </>
+            )}
+            <Animated.View style={[styles.pulseCircle, { opacity: isOnline ? pulseAnim : 0.5 }]}>
+              <Ionicons name={isOnline ? 'radio' : 'moon-outline'} size={28} color={isOnline ? '#EA580C' : '#64748B'} />
+            </Animated.View>
+          </View>
           <Text style={styles.searchingTitle}>
-            {isOnline ? 'Searching for job orders...' : 'Go Online to receive orders'}
+            {isOnline ? 'Searching for job orders...' : 'You are currently Offline'}
           </Text>
           <Text style={styles.searchingSub}>
-            New nearby requests will appear here automatically.
+            {isOnline
+              ? 'Scanning nearby pickup points. New requests will appear here automatically.'
+              : 'Turn on the Online toggle above to start receiving nearby delivery requests.'}
           </Text>
         </View>
       ) : (
@@ -278,6 +440,59 @@ export default function DashboardScreen({ onRequestBackgroundDisclosure }) {
           </View>
         ))
       )}
+
+      {/* Pickup / Delivery OTP Modal */}
+      <Modal
+        visible={otpModal.visible}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setOtpModal({ visible: false, targetStatus: '' })}
+      >
+        <View style={styles.modalBackdrop}>
+          <View style={styles.modalCard}>
+            <Text style={styles.modalTitle}>
+              {otpModal.targetStatus === 'Picked Up' ? 'Pickup Verification OTP' : 'Complete Delivery OTP'}
+            </Text>
+            <Text style={styles.modalSub}>
+              {otpModal.targetStatus === 'Picked Up'
+                ? 'Ask the sender for the 4-digit Pickup OTP.'
+                : 'Enter the 4-digit Delivery OTP from the receiver (or leave blank if not provided).'}
+            </Text>
+            <TextInput
+              style={styles.otpInput}
+              placeholder="Enter 4-digit OTP"
+              placeholderTextColor="#94A3B8"
+              value={otpInput}
+              onChangeText={(t) => setOtpInput(t.replace(/\D/g, '').slice(0, 4))}
+              keyboardType="number-pad"
+              maxLength={4}
+            />
+            <View style={styles.modalBtnRow}>
+              <TouchableOpacity
+                style={styles.modalCancelBtn}
+                onPress={() => setOtpModal({ visible: false, targetStatus: '' })}
+              >
+                <Text style={styles.modalCancelText}>Cancel</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={[styles.modalSubmitBtn, submittingStatus && { opacity: 0.6 }]}
+                disabled={submittingStatus}
+                onPress={() => {
+                  if (otpModal.targetStatus === 'Picked Up' && otpInput.trim().length < 4) {
+                    Alert.alert('OTP Required', 'Please enter the 4-digit Pickup OTP.');
+                    return;
+                  }
+                  handleAdvanceStatus(otpModal.targetStatus, otpInput);
+                }}
+              >
+                <Text style={styles.modalSubmitText}>
+                  {submittingStatus ? 'Updating...' : 'Confirm'}
+                </Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </View>
+      </Modal>
     </ScrollView>
   );
 }
@@ -368,4 +583,95 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   acceptText: { color: '#FFFFFF', fontSize: 13, fontWeight: '900' },
+  metaStrip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginTop: 12,
+    paddingTop: 10,
+    borderTopWidth: 1,
+    borderTopColor: '#1E293B',
+  },
+  metaText: { fontSize: 13, fontWeight: '900', color: '#4ADE80' },
+  callBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    backgroundColor: '#FACC15',
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 99,
+  },
+  callBtnText: { fontSize: 11.5, fontWeight: '900', color: '#0F172A' },
+  payConfirmBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    backgroundColor: '#FDE047',
+    borderRadius: 12,
+    paddingVertical: 10,
+    marginTop: 12,
+  },
+  payConfirmText: { fontSize: 12.5, fontWeight: '900', color: '#0F172A' },
+  radarWrap: {
+    width: 110,
+    height: 110,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 8,
+  },
+  radarRing: {
+    position: 'absolute',
+    width: 64,
+    height: 64,
+    borderRadius: 32,
+    borderWidth: 2.5,
+    borderColor: '#FB923C',
+    backgroundColor: 'rgba(251, 146, 60, 0.14)',
+  },
+  modalBackdrop: {
+    flex: 1,
+    backgroundColor: 'rgba(15, 23, 42, 0.6)',
+    justifyContent: 'center',
+    padding: 20,
+  },
+  modalCard: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: 20,
+    padding: 20,
+  },
+  modalTitle: { fontSize: 17, fontWeight: '900', color: '#0F172A' },
+  modalSub: { fontSize: 12.5, fontWeight: '600', color: '#64748B', marginTop: 4, marginBottom: 14 },
+  otpInput: {
+    backgroundColor: '#F8FAFC',
+    borderWidth: 1.5,
+    borderColor: '#CBD5E1',
+    borderRadius: 12,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    fontSize: 18,
+    fontWeight: '900',
+    letterSpacing: 6,
+    textAlign: 'center',
+    color: '#0F172A',
+    marginBottom: 16,
+  },
+  modalBtnRow: { flexDirection: 'row', gap: 10 },
+  modalCancelBtn: {
+    flex: 1,
+    backgroundColor: '#F1F5F9',
+    borderRadius: 12,
+    paddingVertical: 12,
+    alignItems: 'center',
+  },
+  modalCancelText: { fontSize: 13, fontWeight: '800', color: '#475569' },
+  modalSubmitBtn: {
+    flex: 1,
+    backgroundColor: '#16A34A',
+    borderRadius: 12,
+    paddingVertical: 12,
+    alignItems: 'center',
+  },
+  modalSubmitText: { fontSize: 13, fontWeight: '900', color: '#FFFFFF' },
 });
