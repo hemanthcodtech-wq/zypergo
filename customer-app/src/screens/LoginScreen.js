@@ -10,16 +10,17 @@ import {
   Image,
   KeyboardAvoidingView,
   Platform,
+  Linking,
   Alert,
 } from 'react-native';
 import { GoogleSignin, statusCodes } from '@react-native-google-signin/google-signin';
-import { Ionicons } from '@expo/vector-icons';
+import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import api, { SERVER_ORIGIN } from '../services/api';
 import { useAuth } from '../context/AuthContext';
 
 export default function LoginScreen({ onSwitchToSignup }) {
   const { loginWithSession } = useAuth();
-  const [identifier, setIdentifier] = useState('');
+  const [phone, setPhone] = useState('');
   const [otp, setOtp] = useState('');
   const [step, setStep] = useState('input'); // 'input' | 'otp'
   const [otpLoading, setOtpLoading] = useState(false);
@@ -37,12 +38,11 @@ export default function LoginScreen({ onSwitchToSignup }) {
     return () => clearTimeout(t);
   }, [cooldown]);
 
-  const isEmail = identifier.includes('@');
+  const cleanPhone = phone.replace(/\D/g, '').slice(-10);
 
   const handleSendOtp = async () => {
-    const clean = identifier.trim();
-    if (clean.length < 5) {
-      setError('Please enter a valid email or phone number');
+    if (cleanPhone.length !== 10) {
+      setError('Please enter a valid 10-digit mobile number');
       return;
     }
     setOtpLoading(true);
@@ -50,11 +50,7 @@ export default function LoginScreen({ onSwitchToSignup }) {
     setNotRegisteredError(false);
     setResendSuccess('');
     try {
-      const payload = {
-        role: 'Customer',
-        ...(isEmail ? { email: clean } : { phone: clean.replace(/\D/g, '').slice(-10) || clean }),
-      };
-      await api.post('/auth/send-otp', payload);
+      await api.post('/auth/send-otp', { role: 'Customer', phone: cleanPhone });
       setOtp('');
       setCooldown(30);
       setStep('otp');
@@ -67,19 +63,14 @@ export default function LoginScreen({ onSwitchToSignup }) {
 
   const handleResendOtp = async () => {
     if (resending || cooldown > 0) return;
-    const clean = identifier.trim();
     setResending(true);
     setError('');
     setResendSuccess('');
     try {
-      const payload = {
-        role: 'Customer',
-        ...(isEmail ? { email: clean } : { phone: clean.replace(/\D/g, '').slice(-10) || clean }),
-      };
-      await api.post('/auth/send-otp', payload);
+      await api.post('/auth/send-otp', { role: 'Customer', phone: cleanPhone });
       setOtp('');
       setCooldown(30);
-      setResendSuccess('Fresh OTP sent to your registered phone/email!');
+      setResendSuccess('Fresh OTP sent to your mobile number!');
     } catch (err) {
       setError(err.response?.data?.error || err.response?.data?.message || 'Failed to resend OTP.');
     } finally {
@@ -92,16 +83,10 @@ export default function LoginScreen({ onSwitchToSignup }) {
       setError('Please enter the 4-digit OTP');
       return;
     }
-    const clean = identifier.trim();
     setLoading(true);
     setError('');
     try {
-      const payload = {
-        otp,
-        role: 'Customer',
-        ...(isEmail ? { email: clean } : { phone: clean.replace(/\D/g, '').slice(-10) || clean }),
-      };
-      const res = await api.post('/auth/verify-otp', payload);
+      const res = await api.post('/auth/verify-otp', { otp, role: 'Customer', phone: cleanPhone });
       if (res.data?.token && res.data?.data) {
         await loginWithSession(res.data.token, res.data.data);
       } else {
@@ -130,11 +115,7 @@ export default function LoginScreen({ onSwitchToSignup }) {
         setGoogleLoading(false);
         return;
       }
-      const res = await api.post('/auth/google', {
-        token: idToken,
-        role: 'Customer',
-        isSignup: false,
-      });
+      const res = await api.post('/auth/google', { token: idToken, role: 'Customer', isSignup: false });
       if (res.data?.token && res.data?.data) {
         await loginWithSession(res.data.token, res.data.data);
       } else {
@@ -153,64 +134,77 @@ export default function LoginScreen({ onSwitchToSignup }) {
     }
   };
 
+  const openHelp = () => {
+    Linking.openURL('mailto:zypergo2026@gmail.com?subject=ZyperGo%20Customer%20Help').catch(() =>
+      Alert.alert('Help & Support', 'Email us at zypergo2026@gmail.com')
+    );
+  };
+
   return (
     <KeyboardAvoidingView style={styles.container} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
-        {/* Top Brand + Role Badge */}
+        {/* Top Brand + Help & Support */}
         <View style={styles.topHeader}>
-          <Image source={require('../../assets/splash-logo.png')} style={styles.logo} resizeMode="contain" />
-          <View style={styles.rolePill}>
-            <View style={styles.roleDot} />
-            <Text style={styles.rolePillText}>Customer Login</Text>
+          <View>
+            <Image source={require('../../assets/splash-logo.png')} style={styles.logo} resizeMode="contain" />
+            <Text style={styles.tagline}>— Moving Beyond Boundaries —</Text>
+          </View>
+          <TouchableOpacity style={styles.helpBtn} onPress={openHelp}>
+            <Ionicons name="headset-outline" size={15} color="#0047BA" />
+            <Text style={styles.helpText}>Help & Support</Text>
+          </TouchableOpacity>
+        </View>
+
+        {/* Hero Section: Deliver Anything, Anywhere + Delivery Partner Image */}
+        <View style={styles.heroWrap}>
+          <View style={styles.heroLeft}>
+            <Text style={styles.heroTitle}>Deliver{'\n'}Anything,{'\n'}Anywhere.</Text>
+            <View style={styles.heroUnderline} />
+            <Text style={styles.heroSub}>
+              Book pickups, send parcels and track deliveries with ease.
+            </Text>
+          </View>
+          <Image
+            source={{ uri: `${SERVER_ORIGIN}/images/customer_login_hero.jpg` }}
+            style={styles.heroImg}
+            resizeMode="cover"
+          />
+        </View>
+
+        {/* 4 Feature Pills Strip */}
+        <View style={styles.featureStrip}>
+          <View style={styles.featureItem}>
+            <MaterialCommunityIcons name="truck-fast-outline" size={20} color="#0052CC" />
+            <Text style={styles.featureLabel}>Parcel{'\n'}Delivery</Text>
+          </View>
+          <View style={styles.featureDivider} />
+          <View style={styles.featureItem}>
+            <Ionicons name="cube-outline" size={20} color="#EA580C" />
+            <Text style={styles.featureLabel}>Intercity{'\n'}Shipping</Text>
+          </View>
+          <View style={styles.featureDivider} />
+          <View style={styles.featureItem}>
+            <MaterialCommunityIcons name="warehouse" size={20} color="#0052CC" />
+            <Text style={styles.featureLabel}>Hub &{'\n'}Warehousing</Text>
+          </View>
+          <View style={styles.featureDivider} />
+          <View style={styles.featureItem}>
+            <Ionicons name="location-outline" size={20} color="#EA580C" />
+            <Text style={styles.featureLabel}>Real-time{'\n'}Tracking</Text>
           </View>
         </View>
 
-        {/* Title & Subtitle */}
-        <Text style={styles.heroTitle}>
-          Customer Login{' '}
-          <Text style={{ color: '#006D77' }}>Sign In & Track Orders</Text>
-        </Text>
-        <Text style={styles.heroSub}>
-          Book parcels, calculate delivery rates, and track orders live in real time.
-        </Text>
-
-        {/* 3 Badges + Fleet Illustration Side-by-Side (Exact Match to Original UI) */}
-        <View style={styles.heroRow}>
-          <View style={styles.badgesCol}>
-            <View style={[styles.badgeBox, { backgroundColor: '#F0FDFA', borderColor: '#CCFBF1' }]}>
-              <Ionicons name="shield-checkmark" size={15} color="#006D77" />
-              <Text style={styles.badgeTitle}>Secure</Text>
-              <Text style={styles.badgeSub}>100% Insured & Safe</Text>
-            </View>
-            <View style={[styles.badgeBox, { backgroundColor: '#FFF7ED', borderColor: '#FFEDD5' }]}>
-              <Ionicons name="flash" size={15} color="#FF6B00" />
-              <Text style={styles.badgeTitle}>Express</Text>
-              <Text style={styles.badgeSub}>Instant Door Pickup</Text>
-            </View>
-            <View style={[styles.badgeBox, { backgroundColor: '#ECFDF5', borderColor: '#D1FAE5' }]}>
-              <Ionicons name="star" size={15} color="#059669" />
-              <Text style={styles.badgeTitle}>Reliable</Text>
-              <Text style={styles.badgeSub}>Live GPS Tracking</Text>
-            </View>
-          </View>
-
-          <View style={styles.fleetBox}>
-            <Image
-              source={{ uri: `${SERVER_ORIGIN}/images/fleet_hero.jpg` }}
-              style={styles.fleetImg}
-              resizeMode="contain"
-            />
-          </View>
-        </View>
-
-        {/* Main Auth Card */}
+        {/* Login Card */}
         <View style={styles.card}>
+          <Text style={styles.cardTitle}>Login to Your Account</Text>
+          <Text style={styles.cardSub}>Enter your mobile number to get started.</Text>
+
           {!!error && (
             <View style={styles.errorBox}>
               <Text style={styles.errorText}>{error}</Text>
               {notRegisteredError && (
                 <TouchableOpacity style={styles.signUpNowBtn} onPress={onSwitchToSignup}>
-                  <Text style={styles.signUpNowText}>Sign Up Now →</Text>
+                  <Text style={styles.signUpNowText}>Create New Account →</Text>
                 </TouchableOpacity>
               )}
             </View>
@@ -218,39 +212,44 @@ export default function LoginScreen({ onSwitchToSignup }) {
 
           {step === 'input' ? (
             <>
-              <Text style={styles.label}>Mobile Number or Email</Text>
-              <View style={styles.inputRow}>
-                <Ionicons name="call-outline" size={17} color="#94A3B8" />
-                <TextInput
-                  style={styles.input}
-                  placeholder="Enter email or phone number"
-                  placeholderTextColor="#94A3B8"
-                  value={identifier}
-                  onChangeText={setIdentifier}
-                  autoCapitalize="none"
-                  keyboardType="email-address"
-                />
+              <View style={styles.phoneRow}>
+                <View style={styles.countryBox}>
+                  <Text style={styles.flag}>🇮🇳</Text>
+                  <Text style={styles.code}>+91</Text>
+                  <Ionicons name="chevron-down" size={13} color="#64748B" />
+                </View>
+                <View style={styles.phoneInputWrap}>
+                  <Ionicons name="call-outline" size={16} color="#64748B" />
+                  <TextInput
+                    style={styles.phoneInput}
+                    placeholder="Enter 10-digit mobile number"
+                    placeholderTextColor="#94A3B8"
+                    value={phone}
+                    onChangeText={(t) => setPhone(t.replace(/\D/g, '').slice(0, 10))}
+                    keyboardType="number-pad"
+                    maxLength={10}
+                  />
+                </View>
               </View>
 
               <TouchableOpacity
-                style={[styles.primaryBtn, (otpLoading || googleLoading || identifier.trim().length < 4) && { opacity: 0.55 }]}
+                style={[styles.primaryBtn, (otpLoading || googleLoading || cleanPhone.length !== 10) && { opacity: 0.65 }]}
                 onPress={handleSendOtp}
-                disabled={otpLoading || googleLoading || identifier.trim().length < 4}
+                disabled={otpLoading || googleLoading || cleanPhone.length !== 10}
               >
                 {otpLoading ? (
                   <ActivityIndicator color="#FFFFFF" />
                 ) : (
                   <View style={styles.btnInner}>
-                    <Text style={styles.primaryBtnText}>SEND OTP</Text>
+                    <Text style={styles.primaryBtnText}>Continue with Mobile Number</Text>
                     <Ionicons name="arrow-forward" size={16} color="#FFFFFF" />
                   </View>
                 )}
               </TouchableOpacity>
 
-              {/* Divider */}
               <View style={styles.divider}>
                 <View style={styles.dividerLine} />
-                <Text style={styles.dividerText}>or continue with</Text>
+                <Text style={styles.dividerText}>OR</Text>
                 <View style={styles.dividerLine} />
               </View>
 
@@ -263,23 +262,23 @@ export default function LoginScreen({ onSwitchToSignup }) {
                   <ActivityIndicator color="#0F172A" />
                 ) : (
                   <>
-                    <Ionicons name="logo-google" size={17} color="#0F172A" />
+                    <Ionicons name="logo-google" size={17} color="#EA4335" />
                     <Text style={styles.googleBtnText}>Continue with Google</Text>
                   </>
                 )}
               </TouchableOpacity>
 
-              <TouchableOpacity style={styles.signupRow} onPress={onSwitchToSignup}>
-                <Text style={styles.signupPrompt}>New to ZyperGo? </Text>
-                <Text style={styles.signupLink}>New Customer Sign Up</Text>
+              <TouchableOpacity style={styles.newAccBox} onPress={onSwitchToSignup}>
+                <Ionicons name="person-add-outline" size={20} color="#EA580C" />
+                <View>
+                  <Text style={styles.newAccPrompt}>New to ZyperGo?</Text>
+                  <Text style={styles.newAccLink}>Create New Account →</Text>
+                </View>
               </TouchableOpacity>
             </>
           ) : (
             <View style={{ gap: 12 }}>
-              <View style={{ alignItems: 'center' }}>
-                <Text style={styles.otpInfo}>Enter OTP sent to</Text>
-                <Text style={styles.otpTarget}>{identifier}</Text>
-              </View>
+              <Text style={styles.otpInfo}>Enter 4-digit OTP sent to +91 {cleanPhone}</Text>
 
               {!!resendSuccess && (
                 <View style={styles.successBox}>
@@ -287,9 +286,6 @@ export default function LoginScreen({ onSwitchToSignup }) {
                 </View>
               )}
 
-              <Text style={[styles.label, { textAlign: 'center', marginBottom: 0 }]}>
-                Enter 4-Digit SMS / Email OTP
-              </Text>
               <TextInput
                 style={styles.otpInput}
                 placeholder="••••"
@@ -301,14 +297,8 @@ export default function LoginScreen({ onSwitchToSignup }) {
               />
 
               <View style={styles.otpActions}>
-                <TouchableOpacity
-                  onPress={() => {
-                    setStep('input');
-                    setError('');
-                    setResendSuccess('');
-                  }}
-                >
-                  <Text style={styles.changeDetails}>← Change details</Text>
+                <TouchableOpacity onPress={() => { setStep('input'); setError(''); setResendSuccess(''); }}>
+                  <Text style={styles.changeDetails}>← Change Number</Text>
                 </TouchableOpacity>
                 <TouchableOpacity
                   onPress={handleResendOtp}
@@ -322,14 +312,27 @@ export default function LoginScreen({ onSwitchToSignup }) {
               </View>
 
               <TouchableOpacity
-                style={[styles.primaryBtn, (loading || otp.length !== 4) && { opacity: 0.55 }]}
+                style={[styles.primaryBtn, (loading || otp.length !== 4) && { opacity: 0.65 }]}
                 onPress={handleVerifyOtp}
                 disabled={loading || otp.length !== 4}
               >
-                {loading ? <ActivityIndicator color="#FFFFFF" /> : <Text style={styles.primaryBtnText}>VERIFY & LOGIN</Text>}
+                {loading ? <ActivityIndicator color="#FFFFFF" /> : <Text style={styles.primaryBtnText}>Verify & Login</Text>}
               </TouchableOpacity>
             </View>
           )}
+        </View>
+
+        {/* Bottom Terms & Privacy */}
+        <View style={styles.footerRow}>
+          <View style={styles.footerItem}>
+            <Ionicons name="shield-checkmark-outline" size={14} color="#64748B" />
+            <Text style={styles.footerText}>Terms & Conditions</Text>
+          </View>
+          <Text style={styles.footerSep}>|</Text>
+          <View style={styles.footerItem}>
+            <Ionicons name="lock-closed-outline" size={14} color="#64748B" />
+            <Text style={styles.footerText}>Privacy Policy</Text>
+          </View>
         </View>
       </ScrollView>
     </KeyboardAvoidingView>
@@ -337,59 +340,55 @@ export default function LoginScreen({ onSwitchToSignup }) {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#F8FAFC' },
-  scroll: { flexGrow: 1, padding: 16, paddingTop: 22, paddingBottom: 32 },
-  topHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 },
-  logo: { width: 112, height: 36 },
-  rolePill: {
+  container: { flex: 1, backgroundColor: '#F4F7FB' },
+  scroll: { flexGrow: 1, paddingHorizontal: 14, paddingTop: 18, paddingBottom: 24 },
+  topHeader: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', marginBottom: 10 },
+  logo: { width: 132, height: 42 },
+  tagline: { fontSize: 10, fontWeight: '600', color: '#64748B', marginTop: 1 },
+  helpBtn: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
-    backgroundColor: '#F0FDFA',
+    gap: 5,
+    backgroundColor: '#FFFFFF',
     borderWidth: 1,
-    borderColor: '#99F6E4',
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: 99,
-  },
-  roleDot: { width: 7, height: 7, borderRadius: 4, backgroundColor: '#006D77' },
-  rolePillText: { fontSize: 11, fontWeight: '800', color: '#006D77' },
-  heroTitle: { fontSize: 20, fontWeight: '900', color: '#0F172A', lineHeight: 26 },
-  heroSub: { fontSize: 11.5, fontWeight: '600', color: '#64748B', marginTop: 4, marginBottom: 12 },
-  heroRow: { flexDirection: 'row', gap: 10, marginBottom: 14, alignItems: 'stretch' },
-  badgesCol: { width: '43%', gap: 7 },
-  badgeBox: {
-    borderWidth: 1,
-    borderRadius: 12,
+    borderColor: '#CBD5E1',
+    paddingHorizontal: 11,
     paddingVertical: 7,
-    paddingHorizontal: 8,
-    alignItems: 'center',
+    borderRadius: 99,
+    marginTop: 4,
   },
-  badgeTitle: { fontSize: 10.5, fontWeight: '900', color: '#1E293B', marginTop: 2 },
-  badgeSub: { fontSize: 8.5, fontWeight: '600', color: '#64748B', marginTop: 1 },
-  fleetBox: {
-    flex: 1,
+  helpText: { fontSize: 11.5, fontWeight: '800', color: '#0F172A' },
+  heroWrap: { flexDirection: 'row', alignItems: 'center', marginBottom: 12, gap: 6 },
+  heroLeft: { flex: 1.05, paddingRight: 4 },
+  heroTitle: { fontSize: 23, fontWeight: '900', color: '#0B2447', lineHeight: 27 },
+  heroUnderline: { width: 80, height: 3, backgroundColor: '#FF7A00', borderRadius: 99, marginVertical: 6 },
+  heroSub: { fontSize: 11, fontWeight: '600', color: '#334155', lineHeight: 16 },
+  heroImg: { width: 165, height: 150, borderRadius: 16 },
+  featureStrip: {
+    flexDirection: 'row',
+    alignItems: 'center',
     backgroundColor: '#FFFFFF',
     borderRadius: 16,
+    paddingVertical: 10,
+    paddingHorizontal: 6,
+    marginBottom: 14,
     borderWidth: 1,
-    borderColor: '#F1F5F9',
-    overflow: 'hidden',
-    alignItems: 'center',
-    justifyContent: 'center',
-    padding: 4,
+    borderColor: '#E2E8F0',
+    elevation: 1,
   },
-  fleetImg: { width: '100%', height: 170 },
+  featureItem: { flex: 1, alignItems: 'center', gap: 4 },
+  featureLabel: { fontSize: 9.5, fontWeight: '700', color: '#1E293B', textAlign: 'center', lineHeight: 12 },
+  featureDivider: { width: 1, height: 28, backgroundColor: '#E2E8F0' },
   card: {
     backgroundColor: '#FFFFFF',
-    borderRadius: 18,
+    borderRadius: 20,
     padding: 16,
     borderWidth: 1,
     borderColor: '#E2E8F0',
-    shadowColor: '#0F172A',
-    shadowOpacity: 0.04,
-    shadowRadius: 8,
     elevation: 2,
   },
+  cardTitle: { fontSize: 18, fontWeight: '900', color: '#0F172A' },
+  cardSub: { fontSize: 11.5, fontWeight: '600', color: '#64748B', marginTop: 2, marginBottom: 14 },
   errorBox: {
     backgroundColor: '#FEF2F2',
     borderWidth: 1,
@@ -400,40 +399,46 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   errorText: { color: '#DC2626', fontSize: 12, fontWeight: '700', textAlign: 'center' },
-  signUpNowBtn: {
-    marginTop: 8,
-    backgroundColor: '#FF6B00',
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 8,
-  },
+  signUpNowBtn: { marginTop: 8, backgroundColor: '#EA580C', paddingHorizontal: 12, paddingVertical: 6, borderRadius: 8 },
   signUpNowText: { color: '#FFFFFF', fontSize: 11, fontWeight: '900' },
-  label: { fontSize: 11, fontWeight: '900', color: '#475569', textTransform: 'uppercase', marginBottom: 6 },
-  inputRow: {
+  phoneRow: { flexDirection: 'row', gap: 8, marginBottom: 12 },
+  countryBox: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    backgroundColor: '#F8FAFC',
+    borderWidth: 1,
+    borderColor: '#CBD5E1',
+    borderRadius: 12,
+    paddingHorizontal: 10,
+    paddingVertical: 11,
+  },
+  flag: { fontSize: 16 },
+  code: { fontSize: 13, fontWeight: '800', color: '#0F172A' },
+  phoneInputWrap: {
+    flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
     backgroundColor: '#F8FAFC',
     borderWidth: 1,
-    borderColor: '#E2E8F0',
+    borderColor: '#CBD5E1',
     borderRadius: 12,
     paddingHorizontal: 12,
-    paddingVertical: 4,
-    marginBottom: 14,
   },
-  input: { flex: 1, fontSize: 13, fontWeight: '700', color: '#0F172A', paddingVertical: 10 },
+  phoneInput: { flex: 1, fontSize: 13, fontWeight: '700', color: '#0F172A', paddingVertical: 10 },
   primaryBtn: {
-    backgroundColor: '#006D77',
+    backgroundColor: '#0047BA',
     borderRadius: 12,
-    paddingVertical: 14,
+    paddingVertical: 13.5,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  btnInner: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  primaryBtnText: { color: '#FFFFFF', fontSize: 13.5, fontWeight: '900' },
-  divider: { flexDirection: 'row', alignItems: 'center', marginVertical: 16 },
+  btnInner: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  primaryBtnText: { color: '#FFFFFF', fontSize: 13.5, fontWeight: '800' },
+  divider: { flexDirection: 'row', alignItems: 'center', marginVertical: 12 },
   dividerLine: { flex: 1, height: 1, backgroundColor: '#E2E8F0' },
-  dividerText: { marginHorizontal: 10, fontSize: 11, fontWeight: '600', color: '#94A3B8' },
+  dividerText: { marginHorizontal: 10, fontSize: 11, fontWeight: '700', color: '#64748B' },
   googleBtn: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -441,16 +446,31 @@ const styles = StyleSheet.create({
     gap: 8,
     backgroundColor: '#FFFFFF',
     borderWidth: 1,
-    borderColor: '#E2E8F0',
+    borderColor: '#CBD5E1',
     borderRadius: 12,
-    paddingVertical: 12,
+    paddingVertical: 11.5,
+    marginBottom: 12,
   },
-  googleBtnText: { color: '#1E293B', fontSize: 12.5, fontWeight: '800' },
-  signupRow: { flexDirection: 'row', justifyContent: 'center', marginTop: 16 },
-  signupPrompt: { fontSize: 12.5, color: '#64748B', fontWeight: '600' },
-  signupLink: { fontSize: 12.5, color: '#006D77', fontWeight: '900' },
-  otpInfo: { fontSize: 12, fontWeight: '700', color: '#334155' },
-  otpTarget: { fontSize: 13, fontWeight: '900', color: '#006D77', marginTop: 2 },
+  googleBtnText: { color: '#0F172A', fontSize: 13, fontWeight: '800' },
+  newAccBox: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 12,
+    backgroundColor: '#FFF5EC',
+    borderRadius: 14,
+    paddingVertical: 11,
+    paddingHorizontal: 14,
+    borderWidth: 1,
+    borderColor: '#FFE4CC',
+  },
+  newAccPrompt: { fontSize: 11, fontWeight: '600', color: '#475569' },
+  newAccLink: { fontSize: 13.5, fontWeight: '900', color: '#C2410C', marginTop: 1 },
+  footerRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10, marginTop: 16 },
+  footerItem: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  footerText: { fontSize: 11, fontWeight: '700', color: '#334155' },
+  footerSep: { color: '#CBD5E1' },
+  otpInfo: { fontSize: 12.5, fontWeight: '700', color: '#334155', textAlign: 'center' },
   successBox: { backgroundColor: '#ECFDF5', borderWidth: 1, borderColor: '#A7F3D0', borderRadius: 10, padding: 8 },
   successText: { color: '#047857', fontSize: 11.5, fontWeight: '700', textAlign: 'center' },
   otpInput: {
@@ -465,14 +485,7 @@ const styles = StyleSheet.create({
     letterSpacing: 10,
     color: '#0F172A',
   },
-  otpActions: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingTop: 6,
-    borderTopWidth: 1,
-    borderTopColor: '#F1F5F9',
-  },
+  otpActions: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingTop: 4 },
   changeDetails: { fontSize: 12, fontWeight: '700', color: '#64748B' },
   resendBtn: { backgroundColor: '#FFFBEB', borderWidth: 1, borderColor: '#FDE68A', paddingHorizontal: 10, paddingVertical: 5, borderRadius: 8 },
   resendText: { fontSize: 11.5, fontWeight: '800', color: '#B45309' },

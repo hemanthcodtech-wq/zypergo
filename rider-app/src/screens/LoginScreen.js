@@ -10,6 +10,8 @@ import {
   Image,
   KeyboardAvoidingView,
   Platform,
+  Linking,
+  Alert,
 } from 'react-native';
 import { GoogleSignin, statusCodes } from '@react-native-google-signin/google-signin';
 import { Ionicons } from '@expo/vector-icons';
@@ -158,18 +160,36 @@ export default function LoginScreen({ onSwitchToSignup }) {
     }
   };
 
+  const openHelp = () => {
+    Linking.openURL('mailto:zypergo2026@gmail.com?subject=ZyperGo%20Partner%20Help').catch(() =>
+      Alert.alert('Help & Support', 'Email us at zypergo2026@gmail.com')
+    );
+  };
+
   return (
     <KeyboardAvoidingView style={styles.container} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
-        {/* Top Full-Bleed Logistics Hero */}
+        {/* Top Full-Bleed Logistics Hero (Matches Screenshot 1-to-1) */}
         <View style={styles.heroWrap}>
           <Image
             source={{ uri: `${SERVER_ORIGIN}/images/captain_login_hero.jpg` }}
             style={styles.heroImg}
             resizeMode="cover"
           />
-          <View style={styles.heroLogoBadge}>
-            <Image source={require('../../assets/splash-logo.png')} style={styles.heroLogo} resizeMode="contain" />
+          <View style={styles.heroTopBar}>
+            <View style={styles.heroBrandRow}>
+              <View style={styles.logoBg}>
+                <Image source={require('../../assets/splash-logo.png')} style={styles.heroLogo} resizeMode="contain" />
+              </View>
+              <View style={styles.riderPill}>
+                <Ionicons name="bicycle" size={13} color="#FFFFFF" />
+                <Text style={styles.riderPillText}>Rider</Text>
+              </View>
+            </View>
+            <TouchableOpacity style={styles.helpBtn} onPress={openHelp}>
+              <Ionicons name="headset-outline" size={14} color="#0F172A" />
+              <Text style={styles.helpText}>Help</Text>
+            </TouchableOpacity>
           </View>
         </View>
 
@@ -211,7 +231,10 @@ export default function LoginScreen({ onSwitchToSignup }) {
           {/* Title & Subtitle */}
           <View style={styles.titleBlock}>
             <Text style={styles.title}>
-              {isHelperLogin ? 'Login into Helper' : 'Login into Captain'}
+              {isHelperLogin ? 'Login to ' : 'Login to '}
+              <Text style={{ color: '#0047BA', fontStyle: 'italic' }}>
+                {isHelperLogin ? 'ZyperGo Helper' : 'ZyperGo Rider'}
+              </Text>
             </Text>
             <Text style={styles.subtitle}>
               Get your trips, pickups and deliveries on the go.
@@ -248,7 +271,7 @@ export default function LoginScreen({ onSwitchToSignup }) {
               </View>
 
               <TouchableOpacity
-                style={[styles.orangeBtn, (otpLoading || googleLoading || identifier.trim().length < 4) && { opacity: 0.55 }]}
+                style={[styles.orangeBtn, (otpLoading || googleLoading || identifier.trim().length < 4) && { opacity: 0.65 }]}
                 onPress={handleSendOtp}
                 disabled={otpLoading || googleLoading || identifier.trim().length < 4}
               >
@@ -277,7 +300,7 @@ export default function LoginScreen({ onSwitchToSignup }) {
                   <ActivityIndicator color="#0F172A" />
                 ) : (
                   <>
-                    <Ionicons name="logo-google" size={17} color="#0F172A" />
+                    <Ionicons name="logo-google" size={17} color="#EA4335" />
                     <Text style={styles.googleBtnText}>Sign in with Google</Text>
                   </>
                 )}
@@ -288,7 +311,7 @@ export default function LoginScreen({ onSwitchToSignup }) {
                 <View style={styles.fleetRow}>
                   <View style={styles.fleetLeft}>
                     <View style={styles.fleetIconBox}>
-                      <Ionicons name="person-add" size={18} color="#EA580C" />
+                      <Ionicons name="person-add-outline" size={19} color="#EA580C" />
                     </View>
                     <View style={styles.fleetSep} />
                     <View style={{ flex: 1 }}>
@@ -314,6 +337,26 @@ export default function LoginScreen({ onSwitchToSignup }) {
                   </Text>
                   <Ionicons name="arrow-forward" size={15} color="#FFFFFF" />
                 </TouchableOpacity>
+              </View>
+
+              {/* Bottom 4 Trust Badges */}
+              <View style={styles.trustStrip}>
+                <View style={styles.trustItem}>
+                  <Ionicons name="cash-outline" size={16} color="#EA580C" />
+                  <Text style={styles.trustText}>Earn{'\n'}More</Text>
+                </View>
+                <View style={styles.trustItem}>
+                  <Ionicons name="calendar-outline" size={16} color="#EA580C" />
+                  <Text style={styles.trustText}>Flexible{'\n'}Working Hours</Text>
+                </View>
+                <View style={styles.trustItem}>
+                  <Ionicons name="star-outline" size={16} color="#EA580C" />
+                  <Text style={styles.trustText}>Be Your{'\n'}Own Boss</Text>
+                </View>
+                <View style={styles.trustItem}>
+                  <Ionicons name="shield-checkmark-outline" size={16} color="#EA580C" />
+                  <Text style={styles.trustText}>Trusted{'\n'}Platform</Text>
+                </View>
               </View>
             </>
           ) : (
@@ -341,13 +384,7 @@ export default function LoginScreen({ onSwitchToSignup }) {
               />
 
               <View style={styles.otpActions}>
-                <TouchableOpacity
-                  onPress={() => {
-                    setStep('input');
-                    setError('');
-                    setResendSuccess('');
-                  }}
-                >
+                <TouchableOpacity onPress={() => { setStep('input'); setError(''); setResendSuccess(''); }}>
                   <Text style={styles.changeDetails}>← Change details</Text>
                 </TouchableOpacity>
                 <TouchableOpacity
@@ -362,7 +399,7 @@ export default function LoginScreen({ onSwitchToSignup }) {
               </View>
 
               <TouchableOpacity
-                style={[styles.orangeBtn, (loading || otp.length !== 4) && { opacity: 0.55 }]}
+                style={[styles.orangeBtn, (loading || otp.length !== 4) && { opacity: 0.65 }]}
                 onPress={handleVerifyOtp}
                 disabled={loading || otp.length !== 4}
               >
@@ -379,31 +416,48 @@ export default function LoginScreen({ onSwitchToSignup }) {
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: '#FFFFFF' },
   scroll: { flexGrow: 1, backgroundColor: '#FFFFFF' },
-  heroWrap: {
-    width: '100%',
-    height: 185,
-    backgroundColor: '#062E70',
-    position: 'relative',
-  },
+  heroWrap: { width: '100%', height: 225, backgroundColor: '#062E70', position: 'relative' },
   heroImg: { width: '100%', height: '100%' },
-  heroLogoBadge: {
+  heroTopBar: {
     position: 'absolute',
     top: 14,
     left: 14,
-    backgroundColor: 'rgba(255,255,255,0.94)',
+    right: 14,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  heroBrandRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  logoBg: { backgroundColor: 'rgba(255,255,255,0.94)', paddingHorizontal: 8, paddingVertical: 4, borderRadius: 10 },
+  heroLogo: { width: 84, height: 24 },
+  riderPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    backgroundColor: '#0047BA',
     paddingHorizontal: 10,
     paddingVertical: 5,
-    borderRadius: 12,
+    borderRadius: 99,
   },
-  heroLogo: { width: 88, height: 26 },
+  riderPillText: { color: '#FFFFFF', fontSize: 11.5, fontWeight: '800' },
+  helpBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    backgroundColor: '#FFFFFF',
+    paddingHorizontal: 11,
+    paddingVertical: 6,
+    borderRadius: 99,
+  },
+  helpText: { fontSize: 11.5, fontWeight: '800', color: '#0F172A' },
   sheet: {
     flex: 1,
     backgroundColor: '#FFFFFF',
-    borderTopLeftRadius: 24,
-    borderTopRightRadius: 24,
-    marginTop: -20,
-    padding: 18,
-    paddingBottom: 28,
+    borderTopLeftRadius: 26,
+    borderTopRightRadius: 26,
+    marginTop: -22,
+    padding: 16,
+    paddingBottom: 24,
   },
   modeToggleRow: {
     flexDirection: 'row',
@@ -412,7 +466,7 @@ const styles = StyleSheet.create({
     padding: 4,
     borderWidth: 1,
     borderColor: '#E2E8F0',
-    marginBottom: 16,
+    marginBottom: 14,
     gap: 4,
   },
   modeCol: { flex: 1, alignItems: 'center' },
@@ -426,15 +480,12 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10,
     borderRadius: 99,
   },
-  modePillActive: {
-    backgroundColor: '#0052CC',
-    elevation: 2,
-  },
-  modeText: { fontSize: 12, fontWeight: '800', color: '#334155' },
+  modePillActive: { backgroundColor: '#0047BA', elevation: 2 },
+  modeText: { fontSize: 12.5, fontWeight: '800', color: '#334155' },
   modeTextActive: { color: '#FFFFFF' },
-  modeUnderline: { width: 40, height: 3, backgroundColor: '#FF7A00', borderRadius: 99, marginTop: 4 },
+  modeUnderline: { width: 42, height: 3, backgroundColor: '#FF7A00', borderRadius: 99, marginTop: 4 },
   titleBlock: { alignItems: 'center', marginBottom: 14 },
-  title: { fontSize: 20, fontWeight: '800', color: '#0F172A' },
+  title: { fontSize: 21, fontWeight: '900', color: '#0F172A' },
   subtitle: { fontSize: 11.5, fontWeight: '600', color: '#64748B', marginTop: 3 },
   errorBox: {
     backgroundColor: '#FEF2F2',
@@ -454,11 +505,11 @@ const styles = StyleSheet.create({
     gap: 8,
     backgroundColor: '#F8FAFC',
     borderWidth: 1,
-    borderColor: '#E2E8F0',
+    borderColor: '#CBD5E1',
     borderRadius: 12,
     paddingHorizontal: 12,
     paddingVertical: 4,
-    marginBottom: 14,
+    marginBottom: 12,
   },
   input: { flex: 1, fontSize: 13, fontWeight: '700', color: '#0F172A', paddingVertical: 10 },
   orangeBtn: {
@@ -470,8 +521,8 @@ const styles = StyleSheet.create({
     elevation: 3,
   },
   btnInner: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  orangeBtnText: { color: '#FFFFFF', fontSize: 14, fontWeight: '900' },
-  divider: { flexDirection: 'row', alignItems: 'center', marginVertical: 16 },
+  orangeBtnText: { color: '#FFFFFF', fontSize: 14.5, fontWeight: '900' },
+  divider: { flexDirection: 'row', alignItems: 'center', marginVertical: 14 },
   dividerLine: { flex: 1, height: 1, backgroundColor: '#E2E8F0' },
   dividerText: { marginHorizontal: 10, fontSize: 11, fontWeight: '600', color: '#64748B' },
   googleBtn: {
@@ -481,18 +532,19 @@ const styles = StyleSheet.create({
     gap: 8,
     backgroundColor: '#FFFFFF',
     borderWidth: 1,
-    borderColor: '#E2E8F0',
+    borderColor: '#CBD5E1',
     borderRadius: 99,
     paddingVertical: 12,
-    marginBottom: 16,
+    marginBottom: 14,
   },
-  googleBtnText: { color: '#1E293B', fontSize: 12.5, fontWeight: '800' },
+  googleBtnText: { color: '#0F172A', fontSize: 13, fontWeight: '800' },
   fleetCard: {
     backgroundColor: '#FFF5EC',
     borderWidth: 1,
     borderColor: '#FFE2CC',
     borderRadius: 16,
     padding: 12,
+    marginBottom: 12,
   },
   fleetRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
   fleetLeft: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 8 },
@@ -521,8 +573,20 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   blueApplyText: { color: '#FFFFFF', fontSize: 12.5, fontWeight: '800' },
+  trustStrip: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    backgroundColor: '#F8FAFC',
+    borderRadius: 14,
+    paddingVertical: 10,
+    paddingHorizontal: 8,
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+  },
+  trustItem: { flex: 1, alignItems: 'center', gap: 4 },
+  trustText: { fontSize: 9.5, fontWeight: '700', color: '#334155', textAlign: 'center', lineHeight: 12 },
   otpInfo: { fontSize: 12, fontWeight: '700', color: '#334155' },
-  otpTarget: { fontSize: 13, fontWeight: '900', color: '#0052CC', marginTop: 2 },
+  otpTarget: { fontSize: 13, fontWeight: '900', color: '#0047BA', marginTop: 2 },
   successBox: { backgroundColor: '#ECFDF5', borderWidth: 1, borderColor: '#A7F3D0', borderRadius: 10, padding: 8 },
   successText: { color: '#047857', fontSize: 11.5, fontWeight: '700', textAlign: 'center' },
   otpLabel: { fontSize: 10.5, fontWeight: '900', color: '#64748B', textAlign: 'center' },
@@ -538,14 +602,7 @@ const styles = StyleSheet.create({
     letterSpacing: 10,
     color: '#0F172A',
   },
-  otpActions: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingTop: 6,
-    borderTopWidth: 1,
-    borderTopColor: '#F1F5F9',
-  },
+  otpActions: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingTop: 4 },
   changeDetails: { fontSize: 12, fontWeight: '700', color: '#64748B' },
   resendBtn: { backgroundColor: '#FFFBEB', borderWidth: 1, borderColor: '#FDE68A', paddingHorizontal: 10, paddingVertical: 5, borderRadius: 8 },
   resendText: { fontSize: 11.5, fontWeight: '800', color: '#B45309' },
