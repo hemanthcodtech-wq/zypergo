@@ -8,7 +8,10 @@ import {
   StyleSheet,
   Dimensions,
   RefreshControl,
+  Modal,
+  FlatList,
 } from 'react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import MapView, { Marker } from 'react-native-maps';
 import { Ionicons } from '@expo/vector-icons';
 import * as Location from 'expo-location';
@@ -46,6 +49,19 @@ export default function HomeScreen({ onNavigateTab, onOpenBooking, onOpenOrder, 
   const [hasUserLocation, setHasUserLocation] = useState(false);
   const [nearbyCaptains, setNearbyCaptains] = useState([]);
   const [refreshing, setRefreshing] = useState(false);
+  const [showNotifs, setShowNotifs] = useState(false);
+  const [notifications, setNotifications] = useState([]);
+
+  useEffect(() => {
+    AsyncStorage.getItem('@zypergo_customer_notifications')
+      .then((raw) => {
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (Array.isArray(parsed)) setNotifications(parsed);
+        }
+      })
+      .catch(() => {});
+  }, []);
 
   const loadData = async () => {
     const [cachedShipments, cachedBanners, savedLoc] = await Promise.all([
@@ -164,12 +180,21 @@ export default function HomeScreen({ onNavigateTab, onOpenBooking, onOpenOrder, 
 
   const currentBanner = banners[activeBannerIdx];
 
+  const unreadCount = notifications.filter((n) => n.unread).length;
+
+  const markAllNotifsRead = async () => {
+    const next = notifications.map((n) => ({ ...n, unread: false }));
+    setNotifications(next);
+    await AsyncStorage.setItem('@zypergo_customer_notifications', JSON.stringify(next)).catch(() => {});
+  };
+
   return (
-    <ScrollView
-      style={styles.container}
-      contentContainerStyle={styles.content}
-      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor="#0052CC" />}
-    >
+    <View style={{ flex: 1, backgroundColor: '#F8FAFC' }}>
+      <ScrollView
+        style={styles.container}
+        contentContainerStyle={[styles.content, { paddingBottom: 90 }]}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor="#0052CC" />}
+      >
       {/* Top Location Header */}
       <View style={styles.headerRow}>
         <TouchableOpacity style={styles.locPill} onPress={handleLocateMe}>
@@ -331,7 +356,63 @@ export default function HomeScreen({ onNavigateTab, onOpenBooking, onOpenOrder, 
           </TouchableOpacity>
         ))
       )}
-    </ScrollView>
+      </ScrollView>
+
+      {/* Blue Floating Notification Bell (Home Page Only, Above Bottom Nav) */}
+      <TouchableOpacity
+        style={styles.notifFab}
+        onPress={() => setShowNotifs(true)}
+        activeOpacity={0.85}
+      >
+        <Ionicons name="notifications" size={22} color="#FFFFFF" />
+        {unreadCount > 0 && (
+          <View style={styles.notifBadge}>
+            <Text style={styles.notifBadgeText}>{unreadCount > 9 ? '9+' : unreadCount}</Text>
+          </View>
+        )}
+      </TouchableOpacity>
+
+      {/* Full-Page Notifications Modal */}
+      <Modal visible={showNotifs} animationType="slide">
+        <View style={styles.notifScreen}>
+          <View style={styles.notifHeader}>
+            <TouchableOpacity onPress={() => setShowNotifs(false)} style={{ padding: 4 }}>
+              <Ionicons name="arrow-back" size={22} color="#0F172A" />
+            </TouchableOpacity>
+            <Text style={styles.notifHeaderTitle}>Notifications</Text>
+            {notifications.length > 0 ? (
+              <TouchableOpacity onPress={markAllNotifsRead}>
+                <Text style={styles.markReadText}>Mark read</Text>
+              </TouchableOpacity>
+            ) : (
+              <View style={{ width: 60 }} />
+            )}
+          </View>
+
+          <FlatList
+            data={notifications}
+            keyExtractor={(item, i) => String(item.id || i)}
+            contentContainerStyle={{ padding: 16, flexGrow: 1 }}
+            ListEmptyComponent={
+              <View style={styles.notifEmpty}>
+                <Ionicons name="notifications-off-outline" size={44} color="#94A3B8" />
+                <Text style={styles.emptyTitle}>No notifications yet</Text>
+                <Text style={styles.emptySub}>Order updates and alerts will appear here.</Text>
+              </View>
+            }
+            renderItem={({ item }) => (
+              <View style={[styles.notifCard, item.unread && styles.notifCardUnread]}>
+                <Text style={styles.notifTitle}>{item.title || 'ZyperGo Update'}</Text>
+                <Text style={styles.notifBody}>{item.message || ''}</Text>
+                {!!item.createdAt && (
+                  <Text style={styles.notifDate}>{new Date(item.createdAt).toLocaleString()}</Text>
+                )}
+              </View>
+            )}
+          />
+        </View>
+      </Modal>
+    </View>
   );
 }
 
@@ -473,4 +554,59 @@ const styles = StyleSheet.create({
   orderFooter: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   orderDate: { fontSize: 11, fontWeight: '600', color: '#94A3B8' },
   orderAmount: { fontSize: 14, fontWeight: '900', color: '#0F172A' },
+  notifFab: {
+    position: 'absolute',
+    right: 16,
+    bottom: 18,
+    width: 50,
+    height: 50,
+    borderRadius: 25,
+    backgroundColor: '#0052CC',
+    alignItems: 'center',
+    justifyContent: 'center',
+    elevation: 6,
+    shadowColor: '#0052CC',
+    shadowOpacity: 0.35,
+    shadowRadius: 8,
+  },
+  notifBadge: {
+    position: 'absolute',
+    top: -3,
+    right: -3,
+    minWidth: 18,
+    height: 18,
+    borderRadius: 9,
+    backgroundColor: '#FF6B00',
+    borderWidth: 2,
+    borderColor: '#FFFFFF',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 3,
+  },
+  notifBadgeText: { color: '#FFFFFF', fontSize: 9.5, fontWeight: '900' },
+  notifScreen: { flex: 1, backgroundColor: '#F8FAFC' },
+  notifHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    padding: 14,
+    backgroundColor: '#FFFFFF',
+    borderBottomWidth: 1,
+    borderBottomColor: '#E2E8F0',
+  },
+  notifHeaderTitle: { fontSize: 16, fontWeight: '900', color: '#0F172A' },
+  markReadText: { fontSize: 12, fontWeight: '800', color: '#0052CC' },
+  notifEmpty: { flex: 1, alignItems: 'center', justifyContent: 'center', marginTop: 80 },
+  notifCard: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: 14,
+    padding: 14,
+    marginBottom: 10,
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+  },
+  notifCardUnread: { borderColor: '#93C5FD', backgroundColor: '#EFF6FF' },
+  notifTitle: { fontSize: 13.5, fontWeight: '900', color: '#0F172A' },
+  notifBody: { fontSize: 12, fontWeight: '600', color: '#475569', marginTop: 4 },
+  notifDate: { fontSize: 10.5, fontWeight: '600', color: '#94A3B8', marginTop: 6 },
 });
