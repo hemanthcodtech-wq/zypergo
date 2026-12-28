@@ -288,8 +288,14 @@ export default function RiderDashboard({ user, onLogout, onStatusChange }) {
       }
 
       // 2. Fetch Available Jobs (only works if online & on shift on backend)
-      if (user?._id) {
-        const resAvail = await api.get(`/rider/jobs?userId=${user._id}`);
+      const riderUid = user?._id || user?.id;
+      if (riderUid) {
+        const resAvail = await api.get(`/rider/jobs`, {
+          params: {
+            userId: riderUid,
+            ...(currentLocation?.lat && currentLocation?.lng ? { lat: currentLocation.lat, lng: currentLocation.lng } : {})
+          }
+        });
         if (resAvail.data.success) {
           setAvailableJobs(resAvail.data.data);
         }

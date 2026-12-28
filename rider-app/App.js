@@ -703,7 +703,6 @@ export default function App() {
           mediaPlaybackRequiresUserAction={false}
           mixedContentMode="always"
           androidHardwareAccelerationDisabled={false}
-          androidLayerType="hardware"
           cacheEnabled={true}
           cacheMode="LOAD_NO_CACHE"
           incognito={false}
@@ -759,6 +758,12 @@ export default function App() {
             return true;
           }}
           onLoadEnd={handleWebViewLoadEnd}
+          onRenderProcessGone={() => {
+            if (webViewRef.current) webViewRef.current.reload();
+          }}
+          onContentProcessDidTerminate={() => {
+            if (webViewRef.current) webViewRef.current.reload();
+          }}
           onError={(syntheticEvent) => {
             const { nativeEvent } = syntheticEvent;
             if (nativeEvent.description && nativeEvent.description.includes('net::ERR_NAME_NOT_RESOLVED')) {

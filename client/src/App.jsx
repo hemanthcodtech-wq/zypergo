@@ -1,6 +1,40 @@
 import React, { useEffect, useState } from 'react';
 import AppRouter from './routes/AppRouter';
 
+class AppErrorBoundary extends React.Component {
+  constructor(props) {
+    super(props);
+    this.state = { hasError: false };
+  }
+  static getDerivedStateFromError() {
+    return { hasError: true };
+  }
+  componentDidCatch(err) {
+    console.error('AppErrorBoundary caught error:', err);
+  }
+  render() {
+    if (this.state.hasError) {
+      return (
+        <div className="min-h-screen bg-slate-50 flex flex-col items-center justify-center p-6 text-center font-sans">
+          <div className="bg-white rounded-3xl p-6 max-w-xs w-full shadow-lg border border-slate-200 space-y-4">
+            <div className="w-12 h-12 rounded-2xl bg-amber-100 text-amber-600 flex items-center justify-center mx-auto font-black text-xl">!</div>
+            <h2 className="text-base font-black text-slate-900">Something went wrong</h2>
+            <p className="text-xs font-medium text-slate-500">Tap below to reload the screen.</p>
+            <button
+              type="button"
+              onClick={() => window.location.reload()}
+              className="w-full py-3 bg-[#0052CC] text-white font-black text-xs rounded-xl cursor-pointer"
+            >
+              Reload App
+            </button>
+          </div>
+        </div>
+      );
+    }
+    return this.props.children;
+  }
+}
+
 function App() {
   const [toast, setToast] = useState({ show: false, message: '', type: 'info' });
 
@@ -71,7 +105,9 @@ function App() {
           </div>
         </div>
       )}
-      <AppRouter />
+      <AppErrorBoundary>
+        <AppRouter />
+      </AppErrorBoundary>
     </>
   );
 }
