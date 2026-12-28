@@ -30,6 +30,31 @@ import {
 } from '../services/locationService';
 import LocationDisclosureModal from '../components/LocationDisclosureModal';
 
+const VEHICLE_ASSETS = {
+  Scooter: require('../../assets/vehicles/scooter.png'),
+  'Mini 3W': require('../../assets/vehicles/mini3w.png'),
+  '3 Wheeler': require('../../assets/vehicles/threewheeler.png'),
+  'Tata Ace': require('../../assets/vehicles/tataace.png'),
+  'Pickup 8ft': require('../../assets/vehicles/pickup8ft.png'),
+  'Pickup 9ft': require('../../assets/vehicles/pickup9ft.png'),
+  '14ft': require('../../assets/vehicles/truck14ft.png'),
+  '17ft': require('../../assets/vehicles/truck17ft.png'),
+};
+
+function getVehicleImage(v) {
+  const key = v?.vehicleType || '';
+  if (VEHICLE_ASSETS[key]) return VEHICLE_ASSETS[key];
+  const lower = `${key} ${v?.displayName || ''}`.toLowerCase();
+  if (lower.includes('17ft')) return VEHICLE_ASSETS['17ft'];
+  if (lower.includes('14ft')) return VEHICLE_ASSETS['14ft'];
+  if (lower.includes('9ft')) return VEHICLE_ASSETS['Pickup 9ft'];
+  if (lower.includes('8ft')) return VEHICLE_ASSETS['Pickup 8ft'];
+  if (lower.includes('ace')) return VEHICLE_ASSETS['Tata Ace'];
+  if (lower.includes('mini')) return VEHICLE_ASSETS['Mini 3W'];
+  if (lower.includes('3') || lower.includes('auto')) return VEHICLE_ASSETS['3 Wheeler'];
+  return VEHICLE_ASSETS.Scooter;
+}
+
 const DEFAULT_VEHICLES = [
   { vehicleType: 'Scooter', displayName: 'Scooter (Bike)', maxWeight: 20, baseFare: 50, baseKm: 3, perKm: 7, etaText: '10 mins' },
   { vehicleType: 'Mini 3W', displayName: 'Mini 3W', maxWeight: 90, baseFare: 90, baseKm: 4, perKm: 9, etaText: '5 mins' },
@@ -729,33 +754,58 @@ export default function BookingScreen({ initialServiceType = null, onClose, onBo
               </Text>
             </View>
 
-            {vehicles.map((v) => {
-              const price = calcVehiclePrice(v, distanceKm);
-              const isSelected = selectedVehicle === v.vehicleType;
-              const isRec = recommendedType === v.vehicleType;
-              return (
-                <TouchableOpacity
-                  key={v.vehicleType}
-                  style={[styles.vehCard, isSelected && styles.vehCardActive]}
-                  onPress={() => setSelectedVehicle(v.vehicleType)}
-                >
-                  <View style={{ flex: 1 }}>
-                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                      <Text style={styles.vehName}>{v.displayName}</Text>
-                      {isRec && (
+            <View style={styles.vehGrid}>
+              {vehicles.map((v) => {
+                const price = calcVehiclePrice(v, distanceKm);
+                const isSelected = selectedVehicle === v.vehicleType;
+                const isRec = recommendedType === v.vehicleType;
+                return (
+                  <TouchableOpacity
+                    key={v.vehicleType}
+                    activeOpacity={0.85}
+                    style={[styles.vehGridCard, isSelected && styles.vehGridCardActive]}
+                    onPress={() => setSelectedVehicle(v.vehicleType)}
+                  >
+                    <View style={styles.vehGridTopRow}>
+                      {isRec ? (
                         <View style={styles.recPill}>
                           <Text style={styles.recPillText}>Recommended</Text>
                         </View>
+                      ) : (
+                        <View />
                       )}
+                      <View style={[styles.selectCircle, isSelected && styles.selectCircleActive]}>
+                        {isSelected && <Ionicons name="checkmark" size={13} color="#FFFFFF" />}
+                      </View>
                     </View>
-                    <Text style={styles.vehMeta}>
-                      Up to {v.maxWeight} kg • {v.etaText || '10 mins'}
-                    </Text>
-                  </View>
-                  <Text style={styles.vehPrice}>₹{price}</Text>
-                </TouchableOpacity>
-              );
-            })}
+
+                    <Image
+                      source={getVehicleImage(v)}
+                      style={styles.vehGridImage}
+                      resizeMode="contain"
+                    />
+
+                    <Text style={styles.vehName} numberOfLines={1}>{v.displayName}</Text>
+                    <Text style={styles.vehMeta}>Up to {v.maxWeight} kg</Text>
+
+                    <View style={styles.etaRow}>
+                      <Text style={styles.etaLabel}>⚡ Est.</Text>
+                      <View style={styles.etaPill}>
+                        <Text style={styles.etaPillText}>{v.etaText || '10 mins'}</Text>
+                      </View>
+                    </View>
+
+                    <View style={styles.vehPriceRow}>
+                      <View>
+                        <Text style={styles.estPriceLabel}>Est. price</Text>
+                        <Text style={styles.vehPrice}>₹{price}</Text>
+                      </View>
+                      <Text style={styles.vehDetailsHint}>Details ›</Text>
+                    </View>
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
 
             {/* Need Helpers Toggle */}
             {selectedVehicle !== 'Scooter' && (
@@ -1260,22 +1310,72 @@ const styles = StyleSheet.create({
     marginBottom: 12,
   },
   recBannerText: { flex: 1, fontSize: 11.5, fontWeight: '600', color: '#065F46' },
-  vehCard: {
+  vehGrid: {
     flexDirection: 'row',
-    alignItems: 'center',
+    flexWrap: 'wrap',
+    justifyContent: 'space-between',
+    marginBottom: 8,
+  },
+  vehGridCard: {
+    width: '48.3%',
     backgroundColor: '#FFFFFF',
-    borderRadius: 16,
-    padding: 14,
-    marginBottom: 10,
+    borderRadius: 18,
+    padding: 12,
+    marginBottom: 12,
     borderWidth: 1.5,
     borderColor: '#E2E8F0',
   },
-  vehCardActive: { borderColor: '#0052CC', backgroundColor: '#EFF6FF' },
-  vehName: { fontSize: 15, fontWeight: '900', color: '#0F172A' },
-  recPill: { backgroundColor: '#10B981', paddingHorizontal: 8, paddingVertical: 2, borderRadius: 99 },
+  vehGridCardActive: {
+    borderColor: '#0052CC',
+    backgroundColor: '#F8FBFF',
+    borderWidth: 2,
+  },
+  vehGridTopRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    minHeight: 24,
+    marginBottom: 4,
+  },
+  selectCircle: {
+    width: 22,
+    height: 22,
+    borderRadius: 11,
+    borderWidth: 1.5,
+    borderColor: '#CBD5E1',
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#FFFFFF',
+  },
+  selectCircleActive: {
+    backgroundColor: '#0052CC',
+    borderColor: '#0052CC',
+  },
+  vehGridImage: {
+    width: '100%',
+    height: 88,
+    marginVertical: 6,
+  },
+  vehName: { fontSize: 13.5, fontWeight: '900', color: '#0F172A' },
+  recPill: { backgroundColor: '#10B981', paddingHorizontal: 8, paddingVertical: 3, borderRadius: 99 },
   recPillText: { color: '#FFFFFF', fontSize: 9.5, fontWeight: '900' },
-  vehMeta: { fontSize: 12, fontWeight: '600', color: '#64748B', marginTop: 2 },
-  vehPrice: { fontSize: 18, fontWeight: '900', color: '#0052CC' },
+  vehMeta: { fontSize: 11.5, fontWeight: '600', color: '#64748B', marginTop: 2 },
+  etaRow: { flexDirection: 'row', alignItems: 'center', gap: 5, marginTop: 7 },
+  etaLabel: { fontSize: 10.5, fontWeight: '700', color: '#64748B' },
+  etaPill: { backgroundColor: '#ECFDF5', paddingHorizontal: 7, paddingVertical: 2, borderRadius: 6 },
+  etaPillText: { fontSize: 10.5, fontWeight: '800', color: '#059669' },
+  vehPriceRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-end',
+    justifyContent: 'space-between',
+    marginTop: 10,
+    paddingTop: 8,
+    borderTopWidth: 1,
+    borderTopColor: '#F1F5F9',
+  },
+  estPriceLabel: { fontSize: 9.5, fontWeight: '700', color: '#94A3B8' },
+  vehPrice: { fontSize: 17, fontWeight: '900', color: '#0052CC' },
+  vehDetailsHint: { fontSize: 10.5, fontWeight: '800', color: '#64748B', marginBottom: 2 },
   helperCard: {
     backgroundColor: '#FFFFFF',
     borderRadius: 16,
