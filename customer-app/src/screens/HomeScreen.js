@@ -11,6 +11,7 @@ import {
   Modal,
   FlatList,
   TextInput,
+  Share,
 } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import LocationDisclosureModal from '../components/LocationDisclosureModal';
@@ -518,6 +519,30 @@ export default function HomeScreen({ onNavigateTab, onOpenBooking, onOpenOrder, 
           </TouchableOpacity>
         </View>
 
+        {/* Refer & Earn Compact Box */}
+        <View style={styles.referBox}>
+          <View style={styles.referIconWrap}>
+            <Ionicons name="gift" size={20} color="#EA580C" />
+          </View>
+          <View style={styles.referInfo}>
+            <Text style={styles.referTitle}>Refer & Earn</Text>
+            <Text style={styles.referSub} numberOfLines={1}>
+              Invite friends & earn wallet cash • Code: {user?.referralCode || 'ZYP2026'}
+            </Text>
+          </View>
+          <TouchableOpacity
+            style={styles.referBtn}
+            activeOpacity={0.85}
+            onPress={() =>
+              Share.share({
+                message: `Use my ZyperGo referral code ${user?.referralCode || 'ZYP2026'} to get discounts on parcel deliveries!`,
+              }).catch(() => {})
+            }
+          >
+            <Text style={styles.referBtnText}>Invite</Text>
+          </TouchableOpacity>
+        </View>
+
         {/* Recent Orders */}
         <View style={styles.ordersHeader}>
           <Text style={styles.sectionTitle}>Recent Orders</Text>
@@ -808,4 +833,34 @@ const styles = StyleSheet.create({
   notifTitle: { fontSize: 13.5, fontWeight: '900', color: '#0F172A' },
   notifBody: { fontSize: 12, fontWeight: '600', color: '#475569', marginTop: 4 },
   notifDate: { fontSize: 10.5, fontWeight: '600', color: '#94A3B8', marginTop: 6 },
+  referBox: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#FFF7ED',
+    borderWidth: 1,
+    borderColor: '#FED7AA',
+    borderRadius: 14,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    marginTop: 14,
+    gap: 10,
+  },
+  referIconWrap: {
+    width: 36,
+    height: 36,
+    borderRadius: 10,
+    backgroundColor: '#FFEDD5',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  referInfo: { flex: 1 },
+  referTitle: { fontSize: 13, fontWeight: '900', color: '#9A3412' },
+  referSub: { fontSize: 11, fontWeight: '600', color: '#C2410C', marginTop: 1 },
+  referBtn: {
+    backgroundColor: '#EA580C',
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    borderRadius: 10,
+  },
+  referBtnText: { fontSize: 12, fontWeight: '800', color: '#FFFFFF' },
 });
