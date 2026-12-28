@@ -51,7 +51,7 @@ export default function ProfileScreen() {
     if (key === 'localAndHubOnly') setLocalAndHubOnly(val);
     if (key === 'onMyWayToHome') setOnMyWayToHome(val);
     try {
-      await api.post('/riders/shift', { userId: riderUid, [key]: val });
+      await api.post('/rider/shift', { userId: riderUid, [key]: val });
       await updateUser({ riderDetails: { ...(user?.riderDetails || {}), [key]: val } });
     } catch {}
   };

@@ -32,7 +32,7 @@ export default function ProfileScreen() {
       })
       .catch(() => {});
 
-    api.get('/support/queries')
+    api.get('/support/faqs')
       .then((res) => {
         if (res.data?.success && Array.isArray(res.data.data)) {
           setFaqs(res.data.data);

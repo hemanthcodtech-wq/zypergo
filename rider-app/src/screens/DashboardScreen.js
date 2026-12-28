@@ -98,7 +98,7 @@ export default function DashboardScreen({ onRequestBackgroundDisclosure }) {
 
     setIsOnline(nextVal);
     try {
-      await api.post('/riders/shift', { userId: riderUid, isOnline: nextVal, isOnShift: nextVal });
+      await api.post('/rider/shift', { userId: riderUid, isOnline: nextVal, isOnShift: nextVal });
       await updateUser({
         riderDetails: { ...(user?.riderDetails || {}), isOnline: nextVal, isOnShift: nextVal },
       });

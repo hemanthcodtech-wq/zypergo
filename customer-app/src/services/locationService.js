@@ -3,13 +3,6 @@ import api from './api';
 
 export async function reverseGeocode(lat, lng) {
   try {
-    const res = await api.get('/location/reverse', { params: { lat, lng } });
-    if (res.data?.success && res.data?.data) {
-      return res.data.data;
-    }
-  } catch {}
-
-  try {
     const r = await fetch(
       `https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lng}&addressdetails=1`,
       { headers: { 'User-Agent': 'ZyperGoCustomerApp/1.0' } }
@@ -32,13 +25,6 @@ export async function reverseGeocode(lat, lng) {
 
 export async function searchPlaces(query) {
   if (!query || query.trim().length < 2) return [];
-  try {
-    const res = await api.get('/location/search', { params: { q: query.trim() } });
-    if (res.data?.success && Array.isArray(res.data?.data)) {
-      return res.data.data;
-    }
-  } catch {}
-
   try {
     const r = await fetch(
       `https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(query.trim())}&countrycodes=in&limit=6`,

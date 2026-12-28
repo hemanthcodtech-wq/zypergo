@@ -23,6 +23,11 @@
     },
     "android": {
       "package": "com.zypergo.customer",
+      "config": {
+        "googleMaps": {
+          "apiKey": "AIzaSyC6rEOoYoGpWqOFzSNcWNqjtthNOznD2_k"
+        }
+      },
       "adaptiveIcon": {
         "backgroundColor": "#FFFFFF",
         "foregroundImage": "./assets/android-icon-foreground.png",

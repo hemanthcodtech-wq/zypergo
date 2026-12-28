@@ -14,6 +14,7 @@ import MapView, { Marker } from 'react-native-maps';
 import * as Location from 'expo-location';
 import { Ionicons } from '@expo/vector-icons';
 import api from '../services/api';
+import LocationDisclosureModal from '../components/LocationDisclosureModal';
 import { useAuth } from '../context/AuthContext';
 import { getSavedLocation, setSavedLocation } from '../services/customerCache';
 import {
@@ -67,6 +68,14 @@ export default function BookingScreen({ initialServiceType = 'Intracity', onClos
   const [searchQuery, setSearchQuery] = useState('');
   const [searchResults, setSearchResults] = useState([]);
   const [resolvingAddr, setResolvingAddr] = useState(false);
+  const [showInlineDisclosure, setShowInlineDisclosure] = useState(false);
+  const inlineDisclosureResolveRef = React.useRef(null);
+
+  const requestInlineDisclosure = () =>
+    new Promise((resolve) => {
+      inlineDisclosureResolveRef.current = resolve;
+      setShowInlineDisclosure(true);
+    });
 
   useEffect(() => {
     getSavedLocation().then((loc) => {
@@ -134,7 +143,7 @@ export default function BookingScreen({ initialServiceType = 'Intracity', onClos
   const handleLocateInPicker = async () => {
     let granted = await checkForegroundLocationGranted();
     if (!granted) {
-      const accepted = await onRequestLocationDisclosure?.();
+      const accepted = await requestInlineDisclosure();
       if (!accepted) return;
       const res = await Location.requestForegroundPermissionsAsync();
       granted = res.status === 'granted';
@@ -483,6 +492,25 @@ export default function BookingScreen({ initialServiceType = 'Intracity', onClos
               <Text style={styles.primaryBtnText}>Confirm Location</Text>
             </TouchableOpacity>
           </View>
+
+          <LocationDisclosureModal
+            visible={showInlineDisclosure}
+            inlineOverlay={true}
+            onAccept={() => {
+              setShowInlineDisclosure(false);
+              if (inlineDisclosureResolveRef.current) {
+                inlineDisclosureResolveRef.current(true);
+                inlineDisclosureResolveRef.current = null;
+              }
+            }}
+            onDecline={() => {
+              setShowInlineDisclosure(false);
+              if (inlineDisclosureResolveRef.current) {
+                inlineDisclosureResolveRef.current(false);
+                inlineDisclosureResolveRef.current = null;
+              }
+            }}
+          />
         </View>
       </Modal>
     </View>
