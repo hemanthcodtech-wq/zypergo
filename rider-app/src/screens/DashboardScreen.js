@@ -12,7 +12,10 @@ import {
   RefreshControl,
   Modal,
   TextInput,
+  Vibration,
 } from 'react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { Audio } from 'expo-av';
 import { io } from 'socket.io-client';
 import * as Location from 'expo-location';
 import { Ionicons } from '@expo/vector-icons';
@@ -23,19 +26,27 @@ import {
   stopBackgroundLocationTracking,
 } from '../services/backgroundLocationService';
 
+const BUZZER_ASSET = require('../../assets/order_buzzer.wav');
+
 export default function DashboardScreen({ onRequestBackgroundDisclosure }) {
   const { user, updateUser } = useAuth();
   const riderUid = user?._id || user?.id;
   const isHelper = user?.riderDetails?.partnerMode === 'Helper';
 
   const [isOnline, setIsOnline] = useState(Boolean(user?.riderDetails?.isOnline));
+  const [dashboardMode, setDashboardMode] = useState('instant'); // 'instant' | 'scheduled'
   const [availableJobs, setAvailableJobs] = useState([]);
+  const [scheduledJobs, setScheduledJobs] = useState([]);
+  const [rejectedIds, setRejectedIds] = useState([]);
   const [activeJob, setActiveJob] = useState(null);
   const [refreshing, setRefreshing] = useState(false);
   const [otpModal, setOtpModal] = useState({ visible: false, targetStatus: '' });
   const [otpInput, setOtpInput] = useState('');
   const [submittingStatus, setSubmittingStatus] = useState(false);
+  const [buzzerPlaying, setBuzzerPlaying] = useState(false);
+  const [mutedJobIds, setMutedJobIds] = useState({});
 
+  const soundRef = useRef(null);
   const pulseAnim = useRef(new Animated.Value(0.6)).current;
   const radar1 = useRef(new Animated.Value(0)).current;
   const radar2 = useRef(new Animated.Value(0)).current;
@@ -66,16 +77,87 @@ export default function DashboardScreen({ onRequestBackgroundDisclosure }) {
     };
   }, []);
 
+  // Load rejected orders list from AsyncStorage
+  useEffect(() => {
+    if (!riderUid) return;
+    AsyncStorage.getItem(`zypergo_rejected_orders_${riderUid}`)
+      .then((raw) => {
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (Array.isArray(parsed)) {
+            setRejectedIds(parsed.map((item) => String(item._id || item.id)));
+          }
+        }
+      })
+      .catch(() => {});
+  }, [riderUid]);
+
+  const stopBuzzer = async () => {
+    try {
+      Vibration.cancel();
+    } catch {}
+    setBuzzerPlaying(false);
+    if (soundRef.current) {
+      try {
+        await soundRef.current.stopAsync();
+        await soundRef.current.unloadAsync();
+      } catch {}
+      soundRef.current = null;
+    }
+  };
+
+  const startBuzzer = async () => {
+    if (soundRef.current) return;
+    try {
+      await Audio.setAudioModeAsync({
+        playsInSilentModeIOS: true,
+        staysActiveInBackground: false,
+        shouldDuckAndroid: false,
+      });
+      const { sound } = await Audio.Sound.createAsync(BUZZER_ASSET, {
+        shouldPlay: true,
+        isLooping: true,
+        volume: 1.0,
+      });
+      soundRef.current = sound;
+      setBuzzerPlaying(true);
+      try {
+        Vibration.vibrate([0, 600, 300, 600], true);
+      } catch {}
+    } catch {}
+  };
+
+  // Automatically play/stop buzzer when new unmuted jobs arrive
+  useEffect(() => {
+    const unmutedJobs = availableJobs.filter(
+      (j) => !rejectedIds.includes(String(j._id)) && !mutedJobIds[String(j._id)]
+    );
+    if (isOnline && !activeJob && unmutedJobs.length > 0) {
+      startBuzzer();
+    } else {
+      stopBuzzer();
+    }
+    return () => {};
+  }, [isOnline, activeJob, availableJobs, rejectedIds, mutedJobIds]);
+
+  // Cleanup buzzer on unmount
+  useEffect(() => {
+    return () => {
+      stopBuzzer();
+    };
+  }, []);
+
   const fetchJobs = async () => {
     if (!riderUid) return;
     try {
-      const [allRes, availRes] = await Promise.all([
+      const [allRes, availRes, schedRes] = await Promise.allSettled([
         api.get('/admin/bookings'),
         api.get('/rider/jobs', { params: { userId: riderUid } }),
+        api.get('/rider/scheduled-jobs', { params: { userId: riderUid } }),
       ]);
 
-      if (allRes.data?.success && Array.isArray(allRes.data.data)) {
-        const active = allRes.data.data.find((b) => {
+      if (allRes.status === 'fulfilled' && allRes.value?.data?.success && Array.isArray(allRes.value.data.data)) {
+        const active = allRes.value.data.data.find((b) => {
           const isMine =
             String(b.assignedRider?._id || b.assignedRider || '') === String(riderUid) ||
             String(b.currentRider?._id || b.currentRider || '') === String(riderUid);
@@ -87,8 +169,12 @@ export default function DashboardScreen({ onRequestBackgroundDisclosure }) {
         setActiveJob(active || null);
       }
 
-      if (availRes.data?.success && Array.isArray(availRes.data.data)) {
-        setAvailableJobs(availRes.data.data);
+      if (availRes.status === 'fulfilled' && availRes.value?.data?.success && Array.isArray(availRes.value.data.data)) {
+        setAvailableJobs(availRes.value.data.data);
+      }
+
+      if (schedRes.status === 'fulfilled' && schedRes.value?.data?.success && Array.isArray(schedRes.value.data.data)) {
+        setScheduledJobs(schedRes.value.data.data);
       }
     } catch {}
   };
@@ -106,7 +192,6 @@ export default function DashboardScreen({ onRequestBackgroundDisclosure }) {
     socket.on('booking_accepted_by_other', fetchJobs);
     socket.on('booking_cancelled', fetchJobs);
 
-    // Broadcast live Captain GPS to backend when online so Customer Home map shows nearby vehicles
     const pushGps = async () => {
       if (!isOnline || !riderUid) return;
       try {
@@ -139,6 +224,7 @@ export default function DashboardScreen({ onRequestBackgroundDisclosure }) {
       startBackgroundLocationTracking(activeJob ? [activeJob._id] : []);
     } else {
       stopBackgroundLocationTracking();
+      stopBuzzer();
     }
 
     setIsOnline(nextVal);
@@ -152,18 +238,58 @@ export default function DashboardScreen({ onRequestBackgroundDisclosure }) {
   };
 
   const handleAcceptJob = async (job) => {
+    await stopBuzzer();
     try {
       const res = await api.post(`/rider/jobs/${job._id}/accept`, {
         userId: riderUid,
         riderId: riderUid,
       });
       if (res.data?.success) {
+        Alert.alert('Order Accepted!', `Navigate to pickup for #${job.trackingId || ''}`);
         await fetchJobs();
       } else {
         Alert.alert('Unavailable', res.data?.error || 'Order already accepted.');
       }
     } catch (err) {
       Alert.alert('Error', err.response?.data?.error || 'Could not accept order.');
+    }
+  };
+
+  const handleRejectJob = async (job) => {
+    await stopBuzzer();
+    const idStr = String(job._id);
+    const updatedIds = [...new Set([...rejectedIds, idStr])];
+    setRejectedIds(updatedIds);
+    try {
+      const key = `zypergo_rejected_orders_${riderUid}`;
+      const raw = await AsyncStorage.getItem(key);
+      const list = raw ? JSON.parse(raw) : [];
+      if (!list.some((item) => String(item._id) === idStr)) {
+        list.unshift({
+          ...job,
+          rejectedAt: new Date().toISOString(),
+          status: 'Rejected',
+        });
+        await AsyncStorage.setItem(key, JSON.stringify(list.slice(0, 50)));
+      }
+    } catch {}
+  };
+
+  const handleReserveScheduled = async (job) => {
+    try {
+      const res = await api.post(`/rider/jobs/${job._id}/reserve-scheduled`, {
+        userId: riderUid,
+        riderId: riderUid,
+      });
+      if (res.data?.success) {
+        Alert.alert('Mission Reserved!', `Scheduled order #${job.trackingId} is assigned to you.`);
+        await fetchJobs();
+        setDashboardMode('instant');
+      } else {
+        Alert.alert('Unavailable', res.data?.error || 'Could not reserve scheduled order.');
+      }
+    } catch (err) {
+      Alert.alert('Error', err.response?.data?.error || 'Failed to reserve scheduled order.');
     }
   };
 
@@ -175,9 +301,7 @@ export default function DashboardScreen({ onRequestBackgroundDisclosure }) {
         status: nextStatus,
         userId: riderUid,
       };
-      if (otpCode) {
-        payload.otp = otpCode.trim();
-      }
+      if (otpCode) payload.otp = otpCode.trim();
       if (nextStatus === 'Picked Up' || nextStatus === 'Delivered') {
         payload.photoUrl = 'https://zypergo.com/images/default-delivery.png';
         try {
@@ -230,6 +354,17 @@ export default function DashboardScreen({ onRequestBackgroundDisclosure }) {
     }
   };
 
+  const handleCancelActiveJob = () => {
+    Alert.alert('Cancel Mission', 'Are you sure you want to cancel this assigned order?', [
+      { text: 'No', style: 'cancel' },
+      {
+        text: 'Yes, Cancel',
+        style: 'destructive',
+        onPress: () => handleAdvanceStatus('Cancelled'),
+      },
+    ]);
+  };
+
   const openGoogleMaps = async (loc) => {
     const lat = Number(loc?.lat);
     const lng = Number(loc?.lng);
@@ -253,6 +388,8 @@ export default function DashboardScreen({ onRequestBackgroundDisclosure }) {
     }
   };
 
+  const visibleJobs = availableJobs.filter((j) => !rejectedIds.includes(String(j._id)));
+
   const onRefresh = async () => {
     setRefreshing(true);
     await fetchJobs();
@@ -268,9 +405,12 @@ export default function DashboardScreen({ onRequestBackgroundDisclosure }) {
       {/* Online Duty Card */}
       <View style={styles.dutyCard}>
         <View style={{ flex: 1 }}>
-          <Text style={styles.dutyTitle}>{isOnline ? 'You are Online' : 'You are Offline'}</Text>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+            <View style={[styles.statusDot, { backgroundColor: isOnline ? '#10B981' : '#94A3B8' }]} />
+            <Text style={styles.dutyTitle}>{isOnline ? 'You are Online' : 'You are Offline'}</Text>
+          </View>
           <Text style={styles.dutySub}>
-            {isHelper ? 'Receiving Load & Unload requests' : 'Receiving nearby delivery orders'}
+            {isHelper ? 'Receiving Load & Unload requests' : 'Receiving nearby delivery orders with buzzer alert'}
           </Text>
         </View>
         <Switch
@@ -281,12 +421,37 @@ export default function DashboardScreen({ onRequestBackgroundDisclosure }) {
         />
       </View>
 
+      {/* Buzzer Active Banner */}
+      {buzzerPlaying && (
+        <View style={styles.buzzerBanner}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flex: 1 }}>
+            <Ionicons name="volume-high" size={20} color="#FFFFFF" />
+            <Text style={styles.buzzerBannerText}>New Order Alert! Buzzer Active</Text>
+          </View>
+          <TouchableOpacity
+            style={styles.muteBtn}
+            onPress={() => {
+              const map = { ...mutedJobIds };
+              visibleJobs.forEach((j) => {
+                map[String(j._id)] = true;
+              });
+              setMutedJobIds(map);
+              stopBuzzer();
+            }}
+          >
+            <Text style={styles.muteBtnText}>Mute</Text>
+          </TouchableOpacity>
+        </View>
+      )}
+
       {/* Active Mission */}
       {activeJob && (
         <View style={styles.activeCard}>
           <View style={styles.rowBetween}>
             <Text style={styles.activeBadge}>ACTIVE MISSION #{activeJob.trackingId}</Text>
-            <Text style={styles.activeStatus}>{activeJob.status}</Text>
+            <View style={styles.activeStatusPill}>
+              <Text style={styles.activeStatus}>{activeJob.status}</Text>
+            </View>
           </View>
 
           <Text style={styles.addrLabel}>PICKUP</Text>
@@ -373,72 +538,156 @@ export default function DashboardScreen({ onRequestBackgroundDisclosure }) {
               </TouchableOpacity>
             )}
           </View>
+
+          {['Rider Assigned', 'Rider On the Way'].includes(activeJob.status) && (
+            <TouchableOpacity style={styles.cancelMissionBtn} onPress={handleCancelActiveJob}>
+              <Text style={styles.cancelMissionText}>Cancel Job</Text>
+            </TouchableOpacity>
+          )}
+        </View>
+      )}
+
+      {/* Mode Switch: Instant vs Scheduled */}
+      {!isHelper && (
+        <View style={styles.modeTabs}>
+          <TouchableOpacity
+            style={[styles.modeTab, dashboardMode === 'instant' && styles.modeTabActive]}
+            onPress={() => setDashboardMode('instant')}
+          >
+            <Ionicons name="flash" size={14} color={dashboardMode === 'instant' ? '#FFFFFF' : '#64748B'} />
+            <Text style={[styles.modeTabText, dashboardMode === 'instant' && styles.modeTabTextActive]}>
+              Instant Orders ({visibleJobs.length})
+            </Text>
+          </TouchableOpacity>
+          <TouchableOpacity
+            style={[styles.modeTab, dashboardMode === 'scheduled' && styles.modeTabActive]}
+            onPress={() => setDashboardMode('scheduled')}
+          >
+            <Ionicons name="calendar" size={14} color={dashboardMode === 'scheduled' ? '#FFFFFF' : '#64748B'} />
+            <Text style={[styles.modeTabText, dashboardMode === 'scheduled' && styles.modeTabTextActive]}>
+              Scheduled ({scheduledJobs.length})
+            </Text>
+          </TouchableOpacity>
         </View>
       )}
 
       {/* Available Orders Queue */}
-      <Text style={styles.sectionTitle}>
-        {isHelper ? 'Load & Unload Queue' : 'Available Orders Nearby'}
-      </Text>
+      {dashboardMode === 'instant' ? (
+        <>
+          <Text style={styles.sectionTitle}>
+            {isHelper ? 'Load & Unload Queue' : 'Available Orders Nearby'}
+          </Text>
 
-      {availableJobs.length === 0 ? (
-        <View style={styles.searchingCard}>
-          <View style={styles.radarWrap}>
-            {isOnline && (
-              <>
-                <Animated.View
-                  style={[
-                    styles.radarRing,
-                    {
-                      opacity: radar1.interpolate({ inputRange: [0, 1], outputRange: [0.65, 0] }),
-                      transform: [{ scale: radar1.interpolate({ inputRange: [0, 1], outputRange: [0.7, 2.1] }) }],
-                    },
-                  ]}
-                />
-                <Animated.View
-                  style={[
-                    styles.radarRing,
-                    {
-                      opacity: radar2.interpolate({ inputRange: [0, 1], outputRange: [0.65, 0] }),
-                      transform: [{ scale: radar2.interpolate({ inputRange: [0, 1], outputRange: [0.7, 2.1] }) }],
-                    },
-                  ]}
-                />
-              </>
-            )}
-            <Animated.View style={[styles.pulseCircle, { opacity: isOnline ? pulseAnim : 0.5 }]}>
-              <Ionicons name={isOnline ? 'radio' : 'moon-outline'} size={28} color={isOnline ? '#EA580C' : '#64748B'} />
-            </Animated.View>
-          </View>
-          <Text style={styles.searchingTitle}>
-            {isOnline ? 'Searching for job orders...' : 'You are currently Offline'}
-          </Text>
-          <Text style={styles.searchingSub}>
-            {isOnline
-              ? 'Scanning nearby pickup points. New requests will appear here automatically.'
-              : 'Turn on the Online toggle above to start receiving nearby delivery requests.'}
-          </Text>
-        </View>
-      ) : (
-        availableJobs.map((job) => (
-          <View key={job._id} style={styles.jobCard}>
-            <View style={styles.rowBetween}>
-              <Text style={styles.jobId}>#{job.trackingId}</Text>
-              <Text style={styles.jobPayout}>
-                ₹{job.pricing?.riderPayout || job.pricing?.total || 0}
+          {visibleJobs.length === 0 ? (
+            <View style={styles.searchingCard}>
+              <View style={styles.radarWrap}>
+                {isOnline && (
+                  <>
+                    <Animated.View
+                      style={[
+                        styles.radarRing,
+                        {
+                          opacity: radar1.interpolate({ inputRange: [0, 1], outputRange: [0.65, 0] }),
+                          transform: [{ scale: radar1.interpolate({ inputRange: [0, 1], outputRange: [0.7, 2.1] }) }],
+                        },
+                      ]}
+                    />
+                    <Animated.View
+                      style={[
+                        styles.radarRing,
+                        {
+                          opacity: radar2.interpolate({ inputRange: [0, 1], outputRange: [0.65, 0] }),
+                          transform: [{ scale: radar2.interpolate({ inputRange: [0, 1], outputRange: [0.7, 2.1] }) }],
+                        },
+                      ]}
+                    />
+                  </>
+                )}
+                <Animated.View style={[styles.pulseCircle, { opacity: isOnline ? pulseAnim : 0.5 }]}>
+                  <Ionicons name={isOnline ? 'radio' : 'moon-outline'} size={28} color={isOnline ? '#EA580C' : '#64748B'} />
+                </Animated.View>
+              </View>
+              <Text style={styles.searchingTitle}>
+                {isOnline ? 'Searching for job orders...' : 'You are currently Offline'}
+              </Text>
+              <Text style={styles.searchingSub}>
+                {isOnline
+                  ? 'Scanning nearby pickup points. You will hear a buzzer alert when a new order arrives.'
+                  : 'Turn on the Online toggle above to start receiving nearby delivery requests.'}
               </Text>
             </View>
-            <Text style={styles.jobAddr} numberOfLines={2}>
-              Pickup: {job.pickupLocation?.address}
-            </Text>
-            <Text style={styles.jobAddr} numberOfLines={2}>
-              Drop: {job.dropLocation?.address}
-            </Text>
-            <TouchableOpacity style={styles.acceptBtn} onPress={() => handleAcceptJob(job)}>
-              <Text style={styles.acceptText}>Accept Order</Text>
-            </TouchableOpacity>
-          </View>
-        ))
+          ) : (
+            visibleJobs.map((job) => (
+              <View key={job._id} style={styles.jobCard}>
+                <View style={styles.rowBetween}>
+                  <Text style={styles.jobId}>#{job.trackingId}</Text>
+                  <Text style={styles.jobPayout}>
+                    ₹{job.pricing?.riderPayout || job.pricing?.total || 0}
+                  </Text>
+                </View>
+                <View style={styles.jobMetaRow}>
+                  <Text style={styles.jobMetaPill}>{job.vehicleType || job.metadata?.vehicleType || 'Vehicle'}</Text>
+                  {!!(job.distanceKm || job.metadata?.distanceKm) && (
+                    <Text style={styles.jobMetaPill}>
+                      {job.distanceKm || job.metadata?.distanceKm} km
+                    </Text>
+                  )}
+                  <Text style={styles.jobMetaPill}>
+                    {job.packageDetails?.weight || 1} kg • {job.packageDetails?.category || 'Parcel'}
+                  </Text>
+                </View>
+                <Text style={styles.jobAddr} numberOfLines={2}>
+                  <Text style={{ fontWeight: '900', color: '#16A34A' }}>PICKUP: </Text>
+                  {job.pickupLocation?.address}
+                </Text>
+                <Text style={styles.jobAddr} numberOfLines={2}>
+                  <Text style={{ fontWeight: '900', color: '#DC2626' }}>DROP: </Text>
+                  {job.dropLocation?.address}
+                </Text>
+                <View style={styles.jobBtnRow}>
+                  <TouchableOpacity style={styles.rejectBtn} onPress={() => handleRejectJob(job)}>
+                    <Text style={styles.rejectText}>REJECT</Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity style={styles.acceptBtn} onPress={() => handleAcceptJob(job)}>
+                    <Ionicons name="checkmark-circle" size={16} color="#FFFFFF" />
+                    <Text style={styles.acceptText}>ACCEPT ORDER</Text>
+                  </TouchableOpacity>
+                </View>
+              </View>
+            ))
+          )}
+        </>
+      ) : (
+        <>
+          <Text style={styles.sectionTitle}>Scheduled Missions</Text>
+          {scheduledJobs.length === 0 ? (
+            <View style={styles.searchingCard}>
+              <Ionicons name="calendar-outline" size={32} color="#94A3B8" style={{ marginBottom: 8 }} />
+              <Text style={styles.searchingTitle}>No scheduled missions</Text>
+              <Text style={styles.searchingSub}>Upcoming scheduled pickups will appear here.</Text>
+            </View>
+          ) : (
+            scheduledJobs.map((job) => (
+              <View key={job._id} style={styles.jobCard}>
+                <View style={styles.rowBetween}>
+                  <Text style={styles.jobId}>#{job.trackingId}</Text>
+                  <Text style={styles.jobPayout}>
+                    ₹{job.pricing?.riderPayout || job.pricing?.total || 0}
+                  </Text>
+                </View>
+                <Text style={styles.jobAddr} numberOfLines={2}>
+                  Pickup: {job.pickupLocation?.address}
+                </Text>
+                <Text style={styles.jobAddr} numberOfLines={2}>
+                  Drop: {job.dropLocation?.address}
+                </Text>
+                <TouchableOpacity style={[styles.acceptBtn, { marginTop: 10 }]} onPress={() => handleReserveScheduled(job)}>
+                  <Text style={styles.acceptText}>RESERVE MISSION</Text>
+                </TouchableOpacity>
+              </View>
+            ))
+          )}
+        </>
       )}
 
       {/* Pickup / Delivery OTP Modal */}
@@ -508,19 +757,33 @@ const styles = StyleSheet.create({
     padding: 16,
     borderWidth: 1,
     borderColor: '#E2E8F0',
-    marginBottom: 16,
+    marginBottom: 14,
   },
+  statusDot: { width: 9, height: 9, borderRadius: 5 },
   dutyTitle: { fontSize: 16, fontWeight: '900', color: '#0F172A' },
   dutySub: { fontSize: 12, fontWeight: '600', color: '#64748B', marginTop: 2 },
+  buzzerBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#EA580C',
+    borderRadius: 14,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    marginBottom: 14,
+  },
+  buzzerBannerText: { color: '#FFFFFF', fontSize: 12.5, fontWeight: '900' },
+  muteBtn: { backgroundColor: '#FFFFFF', paddingHorizontal: 12, paddingVertical: 5, borderRadius: 99 },
+  muteBtnText: { color: '#EA580C', fontSize: 11.5, fontWeight: '900' },
   activeCard: {
     backgroundColor: '#0F172A',
     borderRadius: 20,
     padding: 16,
-    marginBottom: 18,
+    marginBottom: 16,
   },
   rowBetween: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   activeBadge: { fontSize: 11, fontWeight: '900', color: '#38BDF8' },
-  activeStatus: { fontSize: 11, fontWeight: '800', color: '#FACC15' },
+  activeStatusPill: { backgroundColor: 'rgba(250, 204, 21, 0.18)', paddingHorizontal: 8, paddingVertical: 3, borderRadius: 99 },
+  activeStatus: { fontSize: 10.5, fontWeight: '900', color: '#FACC15' },
   addrLabel: { fontSize: 10, fontWeight: '800', color: '#94A3B8', marginTop: 10 },
   addrVal: { fontSize: 13, fontWeight: '700', color: '#FFFFFF', marginTop: 2 },
   actionRow: { flexDirection: 'row', gap: 10, marginTop: 14 },
@@ -544,6 +807,28 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   nextBtnText: { color: '#FFFFFF', fontSize: 12, fontWeight: '900' },
+  cancelMissionBtn: { alignSelf: 'center', marginTop: 10, paddingHorizontal: 14, paddingVertical: 6 },
+  cancelMissionText: { color: '#F87171', fontSize: 11.5, fontWeight: '800' },
+  modeTabs: {
+    flexDirection: 'row',
+    backgroundColor: '#E2E8F0',
+    borderRadius: 12,
+    padding: 4,
+    marginBottom: 14,
+    gap: 4,
+  },
+  modeTab: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    paddingVertical: 9,
+    borderRadius: 9,
+  },
+  modeTabActive: { backgroundColor: '#006D77' },
+  modeTabText: { fontSize: 12, fontWeight: '800', color: '#475569' },
+  modeTabTextActive: { color: '#FFFFFF' },
   sectionTitle: { fontSize: 15, fontWeight: '900', color: '#0F172A', marginBottom: 10 },
   searchingCard: {
     backgroundColor: '#FFFFFF',
@@ -553,6 +838,22 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: '#FED7AA',
   },
+  radarWrap: {
+    width: 110,
+    height: 110,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 8,
+  },
+  radarRing: {
+    position: 'absolute',
+    width: 64,
+    height: 64,
+    borderRadius: 32,
+    borderWidth: 2.5,
+    borderColor: '#FB923C',
+    backgroundColor: 'rgba(251, 146, 60, 0.14)',
+  },
   pulseCircle: {
     width: 64,
     height: 64,
@@ -560,7 +861,6 @@ const styles = StyleSheet.create({
     backgroundColor: '#FFF7ED',
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: 12,
   },
   searchingTitle: { fontSize: 15, fontWeight: '900', color: '#0F172A' },
   searchingSub: { fontSize: 12, fontWeight: '600', color: '#64748B', marginTop: 4, textAlign: 'center' },
@@ -568,21 +868,46 @@ const styles = StyleSheet.create({
     backgroundColor: '#FFFFFF',
     borderRadius: 16,
     padding: 14,
-    marginBottom: 10,
-    borderWidth: 1,
-    borderColor: '#E2E8F0',
+    marginBottom: 12,
+    borderWidth: 1.5,
+    borderColor: '#FDBA74',
   },
-  jobId: { fontSize: 13, fontWeight: '900', color: '#0F172A' },
-  jobPayout: { fontSize: 16, fontWeight: '900', color: '#16A34A' },
+  jobId: { fontSize: 13.5, fontWeight: '900', color: '#0F172A' },
+  jobPayout: { fontSize: 18, fontWeight: '900', color: '#16A34A' },
+  jobMetaRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 6, marginBottom: 6 },
+  jobMetaPill: {
+    fontSize: 10.5,
+    fontWeight: '800',
+    color: '#334155',
+    backgroundColor: '#F1F5F9',
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 6,
+  },
   jobAddr: { fontSize: 12, fontWeight: '600', color: '#475569', marginTop: 4 },
+  jobBtnRow: { flexDirection: 'row', gap: 10, marginTop: 12 },
+  rejectBtn: {
+    flex: 0.42,
+    backgroundColor: '#FEF2F2',
+    borderWidth: 1,
+    borderColor: '#FECACA',
+    borderRadius: 12,
+    paddingVertical: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  rejectText: { color: '#DC2626', fontSize: 12.5, fontWeight: '900' },
   acceptBtn: {
-    marginTop: 12,
+    flex: 1,
+    flexDirection: 'row',
+    gap: 6,
     backgroundColor: '#006D77',
     borderRadius: 12,
     paddingVertical: 12,
     alignItems: 'center',
+    justifyContent: 'center',
   },
-  acceptText: { color: '#FFFFFF', fontSize: 13, fontWeight: '900' },
+  acceptText: { color: '#FFFFFF', fontSize: 12.5, fontWeight: '900' },
   metaStrip: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -614,33 +939,13 @@ const styles = StyleSheet.create({
     marginTop: 12,
   },
   payConfirmText: { fontSize: 12.5, fontWeight: '900', color: '#0F172A' },
-  radarWrap: {
-    width: 110,
-    height: 110,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: 8,
-  },
-  radarRing: {
-    position: 'absolute',
-    width: 64,
-    height: 64,
-    borderRadius: 32,
-    borderWidth: 2.5,
-    borderColor: '#FB923C',
-    backgroundColor: 'rgba(251, 146, 60, 0.14)',
-  },
   modalBackdrop: {
     flex: 1,
     backgroundColor: 'rgba(15, 23, 42, 0.6)',
     justifyContent: 'center',
     padding: 20,
   },
-  modalCard: {
-    backgroundColor: '#FFFFFF',
-    borderRadius: 20,
-    padding: 20,
-  },
+  modalCard: { backgroundColor: '#FFFFFF', borderRadius: 20, padding: 20 },
   modalTitle: { fontSize: 17, fontWeight: '900', color: '#0F172A' },
   modalSub: { fontSize: 12.5, fontWeight: '600', color: '#64748B', marginTop: 4, marginBottom: 14 },
   otpInput: {

@@ -9,11 +9,15 @@ import {
   Switch,
   Linking,
   Alert,
+  Vibration,
 } from 'react-native';
+import { Audio } from 'expo-av';
 import * as ImagePicker from 'expo-image-picker';
 import { Ionicons } from '@expo/vector-icons';
 import api, { getImageUrl } from '../services/api';
 import { useAuth } from '../context/AuthContext';
+
+const BUZZER_ASSET = require('../../assets/order_buzzer.wav');
 
 export default function ProfileScreen() {
   const { user, updateUser, refreshProfile, logout } = useAuth();
@@ -21,6 +25,7 @@ export default function ProfileScreen() {
   const isHelper = user?.riderDetails?.partnerMode === 'Helper';
   const [localAndHubOnly, setLocalAndHubOnly] = useState(Boolean(user?.riderDetails?.localAndHubOnly));
   const [onMyWayToHome, setOnMyWayToHome] = useState(Boolean(user?.riderDetails?.onMyWayToHome));
+  const [testingSound, setTestingSound] = useState(false);
 
   useEffect(() => {
     refreshProfile();
@@ -56,10 +61,33 @@ export default function ProfileScreen() {
     } catch {}
   };
 
+  const handleTestBuzzer = async () => {
+    if (testingSound) return;
+    setTestingSound(true);
+    try {
+      await Audio.setAudioModeAsync({ playsInSilentModeIOS: true });
+      const { sound } = await Audio.Sound.createAsync(BUZZER_ASSET, { shouldPlay: true, volume: 1.0 });
+      try { Vibration.vibrate([0, 400, 200, 400]); } catch {}
+      setTimeout(async () => {
+        try {
+          await sound.stopAsync();
+          await sound.unloadAsync();
+        } catch {}
+        setTestingSound(false);
+      }, 2500);
+    } catch {
+      setTestingSound(false);
+      Alert.alert('Sound Error', 'Could not play buzzer test sound.');
+    }
+  };
+
   const photoSrc = getImageUrl(user?.photoUrl);
+  const rd = user?.riderDetails || {};
+  const bank = rd.bankDetails || {};
 
   return (
     <ScrollView style={styles.container} contentContainerStyle={styles.content}>
+      {/* Profile Hero */}
       <View style={styles.card}>
         <TouchableOpacity onPress={handlePickPhoto} style={styles.avatarWrap}>
           {photoSrc ? (
@@ -69,16 +97,70 @@ export default function ProfileScreen() {
               <Text style={styles.avatarInitial}>{(user?.name || 'P').charAt(0).toUpperCase()}</Text>
             </View>
           )}
+          <View style={styles.camBadge}>
+            <Ionicons name="camera" size={11} color="#FFFFFF" />
+          </View>
         </TouchableOpacity>
         <View style={{ flex: 1 }}>
           <Text style={styles.name}>{user?.name || 'Partner'}</Text>
           <Text style={styles.meta}>{user?.phone || ''}</Text>
-          <Text style={styles.roleBadge}>
-            {isHelper ? `Helper • ${user?.riderDetails?.helperWorkType || 'Load & Unload'}` : user?.riderDetails?.vehicleType || 'Captain'}
-          </Text>
+          {!!user?.email && <Text style={styles.meta}>{user.email}</Text>}
+          <View style={{ flexDirection: 'row', gap: 6, marginTop: 6 }}>
+            <Text style={styles.roleBadge}>
+              {isHelper ? `Helper • ${rd.helperWorkType || 'Load & Unload'}` : rd.vehicleType || 'Captain'}
+            </Text>
+            <Text style={[styles.roleBadge, { backgroundColor: '#DCFCE7', color: '#15803D' }]}>
+              {rd.approvalStatus || 'Approved'}
+            </Text>
+          </View>
         </View>
       </View>
 
+      {/* Vehicle & Documents Info */}
+      <View style={styles.cardCol}>
+        <Text style={styles.sectionTitle}>{isHelper ? 'Partner Details' : 'Vehicle & Documents'}</Text>
+        <View style={styles.infoRow}>
+          <Text style={styles.infoLabel}>Mode</Text>
+          <Text style={styles.infoVal}>{isHelper ? 'Helper / Loader' : 'Captain (Delivery Partner)'}</Text>
+        </View>
+        {!isHelper && (
+          <>
+            <View style={styles.infoRow}>
+              <Text style={styles.infoLabel}>Vehicle Type</Text>
+              <Text style={styles.infoVal}>{rd.vehicleType || '—'}</Text>
+            </View>
+            <View style={styles.infoRow}>
+              <Text style={styles.infoLabel}>Vehicle Number</Text>
+              <Text style={styles.infoVal}>{rd.vehicleNumber || '—'}</Text>
+            </View>
+            <View style={styles.infoRow}>
+              <Text style={styles.infoLabel}>License Number</Text>
+              <Text style={styles.infoVal}>{rd.drivingLicenseNumber || rd.licenseNumber || '—'}</Text>
+            </View>
+          </>
+        )}
+      </View>
+
+      {/* Saved Bank / UPI */}
+      <View style={styles.cardCol}>
+        <Text style={styles.sectionTitle}>Bank & UPI Details</Text>
+        <View style={styles.infoRow}>
+          <Text style={styles.infoLabel}>UPI ID</Text>
+          <Text style={styles.infoVal}>{bank.upiId || 'Not added'}</Text>
+        </View>
+        <View style={styles.infoRow}>
+          <Text style={styles.infoLabel}>Bank Account</Text>
+          <Text style={styles.infoVal}>
+            {bank.accountNumber ? `••••${bank.accountNumber.slice(-4)}` : 'Not added'}
+          </Text>
+        </View>
+        <View style={styles.infoRow}>
+          <Text style={styles.infoLabel}>IFSC Code</Text>
+          <Text style={styles.infoVal}>{bank.ifscCode || '—'}</Text>
+        </View>
+      </View>
+
+      {/* Trip Preferences (Captains only, removed for Helpers) */}
       {!isHelper && (
         <View style={styles.cardCol}>
           <Text style={styles.sectionTitle}>Trip Preferences</Text>
@@ -93,6 +175,18 @@ export default function ProfileScreen() {
         </View>
       )}
 
+      {/* Buzzer Test */}
+      <View style={styles.cardCol}>
+        <Text style={styles.sectionTitle}>Order Alert Sound</Text>
+        <TouchableOpacity style={styles.buzzerBtn} onPress={handleTestBuzzer} disabled={testingSound}>
+          <Ionicons name="volume-high" size={18} color="#EA580C" />
+          <Text style={styles.buzzerBtnText}>
+            {testingSound ? 'Playing Buzzer Alert...' : 'Test Order Buzzer Sound'}
+          </Text>
+        </TouchableOpacity>
+      </View>
+
+      {/* Support & Help */}
       <View style={styles.cardCol}>
         <Text style={styles.sectionTitle}>Support & Help</Text>
         <TouchableOpacity
@@ -130,20 +224,42 @@ const styles = StyleSheet.create({
     borderColor: '#E2E8F0',
     marginBottom: 14,
   },
-  avatarWrap: {},
-  avatar: { width: 60, height: 60, borderRadius: 30 },
+  avatarWrap: { position: 'relative' },
+  avatar: { width: 62, height: 62, borderRadius: 31 },
   avatarPlaceholder: {
-    width: 60,
-    height: 60,
-    borderRadius: 30,
+    width: 62,
+    height: 62,
+    borderRadius: 31,
     backgroundColor: '#006D77',
     alignItems: 'center',
     justifyContent: 'center',
   },
   avatarInitial: { color: '#FFFFFF', fontSize: 22, fontWeight: '900' },
+  camBadge: {
+    position: 'absolute',
+    right: -2,
+    bottom: -2,
+    width: 22,
+    height: 22,
+    borderRadius: 11,
+    backgroundColor: '#006D77',
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 2,
+    borderColor: '#FFFFFF',
+  },
   name: { fontSize: 17, fontWeight: '900', color: '#0F172A' },
   meta: { fontSize: 12, fontWeight: '600', color: '#64748B', marginTop: 2 },
-  roleBadge: { fontSize: 11, fontWeight: '800', color: '#006D77', marginTop: 4 },
+  roleBadge: {
+    fontSize: 10.5,
+    fontWeight: '800',
+    color: '#006D77',
+    backgroundColor: '#CCFBF1',
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 99,
+    overflow: 'hidden',
+  },
   cardCol: {
     backgroundColor: '#FFFFFF',
     borderRadius: 18,
@@ -153,8 +269,29 @@ const styles = StyleSheet.create({
     marginBottom: 14,
   },
   sectionTitle: { fontSize: 14, fontWeight: '900', color: '#0F172A', marginBottom: 10 },
+  infoRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    paddingVertical: 7,
+    borderBottomWidth: 1,
+    borderBottomColor: '#F1F5F9',
+  },
+  infoLabel: { fontSize: 12.5, fontWeight: '700', color: '#64748B' },
+  infoVal: { fontSize: 12.5, fontWeight: '800', color: '#0F172A' },
   prefRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 8 },
   prefLabel: { fontSize: 13, fontWeight: '700', color: '#334155' },
+  buzzerBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    backgroundColor: '#FFF7ED',
+    borderWidth: 1,
+    borderColor: '#FED7AA',
+    borderRadius: 12,
+    paddingVertical: 12,
+  },
+  buzzerBtnText: { color: '#EA580C', fontSize: 13, fontWeight: '900' },
   emailBtn: {
     flexDirection: 'row',
     alignItems: 'center',
