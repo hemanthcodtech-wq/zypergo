@@ -11,6 +11,7 @@ import {
   Alert,
   Image,
   Switch,
+  Linking,
 } from 'react-native';
 import MapView, { Marker } from 'react-native-maps';
 import * as Location from 'expo-location';
@@ -339,19 +340,54 @@ export default function BookingScreen({ initialServiceType = null, onClose, onBo
   };
 
   const handlePickParcelPhoto = async (useCamera = false) => {
-    const perm = useCamera
-      ? await ImagePicker.requestCameraPermissionsAsync()
-      : await ImagePicker.requestMediaLibraryPermissionsAsync();
-    if (perm.status !== 'granted') {
-      Alert.alert('Permission Required', 'Allow camera/gallery access to attach parcel photo.');
-      return;
-    }
-    const res = useCamera
-      ? await ImagePicker.launchCameraAsync({ quality: 0.5, base64: true })
-      : await ImagePicker.launchImageLibraryAsync({ mediaTypes: ImagePicker.MediaTypeOptions.Images, quality: 0.5, base64: true });
-    if (!res.canceled && res.assets?.[0]) {
-      const a = res.assets[0];
-      setParcelImage(a.base64 ? `data:image/jpeg;base64,${a.base64}` : a.uri);
+    try {
+      const perm = useCamera
+        ? await ImagePicker.requestCameraPermissionsAsync()
+        : await ImagePicker.requestMediaLibraryPermissionsAsync();
+
+      if (perm.status !== 'granted') {
+        if (perm.canAskAgain === false) {
+          Alert.alert(
+            'Permission Required',
+            `Please enable ${useCamera ? 'Camera' : 'Gallery'} permission in App Settings to attach a parcel photo.`,
+            [
+              { text: 'Cancel', style: 'cancel' },
+              { text: 'Open Settings', onPress: () => Linking.openSettings().catch(() => {}) },
+            ]
+          );
+        } else {
+          Alert.alert(
+            'Permission Required',
+            `Allow ${useCamera ? 'camera' : 'gallery'} access to attach parcel photo.`
+          );
+        }
+        return;
+      }
+
+      const res = useCamera
+        ? await ImagePicker.launchCameraAsync({
+            mediaTypes: ImagePicker.MediaTypeOptions.Images,
+            cameraType: ImagePicker.CameraType.back,
+            allowsEditing: false,
+            quality: 0.5,
+            base64: true,
+          })
+        : await ImagePicker.launchImageLibraryAsync({
+            mediaTypes: ImagePicker.MediaTypeOptions.Images,
+            allowsEditing: false,
+            quality: 0.5,
+            base64: true,
+          });
+
+      if (!res.canceled && res.assets?.[0]) {
+        const a = res.assets[0];
+        setParcelImage(a.base64 ? `data:image/jpeg;base64,${a.base64}` : a.uri);
+      }
+    } catch (err) {
+      Alert.alert(
+        useCamera ? 'Camera Error' : 'Gallery Error',
+        err?.message || `Could not open ${useCamera ? 'camera' : 'gallery'}. Please try again or pick from Gallery.`
+      );
     }
   };
 
