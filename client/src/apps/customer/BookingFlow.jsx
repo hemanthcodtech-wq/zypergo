@@ -2591,6 +2591,7 @@ export default function BookingFlow() {
                   const calculatedFragileFee = (formData.fragile && serviceFees.fragileEnabled) ? serviceFees.fragileFee : 0;
                   const calculatedPackagingFee = (formData.securePackaging && serviceFees.packagingEnabled) ? serviceFees.securePackagingFee : 0;
                   const totalBookingAmount = estimatedFare + calculatedHelperFee + calculatedFragileFee + calculatedPackagingFee;
+                  const displayDistKm = roadDistanceKm || calcDistanceKm(pickupCoords, dropCoords);
 
                   return (
                     <div className="mt-5 bg-slate-50 border border-slate-200/90 rounded-2xl p-4 space-y-3">
@@ -2605,6 +2606,12 @@ export default function BookingFlow() {
                       </div>
 
                       <div className="space-y-2 text-xs">
+                        <div className="flex justify-between items-center text-slate-600">
+                          <span className="font-medium">Distance (Pickup → Drop):</span>
+                          <span className="font-black text-[#0052CC] bg-blue-50 border border-blue-200/70 px-2 py-0.5 rounded-full">
+                            {displayDistKm} km
+                          </span>
+                        </div>
                         <div className="flex justify-between items-center text-slate-600">
                           <span className="font-medium">Vehicle ({formData.vehicle || 'Standard'}):</span>
                           <span className="font-bold text-slate-900">₹{estimatedFare}</span>
@@ -2692,7 +2699,7 @@ export default function BookingFlow() {
                         <div className="flex justify-between items-center pt-2 border-t border-slate-200">
                           <div>
                             <span className="text-xs font-black text-slate-900 block">Total Amount</span>
-                            <span className="text-[10px] text-slate-500 font-medium">Inclusive of all taxes &amp; charges</span>
+                            <span className="text-[10px] text-slate-500 font-medium">{displayDistKm} km • Inclusive of all taxes &amp; charges</span>
                           </div>
                           <span className="text-xl font-black text-[#0052CC]">
                             ₹{useWallet && walletInfo.balance > 0 ? Math.max(0, totalBookingAmount - Math.min(walletInfo.balance, walletInfo.maxPerOrder, totalBookingAmount)) : totalBookingAmount}
