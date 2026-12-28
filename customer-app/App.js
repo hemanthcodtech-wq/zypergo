@@ -58,10 +58,11 @@ export default function App() {
   const [customUrlInput, setCustomUrlInput] = useState('');
   const [showLocationDisclosure, setShowLocationDisclosure] = useState(false);
 
-  // Crash-proof in-app searchable Contacts Picker Modal state
+  // Crash-proof full-screen Contacts Picker page state (instant 1-tap open + cached)
   const [showContactsModal, setShowContactsModal] = useState(false);
   const [contactsList, setContactsList] = useState([]);
   const [contactSearch, setContactSearch] = useState('');
+  const [loadingContacts, setLoadingContacts] = useState(false);
 
   const sendLocationResultToWebView = (granted) => {
     if (!webViewRef.current) return;
@@ -332,8 +333,21 @@ export default function App() {
       if (data?.type === 'PICK_CONTACT') {
         (async () => {
           try {
+            // Open the full-screen page immediately on 1st tap
+            setContactSearch('');
+            setShowContactsModal(true);
+
+            // If contacts are already loaded in memory, show them instantly (0ms)
+            if (contactsList.length > 0) {
+              setLoadingContacts(false);
+              return;
+            }
+
+            setLoadingContacts(true);
             const perm = await Contacts.requestPermissionsAsync();
             if (perm.status !== 'granted') {
+              setLoadingContacts(false);
+              setShowContactsModal(false);
               Alert.alert(
                 'Contacts Permission',
                 'Allow contacts permission to pick a recipient, or enter the name and number manually.'
@@ -357,14 +371,11 @@ export default function App() {
                 }
               }
             }
-            if (items.length === 0) {
-              Alert.alert('No Contacts', 'No contacts with phone numbers found on this device.');
-              return;
-            }
-            setContactSearch('');
             setContactsList(items);
-            setShowContactsModal(true);
+            setLoadingContacts(false);
           } catch (err) {
+            setLoadingContacts(false);
+            setShowContactsModal(false);
             Alert.alert('Contacts', 'Could not load contacts. You can type the name and number manually.');
           }
         })();
@@ -577,24 +588,44 @@ export default function App() {
         onDecline={handleDeclineCustomerLocation}
       />
 
-      {/* Crash-Proof In-App Contacts Picker Modal */}
+      {/* Full-Screen Phonebook Page (1-tap instant open, crash-proof) */}
       <Modal
         visible={showContactsModal}
         animationType="slide"
-        transparent={true}
+        transparent={false}
         onRequestClose={() => setShowContactsModal(false)}
       >
-        <View style={{ flex: 1, backgroundColor: 'rgba(15,23,42,0.55)', justifyContent: 'flex-end' }}>
-          <View style={{ backgroundColor: '#FFFFFF', borderTopLeftRadius: 24, borderTopRightRadius: 24, maxHeight: '82%', padding: 16 }}>
-            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 }}>
-              <Text style={{ fontSize: 17, fontWeight: '900', color: '#0F172A' }}>Select Recipient Contact</Text>
-              <TouchableOpacity
-                onPress={() => setShowContactsModal(false)}
-                style={{ paddingHorizontal: 12, paddingVertical: 6, backgroundColor: '#F1F5F9', borderRadius: 99 }}
-              >
-                <Text style={{ fontSize: 12, fontWeight: '800', color: '#475569' }}>Close</Text>
-              </TouchableOpacity>
+        <SafeAreaView style={{ flex: 1, backgroundColor: '#F8FAFC' }}>
+          <StatusBar barStyle="dark-content" backgroundColor="#FFFFFF" />
+          {/* Header */}
+          <View
+            style={{
+              flexDirection: 'row',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              paddingHorizontal: 14,
+              paddingVertical: 12,
+              backgroundColor: '#FFFFFF',
+              borderBottomWidth: 1,
+              borderBottomColor: '#E2E8F0',
+            }}
+          >
+            <TouchableOpacity
+              onPress={() => setShowContactsModal(false)}
+              style={{ width: 38, height: 38, borderRadius: 19, backgroundColor: '#F1F5F9', alignItems: 'center', justifyContent: 'center' }}
+            >
+              <Text style={{ fontSize: 20, fontWeight: '900', color: '#0F172A' }}>←</Text>
+            </TouchableOpacity>
+            <View style={{ flex: 1, marginLeft: 12 }}>
+              <Text style={{ fontSize: 17, fontWeight: '900', color: '#0F172A' }}>Phonebook</Text>
+              <Text style={{ fontSize: 11.5, fontWeight: '600', color: '#64748B' }}>
+                {loadingContacts ? 'Loading contacts...' : `${contactsList.length} contacts available`}
+              </Text>
             </View>
+          </View>
+
+          {/* Search Bar */}
+          <View style={{ padding: 12, backgroundColor: '#FFFFFF', borderBottomWidth: 1, borderBottomColor: '#E2E8F0' }}>
             <TextInput
               value={contactSearch}
               onChangeText={setContactSearch}
@@ -605,70 +636,89 @@ export default function App() {
                 borderWidth: 1,
                 borderColor: '#CBD5E1',
                 borderRadius: 12,
-                paddingHorizontal: 12,
-                paddingVertical: 10,
+                paddingHorizontal: 14,
+                paddingVertical: 11,
                 fontSize: 14,
                 fontWeight: '700',
                 color: '#0F172A',
-                marginBottom: 10,
               }}
             />
-            <FlatList
-              data={contactsList.filter((c) => {
-                const q = contactSearch.trim().toLowerCase();
-                if (!q) return true;
-                return c.name.toLowerCase().includes(q) || c.phone.includes(q);
-              })}
-              keyExtractor={(item) => item.id}
-              keyboardShouldPersistTaps="handled"
-              renderItem={({ item }) => (
-                <TouchableOpacity
-                  onPress={() => {
-                    setShowContactsModal(false);
-                    const payload = JSON.stringify({
-                      type: 'CONTACT_PICKED',
-                      name: item.name,
-                      phone: item.phone,
-                    });
-                    webViewRef.current?.injectJavaScript(`
-                      (function() {
-                        try {
-                          if (typeof window.__onZypergoContactPicked === 'function') {
-                            window.__onZypergoContactPicked(${payload});
-                          }
-                        } catch (e) {}
-                      })();
-                      true;
-                    `);
-                  }}
+          </View>
+
+          {/* Full-Height Contact List */}
+          <FlatList
+            data={contactsList.filter((c) => {
+              const q = contactSearch.trim().toLowerCase();
+              if (!q) return true;
+              return c.name.toLowerCase().includes(q) || c.phone.includes(q);
+            })}
+            keyExtractor={(item) => item.id}
+            keyboardShouldPersistTaps="handled"
+            contentContainerStyle={{ paddingHorizontal: 14, paddingBottom: 24 }}
+            renderItem={({ item }) => (
+              <TouchableOpacity
+                activeOpacity={0.75}
+                onPress={() => {
+                  setShowContactsModal(false);
+                  const payload = JSON.stringify({
+                    type: 'CONTACT_PICKED',
+                    name: item.name,
+                    phone: item.phone,
+                  });
+                  webViewRef.current?.injectJavaScript(`
+                    (function() {
+                      try {
+                        if (typeof window.__onZypergoContactPicked === 'function') {
+                          window.__onZypergoContactPicked(${payload});
+                        }
+                      } catch (e) {}
+                    })();
+                    true;
+                  `);
+                }}
+                style={{
+                  paddingVertical: 13,
+                  borderBottomWidth: 1,
+                  borderBottomColor: '#E2E8F0',
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  gap: 12,
+                }}
+              >
+                <View
                   style={{
-                    paddingVertical: 12,
-                    borderBottomWidth: 1,
-                    borderBottomColor: '#F1F5F9',
-                    flexDirection: 'row',
+                    width: 40,
+                    height: 40,
+                    borderRadius: 20,
+                    backgroundColor: '#EFF6FF',
                     alignItems: 'center',
-                    justifyContent: 'space-between',
+                    justifyContent: 'center',
                   }}
                 >
-                  <View style={{ flex: 1, marginRight: 10 }}>
-                    <Text style={{ fontSize: 14, fontWeight: '800', color: '#0F172A' }} numberOfLines={1}>
-                      {item.name}
-                    </Text>
-                    <Text style={{ fontSize: 12.5, fontWeight: '600', color: '#64748B', marginTop: 2 }}>
-                      {item.phone}
-                    </Text>
-                  </View>
-                  <Text style={{ fontSize: 12, fontWeight: '900', color: '#0052CC' }}>Select</Text>
-                </TouchableOpacity>
-              )}
-              ListEmptyComponent={
-                <Text style={{ textAlign: 'center', color: '#94A3B8', fontWeight: '700', paddingVertical: 28 }}>
-                  No matching contacts found.
-                </Text>
-              }
-            />
-          </View>
-        </View>
+                  <Text style={{ fontSize: 15, fontWeight: '900', color: '#0052CC' }}>
+                    {(item.name || 'C').charAt(0).toUpperCase()}
+                  </Text>
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Text style={{ fontSize: 14.5, fontWeight: '800', color: '#0F172A' }} numberOfLines={1}>
+                    {item.name}
+                  </Text>
+                  <Text style={{ fontSize: 12.5, fontWeight: '600', color: '#64748B', marginTop: 2 }}>
+                    {item.phone}
+                  </Text>
+                </View>
+                <View style={{ backgroundColor: '#0052CC', paddingHorizontal: 12, paddingVertical: 6, borderRadius: 99 }}>
+                  <Text style={{ fontSize: 11.5, fontWeight: '800', color: '#FFFFFF' }}>Select</Text>
+                </View>
+              </TouchableOpacity>
+            )}
+            ListEmptyComponent={
+              <Text style={{ textAlign: 'center', color: '#94A3B8', fontWeight: '700', paddingVertical: 40 }}>
+                {loadingContacts ? 'Loading your contacts...' : 'No matching contacts found.'}
+              </Text>
+            }
+          />
+        </SafeAreaView>
       </Modal>
 
       {/* Dev IP Config Modal */}
