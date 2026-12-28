@@ -305,12 +305,9 @@ export default function DashboardScreen({ onRequestBackgroundDisclosure }) {
       if (nextStatus === 'Picked Up' || nextStatus === 'Delivered') {
         payload.photoUrl = 'https://zypergo.com/images/default-delivery.png';
         try {
-          const perm = await Location.getForegroundPermissionsAsync();
-          if (perm.status === 'granted') {
-            const pos = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
-            if (pos?.coords) {
-              payload.gpsLocation = { lat: pos.coords.latitude, lng: pos.coords.longitude };
-            }
+          const last = await Location.getLastKnownPositionAsync();
+          if (last?.coords) {
+            payload.gpsLocation = { lat: last.coords.latitude, lng: last.coords.longitude };
           }
         } catch {}
       }
@@ -337,9 +334,11 @@ export default function DashboardScreen({ onRequestBackgroundDisclosure }) {
     if (!activeJob) return;
     setSubmittingStatus(true);
     try {
+      const isPickupPhase = ['Rider Assigned', 'Rider On the Way', 'Arrived at Pickup'].includes(activeJob.status);
       const res = await api.post(`/rider/jobs/${activeJob._id}/confirm-payment`, {
-        userId: riderUid,
-        method: 'Cash',
+        stage: isPickupPhase ? 'PICKUP' : 'DELIVERY',
+        method: 'CASH',
+        riderId: riderUid,
       });
       if (res.data?.success) {
         Alert.alert('Payment Confirmed', 'Cash collection confirmed. You can now complete the step.');
