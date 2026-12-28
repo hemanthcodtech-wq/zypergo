@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   View,
   Text,
@@ -10,63 +10,103 @@ import {
   Image,
   KeyboardAvoidingView,
   Platform,
-  Alert,
 } from 'react-native';
 import { GoogleSignin, statusCodes } from '@react-native-google-signin/google-signin';
 import { Ionicons } from '@expo/vector-icons';
-import api from '../services/api';
+import api, { SERVER_ORIGIN } from '../services/api';
 import { useAuth } from '../context/AuthContext';
 
 export default function LoginScreen({ onSwitchToSignup }) {
   const { loginWithSession } = useAuth();
-  const [loginMethod, setLoginMethod] = useState('otp');
+  const [loginMode, setLoginMode] = useState('captain'); // 'captain' | 'helper'
   const [identifier, setIdentifier] = useState('');
-  const [password, setPassword] = useState('');
   const [otp, setOtp] = useState('');
-  const [otpSent, setOtpSent] = useState(false);
+  const [step, setStep] = useState('input'); // 'input' | 'otp'
+  const [otpLoading, setOtpLoading] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [googleLoading, setGoogleLoading] = useState(false);
+  const [resending, setResending] = useState(false);
+  const [cooldown, setCooldown] = useState(0);
+  const [resendSuccess, setResendSuccess] = useState('');
   const [error, setError] = useState('');
-  const [showPassword, setShowPassword] = useState(false);
+  const [notRegisteredError, setNotRegisteredError] = useState(false);
+
+  const isHelperLogin = loginMode === 'helper';
+  const isEmail = identifier.includes('@');
+
+  useEffect(() => {
+    if (cooldown <= 0) return;
+    const t = setTimeout(() => setCooldown((c) => c - 1), 1000);
+    return () => clearTimeout(t);
+  }, [cooldown]);
 
   const handleSendOtp = async () => {
     const clean = identifier.trim();
-    if (!clean) {
-      setError('Enter your registered mobile number or email.');
+    if (clean.length < 4) {
+      setError('Please enter a valid mobile number or email');
       return;
     }
+    setOtpLoading(true);
     setError('');
-    setLoading(true);
+    setNotRegisteredError(false);
+    setResendSuccess('');
     try {
-      const payload = clean.includes('@')
-        ? { email: clean, role: 'Rider' }
-        : { phone: clean.replace(/\D/g, '').slice(-10), role: 'Rider' };
-      const res = await api.post('/auth/send-otp', payload);
-      if (res.data?.success) {
-        setOtpSent(true);
-      } else {
-        setError(res.data?.error || 'Failed to send OTP.');
-      }
+      const payload = {
+        role: 'Rider',
+        loginMode,
+        ...(isEmail ? { email: clean } : { phone: clean.replace(/\D/g, '').slice(-10) || clean }),
+      };
+      await api.post('/auth/send-otp', payload);
+      setOtp('');
+      setCooldown(30);
+      setStep('otp');
     } catch (err) {
-      setError(err.response?.data?.error || 'Failed to send OTP.');
+      setError(err.response?.data?.error || err.response?.data?.message || 'Failed to send OTP');
     } finally {
-      setLoading(false);
+      setOtpLoading(false);
+    }
+  };
+
+  const handleResendOtp = async () => {
+    if (resending || cooldown > 0) return;
+    const clean = identifier.trim();
+    setResending(true);
+    setError('');
+    setResendSuccess('');
+    try {
+      const payload = {
+        role: 'Rider',
+        loginMode,
+        ...(isEmail ? { email: clean } : { phone: clean.replace(/\D/g, '').slice(-10) || clean }),
+      };
+      await api.post('/auth/send-otp', payload);
+      setOtp('');
+      setCooldown(30);
+      setResendSuccess('Fresh OTP sent to your registered phone/email!');
+    } catch (err) {
+      setError(err.response?.data?.error || err.response?.data?.message || 'Failed to resend OTP.');
+    } finally {
+      setResending(false);
     }
   };
 
   const handleVerifyOtp = async () => {
-    const clean = identifier.trim();
-    if (!otp.trim() || otp.trim().length < 4) {
-      setError('Enter the 6-digit OTP.');
+    if (otp.length !== 4) {
+      setError('Please enter the 4-digit OTP');
       return;
     }
-    setError('');
+    const clean = identifier.trim();
     setLoading(true);
+    setError('');
     try {
-      const payload = clean.includes('@')
-        ? { email: clean, otp: otp.trim(), role: 'Rider' }
-        : { phone: clean.replace(/\D/g, '').slice(-10), otp: otp.trim(), role: 'Rider' };
+      const payload = {
+        otp,
+        role: 'Rider',
+        loginMode,
+        ...(isEmail ? { email: clean } : { phone: clean.replace(/\D/g, '').slice(-10) || clean }),
+      };
       const res = await api.post('/auth/verify-otp', payload);
-      if (res.data?.success && res.data?.token && res.data?.data) {
+      if (res.data?.token && res.data?.data) {
         await loginWithSession(res.data.token, res.data.data);
       } else {
         setError(res.data?.error || 'Invalid OTP or pending approval.');
@@ -78,35 +118,10 @@ export default function LoginScreen({ onSwitchToSignup }) {
     }
   };
 
-  const handlePasswordLogin = async () => {
-    const clean = identifier.trim();
-    if (!clean || !password) {
-      setError('Enter mobile/email and password.');
-      return;
-    }
-    setError('');
-    setLoading(true);
-    try {
-      const res = await api.post('/auth/login-password', {
-        identifier: clean,
-        password,
-        role: 'Rider',
-      });
-      if (res.data?.success && res.data?.token && res.data?.data) {
-        await loginWithSession(res.data.token, res.data.data);
-      } else {
-        setError(res.data?.error || 'Invalid credentials.');
-      }
-    } catch (err) {
-      setError(err.response?.data?.error || 'Login failed.');
-    } finally {
-      setLoading(false);
-    }
-  };
-
   const handleGoogleLogin = async () => {
     setError('');
-    setLoading(true);
+    setNotRegisteredError(false);
+    setGoogleLoading(true);
     try {
       await GoogleSignin.hasPlayServices({ showPlayServicesUpdateDialog: true });
       try {
@@ -116,140 +131,245 @@ export default function LoginScreen({ onSwitchToSignup }) {
       const idToken = userInfo?.data?.idToken || userInfo?.idToken;
       if (!idToken) {
         setError('Google Sign-In did not return a token.');
-        setLoading(false);
+        setGoogleLoading(false);
         return;
       }
-      const res = await api.post('/auth/google', { token: idToken, role: 'Rider', isSignup: false });
-      if (res.data?.success && res.data?.token && res.data?.data) {
+      const res = await api.post('/auth/google', {
+        token: idToken,
+        role: 'Rider',
+        isSignup: false,
+        loginMode,
+      });
+      if (res.data?.token && res.data?.data) {
         await loginWithSession(res.data.token, res.data.data);
       } else {
-        setError(res.data?.error || 'Google Sign-In failed.');
+        setError(res.data?.error || 'Google login failed.');
       }
     } catch (err) {
       if (err?.code !== statusCodes.SIGN_IN_CANCELLED) {
-        Alert.alert('Google Sign-In', err?.message || 'Unable to sign in with Google.');
+        const errorMsg = err.response?.data?.error || err?.message || 'Google login failed';
+        setError(errorMsg);
+        if (err.response?.data?.notRegistered) {
+          setNotRegisteredError(true);
+        }
       }
     } finally {
-      setLoading(false);
+      setGoogleLoading(false);
     }
   };
 
   return (
     <KeyboardAvoidingView style={styles.container} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
-        <View style={styles.logoWrap}>
-          <Image source={require('../../assets/splash-logo.png')} style={styles.logo} resizeMode="contain" />
-          <Text style={styles.title}>ZyperGo Partner</Text>
-          <Text style={styles.subtitle}>Captain & Loader / Unloader Portal</Text>
+        {/* Top Full-Bleed Logistics Hero */}
+        <View style={styles.heroWrap}>
+          <Image
+            source={{ uri: `${SERVER_ORIGIN}/images/captain_login_hero.jpg` }}
+            style={styles.heroImg}
+            resizeMode="cover"
+          />
+          <View style={styles.heroLogoBadge}>
+            <Image source={require('../../assets/splash-logo.png')} style={styles.heroLogo} resizeMode="contain" />
+          </View>
         </View>
 
-        <View style={styles.card}>
-          <View style={styles.tabRow}>
+        {/* White Sheet Content */}
+        <View style={styles.sheet}>
+          {/* Captain Login / Helper Login Pill Toggle */}
+          <View style={styles.modeToggleRow}>
             <TouchableOpacity
-              style={[styles.tabBtn, loginMethod === 'otp' && styles.tabBtnActive]}
-              onPress={() => { setLoginMethod('otp'); setError(''); }}
+              style={styles.modeCol}
+              onPress={() => {
+                setLoginMode('captain');
+                setStep('input');
+                setError('');
+              }}
             >
-              <Text style={[styles.tabText, loginMethod === 'otp' && styles.tabTextActive]}>OTP Login</Text>
+              <View style={[styles.modePill, !isHelperLogin && styles.modePillActive]}>
+                <Ionicons name="bicycle" size={15} color={!isHelperLogin ? '#FFFFFF' : '#334155'} />
+                <Text style={[styles.modeText, !isHelperLogin && styles.modeTextActive]}>Captain Login</Text>
+              </View>
+              {!isHelperLogin && <View style={styles.modeUnderline} />}
             </TouchableOpacity>
+
             <TouchableOpacity
-              style={[styles.tabBtn, loginMethod === 'password' && styles.tabBtnActive]}
-              onPress={() => { setLoginMethod('password'); setError(''); }}
+              style={styles.modeCol}
+              onPress={() => {
+                setLoginMode('helper');
+                setStep('input');
+                setError('');
+              }}
             >
-              <Text style={[styles.tabText, loginMethod === 'password' && styles.tabTextActive]}>Password</Text>
+              <View style={[styles.modePill, isHelperLogin && styles.modePillActive]}>
+                <Ionicons name="people" size={15} color={isHelperLogin ? '#FFFFFF' : '#334155'} />
+                <Text style={[styles.modeText, isHelperLogin && styles.modeTextActive]}>Helper Login</Text>
+              </View>
+              {isHelperLogin && <View style={styles.modeUnderline} />}
             </TouchableOpacity>
+          </View>
+
+          {/* Title & Subtitle */}
+          <View style={styles.titleBlock}>
+            <Text style={styles.title}>
+              {isHelperLogin ? 'Login into Helper' : 'Login into Captain'}
+            </Text>
+            <Text style={styles.subtitle}>
+              Get your trips, pickups and deliveries on the go.
+            </Text>
           </View>
 
           {!!error && (
             <View style={styles.errorBox}>
               <Text style={styles.errorText}>{error}</Text>
+              {notRegisteredError && (
+                <TouchableOpacity
+                  style={styles.signUpNowBtn}
+                  onPress={() => onSwitchToSignup(isHelperLogin ? 'Helper' : 'Captain')}
+                >
+                  <Text style={styles.signUpNowText}>Sign Up Now →</Text>
+                </TouchableOpacity>
+              )}
             </View>
           )}
 
-          <Text style={styles.label}>Mobile Number or Email</Text>
-          <TextInput
-            style={styles.input}
-            placeholder="10-digit mobile or email"
-            placeholderTextColor="#94A3B8"
-            value={identifier}
-            onChangeText={setIdentifier}
-            autoCapitalize="none"
-            keyboardType="email-address"
-            editable={!otpSent || loginMethod === 'password'}
-          />
-
-          {loginMethod === 'otp' ? (
+          {step === 'input' ? (
             <>
-              {otpSent && (
-                <>
-                  <Text style={styles.label}>Enter OTP</Text>
-                  <TextInput
-                    style={styles.input}
-                    placeholder="6-digit OTP"
-                    placeholderTextColor="#94A3B8"
-                    value={otp}
-                    onChangeText={(t) => setOtp(t.replace(/\D/g, '').slice(0, 6))}
-                    keyboardType="number-pad"
-                    maxLength={6}
-                  />
-                </>
-              )}
+              <View style={styles.inputRow}>
+                <Ionicons name="call-outline" size={17} color="#64748B" />
+                <TextInput
+                  style={styles.input}
+                  placeholder="Enter mobile number or email"
+                  placeholderTextColor="#94A3B8"
+                  value={identifier}
+                  onChangeText={setIdentifier}
+                  autoCapitalize="none"
+                  keyboardType="email-address"
+                />
+              </View>
 
               <TouchableOpacity
-                style={styles.primaryBtn}
-                onPress={otpSent ? handleVerifyOtp : handleSendOtp}
-                disabled={loading}
+                style={[styles.orangeBtn, (otpLoading || googleLoading || identifier.trim().length < 4) && { opacity: 0.55 }]}
+                onPress={handleSendOtp}
+                disabled={otpLoading || googleLoading || identifier.trim().length < 4}
               >
-                {loading ? <ActivityIndicator color="#FFFFFF" /> : <Text style={styles.primaryBtnText}>{otpSent ? 'Verify & Login' : 'Send OTP'}</Text>}
+                {otpLoading ? (
+                  <ActivityIndicator color="#FFFFFF" />
+                ) : (
+                  <View style={styles.btnInner}>
+                    <Text style={styles.orangeBtnText}>Send OTP</Text>
+                    <Ionicons name="arrow-forward" size={17} color="#FFFFFF" />
+                  </View>
+                )}
               </TouchableOpacity>
 
-              {otpSent && (
-                <TouchableOpacity onPress={() => { setOtpSent(false); setOtp(''); }} style={styles.linkBtn}>
-                  <Text style={styles.linkText}>Change Mobile / Email</Text>
+              <View style={styles.divider}>
+                <View style={styles.dividerLine} />
+                <Text style={styles.dividerText}>or continue with</Text>
+                <View style={styles.dividerLine} />
+              </View>
+
+              <TouchableOpacity
+                style={styles.googleBtn}
+                onPress={handleGoogleLogin}
+                disabled={googleLoading || otpLoading}
+              >
+                {googleLoading ? (
+                  <ActivityIndicator color="#0F172A" />
+                ) : (
+                  <>
+                    <Ionicons name="logo-google" size={17} color="#0F172A" />
+                    <Text style={styles.googleBtnText}>Sign in with Google</Text>
+                  </>
+                )}
+              </TouchableOpacity>
+
+              {/* New to ZyperGo Fleet? Card */}
+              <View style={styles.fleetCard}>
+                <View style={styles.fleetRow}>
+                  <View style={styles.fleetLeft}>
+                    <View style={styles.fleetIconBox}>
+                      <Ionicons name="person-add" size={18} color="#EA580C" />
+                    </View>
+                    <View style={styles.fleetSep} />
+                    <View style={{ flex: 1 }}>
+                      <Text style={styles.fleetTitle}>New to ZyperGo Fleet?</Text>
+                      <Text style={styles.fleetSub}>
+                        {isHelperLogin ? 'Join as a Helper and start earning!' : 'Join as a Captain and start earning!'}
+                      </Text>
+                    </View>
+                  </View>
+                  <Image
+                    source={{ uri: `${SERVER_ORIGIN}/images/captain_scooter_badge.jpg` }}
+                    style={styles.scooterBadge}
+                    resizeMode="contain"
+                  />
+                </View>
+
+                <TouchableOpacity
+                  style={styles.blueApplyBtn}
+                  onPress={() => onSwitchToSignup(isHelperLogin ? 'Helper' : 'Captain')}
+                >
+                  <Text style={styles.blueApplyText}>
+                    {isHelperLogin ? 'Register as New Helper' : 'Apply as New Captain'}
+                  </Text>
+                  <Ionicons name="arrow-forward" size={15} color="#FFFFFF" />
                 </TouchableOpacity>
-              )}
+              </View>
             </>
           ) : (
-            <>
-              <Text style={styles.label}>Password</Text>
-              <View style={styles.passwordRow}>
-                <TextInput
-                  style={[styles.input, { flex: 1, marginBottom: 0, borderWidth: 0 }]}
-                  placeholder="Enter password"
-                  placeholderTextColor="#94A3B8"
-                  value={password}
-                  onChangeText={setPassword}
-                  secureTextEntry={!showPassword}
-                />
-                <TouchableOpacity onPress={() => setShowPassword((s) => !s)} style={styles.eyeBtn}>
-                  <Ionicons name={showPassword ? 'eye-off' : 'eye'} size={18} color="#64748B" />
+            <View style={{ gap: 12 }}>
+              <View style={{ alignItems: 'center' }}>
+                <Text style={styles.otpInfo}>Enter OTP sent to</Text>
+                <Text style={styles.otpTarget}>{identifier}</Text>
+              </View>
+
+              {!!resendSuccess && (
+                <View style={styles.successBox}>
+                  <Text style={styles.successText}>{resendSuccess}</Text>
+                </View>
+              )}
+
+              <Text style={styles.otpLabel}>ENTER 4-DIGIT SMS / EMAIL OTP</Text>
+              <TextInput
+                style={styles.otpInput}
+                placeholder="••••"
+                placeholderTextColor="#94A3B8"
+                value={otp}
+                onChangeText={(t) => setOtp(t.replace(/\D/g, '').slice(0, 4))}
+                keyboardType="number-pad"
+                maxLength={4}
+              />
+
+              <View style={styles.otpActions}>
+                <TouchableOpacity
+                  onPress={() => {
+                    setStep('input');
+                    setError('');
+                    setResendSuccess('');
+                  }}
+                >
+                  <Text style={styles.changeDetails}>← Change details</Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  onPress={handleResendOtp}
+                  disabled={resending || cooldown > 0}
+                  style={[styles.resendBtn, (resending || cooldown > 0) && { opacity: 0.55 }]}
+                >
+                  <Text style={styles.resendText}>
+                    {resending ? 'Sending...' : cooldown > 0 ? `Resend in ${cooldown}s` : 'Resend OTP'}
+                  </Text>
                 </TouchableOpacity>
               </View>
 
-              <TouchableOpacity style={styles.primaryBtn} onPress={handlePasswordLogin} disabled={loading}>
-                {loading ? <ActivityIndicator color="#FFFFFF" /> : <Text style={styles.primaryBtnText}>Sign In</Text>}
+              <TouchableOpacity
+                style={[styles.orangeBtn, (loading || otp.length !== 4) && { opacity: 0.55 }]}
+                onPress={handleVerifyOtp}
+                disabled={loading || otp.length !== 4}
+              >
+                {loading ? <ActivityIndicator color="#FFFFFF" /> : <Text style={styles.orangeBtnText}>Verify & Login</Text>}
               </TouchableOpacity>
-            </>
+            </View>
           )}
-
-          <View style={styles.divider}>
-            <View style={styles.dividerLine} />
-            <Text style={styles.dividerText}>OR</Text>
-            <View style={styles.dividerLine} />
-          </View>
-
-          <TouchableOpacity style={styles.googleBtn} onPress={handleGoogleLogin} disabled={loading}>
-            <Ionicons name="logo-google" size={18} color="#0F172A" />
-            <Text style={styles.googleBtnText}>Continue with Google</Text>
-          </TouchableOpacity>
-
-          <View style={styles.signupRow}>
-            <TouchableOpacity style={styles.signupBtn} onPress={() => onSwitchToSignup('Captain')}>
-              <Text style={styles.signupBtnText}>Register as Captain</Text>
-            </TouchableOpacity>
-            <TouchableOpacity style={[styles.signupBtn, { backgroundColor: '#F0FDFA', borderColor: '#99F6E4' }]} onPress={() => onSwitchToSignup('Helper')}>
-              <Text style={[styles.signupBtnText, { color: '#006D77' }]}>Register as Loader/Unloader</Text>
-            </TouchableOpacity>
-          </View>
         </View>
       </ScrollView>
     </KeyboardAvoidingView>
@@ -257,57 +377,103 @@ export default function LoginScreen({ onSwitchToSignup }) {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#F8FAFC' },
-  scroll: { flexGrow: 1, justifyContent: 'center', padding: 20 },
-  logoWrap: { alignItems: 'center', marginBottom: 20 },
-  logo: { width: 140, height: 50, marginBottom: 8 },
-  title: { fontSize: 22, fontWeight: '900', color: '#0F172A' },
-  subtitle: { fontSize: 12, fontWeight: '700', color: '#64748B', marginTop: 2 },
-  card: {
+  container: { flex: 1, backgroundColor: '#FFFFFF' },
+  scroll: { flexGrow: 1, backgroundColor: '#FFFFFF' },
+  heroWrap: {
+    width: '100%',
+    height: 185,
+    backgroundColor: '#062E70',
+    position: 'relative',
+  },
+  heroImg: { width: '100%', height: '100%' },
+  heroLogoBadge: {
+    position: 'absolute',
+    top: 14,
+    left: 14,
+    backgroundColor: 'rgba(255,255,255,0.94)',
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 12,
+  },
+  heroLogo: { width: 88, height: 26 },
+  sheet: {
+    flex: 1,
     backgroundColor: '#FFFFFF',
-    borderRadius: 24,
-    padding: 20,
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
+    marginTop: -20,
+    padding: 18,
+    paddingBottom: 28,
+  },
+  modeToggleRow: {
+    flexDirection: 'row',
+    backgroundColor: '#F1F5F9',
+    borderRadius: 99,
+    padding: 4,
     borderWidth: 1,
     borderColor: '#E2E8F0',
-    elevation: 3,
+    marginBottom: 16,
+    gap: 4,
   },
-  tabRow: { flexDirection: 'row', backgroundColor: '#F1F5F9', borderRadius: 14, padding: 4, marginBottom: 16 },
-  tabBtn: { flex: 1, paddingVertical: 10, borderRadius: 11, alignItems: 'center' },
-  tabBtnActive: { backgroundColor: '#FFFFFF', elevation: 1 },
-  tabText: { fontSize: 13, fontWeight: '700', color: '#64748B' },
-  tabTextActive: { color: '#006D77', fontWeight: '900' },
-  errorBox: { backgroundColor: '#FEF2F2', borderWidth: 1, borderColor: '#FECACA', borderRadius: 12, padding: 10, marginBottom: 12 },
-  errorText: { color: '#B91C1C', fontSize: 12, fontWeight: '700' },
-  label: { fontSize: 11, fontWeight: '800', color: '#475569', textTransform: 'uppercase', marginBottom: 6 },
-  input: {
-    backgroundColor: '#F8FAFC',
-    borderWidth: 1,
-    borderColor: '#CBD5E1',
-    borderRadius: 14,
-    paddingHorizontal: 14,
-    paddingVertical: 12,
-    fontSize: 14,
-    fontWeight: '700',
-    color: '#0F172A',
-    marginBottom: 14,
-  },
-  passwordRow: {
+  modeCol: { flex: 1, alignItems: 'center' },
+  modePill: {
+    width: '100%',
     flexDirection: 'row',
     alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    paddingVertical: 9,
+    paddingHorizontal: 10,
+    borderRadius: 99,
+  },
+  modePillActive: {
+    backgroundColor: '#0052CC',
+    elevation: 2,
+  },
+  modeText: { fontSize: 12, fontWeight: '800', color: '#334155' },
+  modeTextActive: { color: '#FFFFFF' },
+  modeUnderline: { width: 40, height: 3, backgroundColor: '#FF7A00', borderRadius: 99, marginTop: 4 },
+  titleBlock: { alignItems: 'center', marginBottom: 14 },
+  title: { fontSize: 20, fontWeight: '800', color: '#0F172A' },
+  subtitle: { fontSize: 11.5, fontWeight: '600', color: '#64748B', marginTop: 3 },
+  errorBox: {
+    backgroundColor: '#FEF2F2',
+    borderWidth: 1,
+    borderColor: '#FECACA',
+    borderRadius: 12,
+    padding: 10,
+    marginBottom: 12,
+    alignItems: 'center',
+  },
+  errorText: { color: '#DC2626', fontSize: 12, fontWeight: '700', textAlign: 'center' },
+  signUpNowBtn: { marginTop: 8, backgroundColor: '#FF6B00', paddingHorizontal: 12, paddingVertical: 6, borderRadius: 8 },
+  signUpNowText: { color: '#FFFFFF', fontSize: 11, fontWeight: '900' },
+  inputRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
     backgroundColor: '#F8FAFC',
     borderWidth: 1,
-    borderColor: '#CBD5E1',
-    borderRadius: 14,
-    marginBottom: 16,
+    borderColor: '#E2E8F0',
+    borderRadius: 12,
+    paddingHorizontal: 12,
+    paddingVertical: 4,
+    marginBottom: 14,
   },
-  eyeBtn: { paddingHorizontal: 12 },
-  primaryBtn: { backgroundColor: '#006D77', borderRadius: 14, paddingVertical: 14, alignItems: 'center' },
-  primaryBtnText: { color: '#FFFFFF', fontSize: 14, fontWeight: '900' },
-  linkBtn: { marginTop: 12, alignItems: 'center' },
-  linkText: { color: '#006D77', fontSize: 12, fontWeight: '800' },
+  input: { flex: 1, fontSize: 13, fontWeight: '700', color: '#0F172A', paddingVertical: 10 },
+  orangeBtn: {
+    backgroundColor: '#FF6B00',
+    borderRadius: 99,
+    paddingVertical: 14,
+    alignItems: 'center',
+    justifyContent: 'center',
+    elevation: 3,
+  },
+  btnInner: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  orangeBtnText: { color: '#FFFFFF', fontSize: 14, fontWeight: '900' },
   divider: { flexDirection: 'row', alignItems: 'center', marginVertical: 16 },
   dividerLine: { flex: 1, height: 1, backgroundColor: '#E2E8F0' },
-  dividerText: { marginHorizontal: 10, fontSize: 11, fontWeight: '800', color: '#94A3B8' },
+  dividerText: { marginHorizontal: 10, fontSize: 11, fontWeight: '600', color: '#64748B' },
   googleBtn: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -315,19 +481,72 @@ const styles = StyleSheet.create({
     gap: 8,
     backgroundColor: '#FFFFFF',
     borderWidth: 1,
-    borderColor: '#CBD5E1',
-    borderRadius: 14,
+    borderColor: '#E2E8F0',
+    borderRadius: 99,
     paddingVertical: 12,
+    marginBottom: 16,
   },
-  googleBtnText: { color: '#0F172A', fontSize: 13, fontWeight: '800' },
-  signupRow: { marginTop: 16, gap: 8 },
-  signupBtn: {
-    backgroundColor: '#EFF6FF',
+  googleBtnText: { color: '#1E293B', fontSize: 12.5, fontWeight: '800' },
+  fleetCard: {
+    backgroundColor: '#FFF5EC',
     borderWidth: 1,
-    borderColor: '#BFDBFE',
-    borderRadius: 12,
-    paddingVertical: 11,
-    alignItems: 'center',
+    borderColor: '#FFE2CC',
+    borderRadius: 16,
+    padding: 12,
   },
-  signupBtnText: { fontSize: 12, fontWeight: '900', color: '#0052CC' },
+  fleetRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
+  fleetLeft: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 8 },
+  fleetIconBox: {
+    width: 38,
+    height: 38,
+    borderRadius: 10,
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1,
+    borderColor: '#FFD8B8',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  fleetSep: { width: 1, height: 34, backgroundColor: '#FFD8B8' },
+  fleetTitle: { fontSize: 13, fontWeight: '900', fontStyle: 'italic', color: '#0F172A' },
+  fleetSub: { fontSize: 10.5, fontWeight: '600', color: '#475569', marginTop: 2 },
+  scooterBadge: { width: 52, height: 42, borderRadius: 8 },
+  blueApplyBtn: {
+    marginTop: 10,
+    backgroundColor: '#0044AA',
+    borderRadius: 99,
+    paddingVertical: 11,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+  },
+  blueApplyText: { color: '#FFFFFF', fontSize: 12.5, fontWeight: '800' },
+  otpInfo: { fontSize: 12, fontWeight: '700', color: '#334155' },
+  otpTarget: { fontSize: 13, fontWeight: '900', color: '#0052CC', marginTop: 2 },
+  successBox: { backgroundColor: '#ECFDF5', borderWidth: 1, borderColor: '#A7F3D0', borderRadius: 10, padding: 8 },
+  successText: { color: '#047857', fontSize: 11.5, fontWeight: '700', textAlign: 'center' },
+  otpLabel: { fontSize: 10.5, fontWeight: '900', color: '#64748B', textAlign: 'center' },
+  otpInput: {
+    backgroundColor: '#F8FAFC',
+    borderWidth: 1,
+    borderColor: '#CBD5E1',
+    borderRadius: 12,
+    paddingVertical: 12,
+    textAlign: 'center',
+    fontSize: 22,
+    fontWeight: '900',
+    letterSpacing: 10,
+    color: '#0F172A',
+  },
+  otpActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingTop: 6,
+    borderTopWidth: 1,
+    borderTopColor: '#F1F5F9',
+  },
+  changeDetails: { fontSize: 12, fontWeight: '700', color: '#64748B' },
+  resendBtn: { backgroundColor: '#FFFBEB', borderWidth: 1, borderColor: '#FDE68A', paddingHorizontal: 10, paddingVertical: 5, borderRadius: 8 },
+  resendText: { fontSize: 11.5, fontWeight: '800', color: '#B45309' },
 });
