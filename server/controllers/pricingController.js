@@ -101,10 +101,18 @@ exports.updateVehiclePricing = async (req, res) => {
     const { id } = req.params;
     const { baseFare, baseKm, perKm, helperFee, minimumCharge, maxWeight, isActive, displayName, etaText, bestFor } = req.body;
 
-    let config = await VehicleConfig.findById(id);
+    const mongoose = require('mongoose');
+    const decodedId = decodeURIComponent(id || '');
+    let config = null;
+    if (mongoose.Types.ObjectId.isValid(decodedId)) {
+      config = await VehicleConfig.findById(decodedId);
+    }
     if (!config) {
-      // Try searching by vehicleType
-      config = await VehicleConfig.findOne({ vehicleType: id });
+      config = await VehicleConfig.findOne({ vehicleType: decodedId });
+    }
+    if (!config) {
+      await ensureDefaultVehicles();
+      config = await VehicleConfig.findOne({ vehicleType: decodedId });
     }
     if (!config) {
       return res.status(404).json({ success: false, error: 'Vehicle config not found.' });

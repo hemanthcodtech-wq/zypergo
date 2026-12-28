@@ -193,7 +193,7 @@ export default function FinancePricing() {
     if (!editingVehicle) return;
     setSavingVehicle(true);
     try {
-      const targetId = editingVehicle._id || editingVehicle.vehicleType;
+      const targetId = encodeURIComponent(editingVehicle._id || editingVehicle.vehicleType);
       await api.put(`/pricing/vehicles/${targetId}`, vehicleFormData);
       setShowVehicleModal(false);
       fetchVehicles();
@@ -352,10 +352,6 @@ export default function FinancePricing() {
                       </div>
 
                       <div className="space-y-1.5 text-xs text-slate-600">
-                        <div className="flex justify-between">
-                          <span className="text-slate-400 font-bold">Helper / Labour:</span>
-                          <span className="font-bold text-slate-800">{veh.helperFee ? `₹${veh.helperFee}` : isBike ? 'N/A (2W)' : '₹0 (Free)'}</span>
-                        </div>
                         <div className="flex justify-between">
                           <span className="text-slate-400 font-bold">Minimum Charge:</span>
                           <span className="font-bold text-slate-800">₹{veh.minimumCharge || veh.baseFare || 50}</span>
@@ -957,31 +953,17 @@ export default function FinancePricing() {
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="text-[10px] font-bold text-slate-500 uppercase block mb-1">Rate Per Extra KM (₹)</label>
-                  <input 
-                    type="number" 
-                    min="1"
-                    required
-                    value={vehicleFormData.perKm} 
-                    onChange={e => setVehicleFormData({ ...vehicleFormData, perKm: Number(e.target.value) })}
-                    className="w-full px-3 py-2 border border-slate-200 rounded-xl text-sm font-bold text-[#0052CC] focus:ring-2 focus:ring-[#0052CC]/20 focus:border-[#0052CC] outline-none"
-                  />
-                  <span className="text-[10px] text-slate-400 font-medium">Charged after base kms</span>
-                </div>
-
-                <div>
-                  <label className="text-[10px] font-bold text-slate-500 uppercase block mb-1">Helper / Labour Fee (₹)</label>
-                  <input 
-                    type="number" 
-                    min="0"
-                    value={vehicleFormData.helperFee} 
-                    onChange={e => setVehicleFormData({ ...vehicleFormData, helperFee: Number(e.target.value) })}
-                    className="w-full px-3 py-2 border border-slate-200 rounded-xl text-sm font-bold focus:ring-2 focus:ring-[#0052CC]/20 focus:border-[#0052CC] outline-none"
-                  />
-                  <span className="text-[10px] text-slate-400 font-medium">Loading/unloading fee</span>
-                </div>
+              <div>
+                <label className="text-[10px] font-bold text-slate-500 uppercase block mb-1">Rate Per Extra KM (₹)</label>
+                <input 
+                  type="number" 
+                  min="1"
+                  required
+                  value={vehicleFormData.perKm} 
+                  onChange={e => setVehicleFormData({ ...vehicleFormData, perKm: Number(e.target.value) })}
+                  className="w-full px-3 py-2 border border-slate-200 rounded-xl text-sm font-bold text-[#0052CC] focus:ring-2 focus:ring-[#0052CC]/20 focus:border-[#0052CC] outline-none"
+                />
+                <span className="text-[10px] text-slate-400 font-medium">Charged after base kms</span>
               </div>
 
               <div className="grid grid-cols-2 gap-3">
