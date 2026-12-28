@@ -513,10 +513,6 @@ export default function HomeScreen({ onNavigateTab, onOpenBooking, onOpenOrder, 
           <TouchableOpacity style={styles.locateFab} onPress={handleLocateMe}>
             <Ionicons name="locate" size={18} color="#0052CC" />
           </TouchableOpacity>
-          <TouchableOpacity style={styles.mapBookBar} onPress={() => onOpenBooking?.()}>
-            <Text style={styles.mapBookText}>Send a Parcel Now</Text>
-            <Ionicons name="arrow-forward" size={16} color="#FFFFFF" />
-          </TouchableOpacity>
         </View>
 
         {/* Refer & Earn Compact Box */}
@@ -526,18 +522,32 @@ export default function HomeScreen({ onNavigateTab, onOpenBooking, onOpenOrder, 
           </View>
           <View style={styles.referInfo}>
             <Text style={styles.referTitle}>Refer & Earn</Text>
-            <Text style={styles.referSub} numberOfLines={1}>
-              Invite friends & earn wallet cash • Code: {user?.referralCode || 'ZYP2026'}
+            <Text style={styles.referSub} numberOfLines={1} selectable>
+              Code: {user?.referralCode || 'ZYP2026'}
             </Text>
           </View>
           <TouchableOpacity
+            style={styles.copyCodeBtn}
+            activeOpacity={0.85}
+            onPress={() => {
+              const code = user?.referralCode || 'ZYP2026';
+              Share.share({ message: code }).catch(() => {});
+            }}
+          >
+            <Ionicons name="copy-outline" size={14} color="#EA580C" />
+            <Text style={styles.copyCodeText}>Copy</Text>
+          </TouchableOpacity>
+          <TouchableOpacity
             style={styles.referBtn}
             activeOpacity={0.85}
-            onPress={() =>
+            onPress={() => {
+              const code = user?.referralCode || 'ZYP2026';
+              const link = `https://zypergo.com/customer/signup?ref=${code}`;
               Share.share({
-                message: `Use my ZyperGo referral code ${user?.referralCode || 'ZYP2026'} to get discounts on parcel deliveries!`,
-              }).catch(() => {})
-            }
+                message: `Use my ZyperGo referral code ${code} to get wallet cash after your first parcel delivery! Sign up here: ${link}`,
+                url: link,
+              }).catch(() => {});
+            }}
           >
             <Text style={styles.referBtnText}>Invite</Text>
           </TouchableOpacity>
@@ -694,7 +704,7 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
     borderWidth: 1,
     borderColor: '#E2E8F0',
-    marginBottom: 18,
+    marginBottom: 14,
     position: 'relative',
   },
   map: { flex: 1 },
@@ -750,7 +760,7 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
   },
   mapBookText: { color: '#FFFFFF', fontSize: 13, fontWeight: '900' },
-  ordersHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 },
+  ordersHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 },
   viewAllText: { fontSize: 12, fontWeight: '800', color: '#0052CC' },
   emptyCard: {
     backgroundColor: '#FFFFFF',
@@ -842,8 +852,9 @@ const styles = StyleSheet.create({
     borderRadius: 14,
     paddingHorizontal: 12,
     paddingVertical: 10,
-    marginTop: 14,
-    gap: 10,
+    marginTop: 0,
+    marginBottom: 14,
+    gap: 8,
   },
   referIconWrap: {
     width: 36,
@@ -855,12 +866,24 @@ const styles = StyleSheet.create({
   },
   referInfo: { flex: 1 },
   referTitle: { fontSize: 13, fontWeight: '900', color: '#9A3412' },
-  referSub: { fontSize: 11, fontWeight: '600', color: '#C2410C', marginTop: 1 },
+  referSub: { fontSize: 11.5, fontWeight: '800', color: '#C2410C', marginTop: 1 },
+  copyCodeBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1,
+    borderColor: '#FDBA74',
+    paddingHorizontal: 9,
+    paddingVertical: 6,
+    borderRadius: 9,
+  },
+  copyCodeText: { fontSize: 11.5, fontWeight: '800', color: '#EA580C' },
   referBtn: {
     backgroundColor: '#EA580C',
     paddingHorizontal: 12,
     paddingVertical: 7,
-    borderRadius: 10,
+    borderRadius: 9,
   },
   referBtnText: { fontSize: 12, fontWeight: '800', color: '#FFFFFF' },
 });

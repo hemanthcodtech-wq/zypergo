@@ -24,6 +24,7 @@ import {
   getCurrentGpsCoords,
   reverseGeocode,
   searchPlaces,
+  resolvePlaceDetails,
   getGoogleRouteDistance,
 } from '../services/locationService';
 import LocationDisclosureModal from '../components/LocationDisclosureModal';
@@ -132,6 +133,25 @@ export default function BookingScreen({ initialServiceType = null, onClose, onBo
   const [searchQuery, setSearchQuery] = useState('');
   const [searchResults, setSearchResults] = useState([]);
   const [resolvingAddr, setResolvingAddr] = useState(false);
+  const pickerMapRef = useRef(null);
+
+  const animatePickerTo = (lat, lng) => {
+    const la = Number(lat);
+    const ln = Number(lng);
+    if (!Number.isFinite(la) || !Number.isFinite(ln)) return;
+    setMapCoords({ latitude: la, longitude: ln });
+    try {
+      pickerMapRef.current?.animateToRegion(
+        {
+          latitude: la,
+          longitude: ln,
+          latitudeDelta: 0.012,
+          longitudeDelta: 0.012,
+        },
+        350
+      );
+    } catch {}
+  };
 
   const [showInlineDisclosure, setShowInlineDisclosure] = useState(false);
   const inlineDisclosureResolveRef = useRef(null);
@@ -231,13 +251,19 @@ export default function BookingScreen({ initialServiceType = null, onClose, onBo
     setSearchQuery('');
     setSearchResults([]);
     const existing = target === 'pickup' ? pickup : drop;
+    const exLat = Number(existing.lat);
+    const exLng = Number(existing.lng);
     let startCoords =
-      existing.lat && existing.lng ? { latitude: existing.lat, longitude: existing.lng } : null;
+      Number.isFinite(exLat) && Number.isFinite(exLng) && (exLat !== 0 || exLng !== 0)
+        ? { latitude: exLat, longitude: exLng }
+        : null;
 
     if (!startCoords) {
       const saved = await getSavedLocation();
-      if (saved?.lat && saved?.lng) {
-        startCoords = { latitude: Number(saved.lat), longitude: Number(saved.lng) };
+      const sLat = Number(saved?.lat);
+      const sLng = Number(saved?.lng);
+      if (Number.isFinite(sLat) && Number.isFinite(sLng) && (sLat !== 0 || sLng !== 0)) {
+        startCoords = { latitude: sLat, longitude: sLng };
       }
     }
 
@@ -277,7 +303,7 @@ export default function BookingScreen({ initialServiceType = null, onClose, onBo
     setResolvingAddr(true);
     const gps = await getCurrentGpsCoords();
     if (gps) {
-      setMapCoords({ latitude: gps.lat, longitude: gps.lng });
+      animatePickerTo(gps.lat, gps.lng);
       const geo = await reverseGeocode(gps.lat, gps.lng);
       setMapAddr(geo.formattedAddress);
       setMapPincode(geo.pincode || '500001');
@@ -918,7 +944,7 @@ export default function BookingScreen({ initialServiceType = null, onClose, onBo
             <View style={{ width: 32 }} />
           </View>
 
-          <View style={styles.searchWrap}>
+          <View style={[styles.searchWrap, { zIndex: 50, elevation: 6 }]}>
             <TextInput
               style={styles.searchInput}
               placeholder="Search area, street, or landmark..."
@@ -930,17 +956,28 @@ export default function BookingScreen({ initialServiceType = null, onClose, onBo
               <ScrollView style={styles.searchList} keyboardShouldPersistTaps="handled">
                 {searchResults.map((item, i) => (
                   <TouchableOpacity
-                    key={i}
+                    key={item.placeId || i}
                     style={styles.searchItem}
-                    onPress={() => {
-                      const lat = Number(item.lat);
-                      const lng = Number(item.lng);
-                      if (Number.isFinite(lat) && Number.isFinite(lng)) {
-                        setMapCoords({ latitude: lat, longitude: lng });
-                      }
-                      setMapAddr(item.text);
+                    onPress={async () => {
                       setSearchResults([]);
                       setSearchQuery(item.mainText || item.text);
+                      setMapAddr(item.text);
+                      if (item.placeId) {
+                        setResolvingAddr(true);
+                        const details = await resolvePlaceDetails(item.placeId);
+                        if (details) {
+                          animatePickerTo(details.lat, details.lng);
+                          setMapAddr(details.formattedAddress || item.text);
+                          if (details.pincode) setMapPincode(details.pincode);
+                        }
+                        setResolvingAddr(false);
+                      } else {
+                        const lat = Number(item.lat);
+                        const lng = Number(item.lng);
+                        if (Number.isFinite(lat) && Number.isFinite(lng)) {
+                          animatePickerTo(lat, lng);
+                        }
+                      }
                     }}
                   >
                     <Text style={styles.searchItemTitle}>{item.mainText}</Text>
@@ -954,14 +991,10 @@ export default function BookingScreen({ initialServiceType = null, onClose, onBo
           <View style={{ flex: 1 }}>
             {mapCoords && Number.isFinite(Number(mapCoords.latitude)) && Number.isFinite(Number(mapCoords.longitude)) && (
               <MapView
+                ref={pickerMapRef}
+                key={`picker-${mapPicker.target}`}
                 style={{ flex: 1 }}
                 initialRegion={{
-                  latitude: Number(mapCoords.latitude),
-                  longitude: Number(mapCoords.longitude),
-                  latitudeDelta: 0.012,
-                  longitudeDelta: 0.012,
-                }}
-                region={{
                   latitude: Number(mapCoords.latitude),
                   longitude: Number(mapCoords.longitude),
                   latitudeDelta: 0.012,
@@ -971,7 +1004,7 @@ export default function BookingScreen({ initialServiceType = null, onClose, onBo
                   const lat = Number(e?.nativeEvent?.coordinate?.latitude);
                   const lng = Number(e?.nativeEvent?.coordinate?.longitude);
                   if (!Number.isFinite(lat) || !Number.isFinite(lng)) return;
-                  setMapCoords({ latitude: lat, longitude: lng });
+                  animatePickerTo(lat, lng);
                   setResolvingAddr(true);
                   const geo = await reverseGeocode(lat, lng);
                   setMapAddr(geo.formattedAddress);

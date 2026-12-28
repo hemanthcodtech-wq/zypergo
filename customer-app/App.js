@@ -7,6 +7,7 @@ import {
   SafeAreaView,
   StatusBar,
   BackHandler,
+  Linking,
 } from 'react-native';
 import { GoogleSignin } from '@react-native-google-signin/google-signin';
 import * as Notifications from 'expo-notifications';
@@ -37,7 +38,23 @@ function CustomerMain() {
   const { ready, isAuthenticated } = useAuth();
   const [adsDone, setAdsDone] = useState(false);
   const [authMode, setAuthMode] = useState('login'); // 'login' | 'signup'
+  const [pendingRefCode, setPendingRefCode] = useState('');
   const [activeTab, setActiveTab] = useState('home'); // 'home' | 'orders' | 'track' | 'profile'
+
+  // Extract ?ref=CODE from incoming referral deep link and auto-open Signup with it
+  useEffect(() => {
+    const parseRefUrl = (url) => {
+      if (!url || typeof url !== 'string') return;
+      const match = url.match(/[?&]ref=([A-Za-z0-9_-]+)/i);
+      if (match && match[1]) {
+        setPendingRefCode(match[1].toUpperCase());
+        setAuthMode('signup');
+      }
+    };
+    Linking.getInitialURL().then(parseRefUrl).catch(() => {});
+    const sub = Linking.addEventListener('url', (event) => parseRefUrl(event?.url));
+    return () => sub?.remove?.();
+  }, []);
   const [bookingModal, setBookingModal] = useState({ open: false, serviceType: null });
   const [trackedBooking, setTrackedBooking] = useState(null);
 
@@ -96,7 +113,10 @@ function CustomerMain() {
 
   if (!isAuthenticated) {
     return authMode === 'signup' ? (
-      <SignupScreen onSwitchToLogin={() => setAuthMode('login')} />
+      <SignupScreen
+        initialReferralCode={pendingRefCode}
+        onSwitchToLogin={() => setAuthMode('login')}
+      />
     ) : (
       <LoginScreen onSwitchToSignup={() => setAuthMode('signup')} />
     );

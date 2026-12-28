@@ -17,12 +17,18 @@ import { Ionicons } from '@expo/vector-icons';
 import api, { SERVER_ORIGIN } from '../services/api';
 import { useAuth } from '../context/AuthContext';
 
-export default function SignupScreen({ onSwitchToLogin }) {
+export default function SignupScreen({ initialReferralCode = '', onSwitchToLogin }) {
   const { loginWithSession } = useAuth();
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
   const [email, setEmail] = useState('');
-  const [referralCode, setReferralCode] = useState('');
+  const [referralCode, setReferralCode] = useState(initialReferralCode || '');
+
+  React.useEffect(() => {
+    if (initialReferralCode) {
+      setReferralCode(initialReferralCode);
+    }
+  }, [initialReferralCode]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
 
