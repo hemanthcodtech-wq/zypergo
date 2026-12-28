@@ -12,6 +12,7 @@ import {
   RefreshControl,
 } from 'react-native';
 import { io } from 'socket.io-client';
+import * as Location from 'expo-location';
 import { Ionicons } from '@expo/vector-icons';
 import api, { SOCKET_URL } from '../services/api';
 import { useAuth } from '../context/AuthContext';
@@ -81,11 +82,31 @@ export default function DashboardScreen({ onRequestBackgroundDisclosure }) {
     socket.on('booking_accepted_by_other', fetchJobs);
     socket.on('booking_cancelled', fetchJobs);
 
+    // Broadcast live Captain GPS to backend when online so Customer Home map shows nearby vehicles
+    const pushGps = async () => {
+      if (!isOnline || !riderUid) return;
+      try {
+        const perm = await Location.getForegroundPermissionsAsync();
+        if (perm.status !== 'granted') return;
+        const pos = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
+        if (pos?.coords) {
+          await api.post('/rider/location', {
+            userId: riderUid,
+            lat: pos.coords.latitude,
+            lng: pos.coords.longitude,
+          });
+        }
+      } catch {}
+    };
+    if (isOnline) pushGps();
+    const gpsTimer = setInterval(pushGps, 12000);
+
     return () => {
       clearInterval(timer);
+      clearInterval(gpsTimer);
       socket.disconnect();
     };
-  }, [riderUid]);
+  }, [riderUid, isOnline]);
 
   const handleToggleOnline = async (nextVal) => {
     if (nextVal) {

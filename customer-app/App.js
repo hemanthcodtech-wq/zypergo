@@ -38,7 +38,7 @@ function CustomerMain() {
   const [adsDone, setAdsDone] = useState(false);
   const [authMode, setAuthMode] = useState('login'); // 'login' | 'signup'
   const [activeTab, setActiveTab] = useState('home'); // 'home' | 'orders' | 'track' | 'profile'
-  const [bookingModal, setBookingModal] = useState({ open: false, serviceType: 'Intracity' });
+  const [bookingModal, setBookingModal] = useState({ open: false, serviceType: null });
   const [trackedBooking, setTrackedBooking] = useState(null);
 
   // Play Store Prominent Disclosure Modal promise bridge
@@ -107,9 +107,9 @@ function CustomerMain() {
       <SafeAreaView style={styles.root}>
         <BookingScreen
           initialServiceType={bookingModal.serviceType}
-          onClose={() => setBookingModal({ open: false, serviceType: 'Intracity' })}
+          onClose={() => setBookingModal({ open: false, serviceType: null })}
           onBooked={(newBooking) => {
-            setBookingModal({ open: false, serviceType: 'Intracity' });
+            setBookingModal({ open: false, serviceType: null });
             setTrackedBooking(newBooking);
             setActiveTab('track');
           }}
@@ -132,7 +132,7 @@ function CustomerMain() {
         {activeTab === 'home' && (
           <HomeScreen
             onNavigateTab={(t) => setActiveTab(t)}
-            onOpenBooking={(svc = 'Intracity') => setBookingModal({ open: true, serviceType: svc })}
+            onOpenBooking={(svc = null) => setBookingModal({ open: true, serviceType: svc })}
             onOpenOrder={(ord) => {
               setTrackedBooking(ord);
               setActiveTab('track');
@@ -171,7 +171,7 @@ function CustomerMain() {
 
         <TouchableOpacity
           style={styles.bookFabWrap}
-          onPress={() => setBookingModal({ open: true, serviceType: 'Intracity' })}
+          onPress={() => setBookingModal({ open: true, serviceType: null })}
         >
           <View style={styles.bookFab}>
             <Ionicons name="add" size={26} color="#FFFFFF" />

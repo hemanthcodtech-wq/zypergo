@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   View,
   Text,
@@ -9,12 +9,14 @@ import {
   Modal,
   ActivityIndicator,
   Alert,
+  Image,
+  Switch,
 } from 'react-native';
 import MapView, { Marker } from 'react-native-maps';
 import * as Location from 'expo-location';
+import * as ImagePicker from 'expo-image-picker';
 import { Ionicons } from '@expo/vector-icons';
 import api from '../services/api';
-import LocationDisclosureModal from '../components/LocationDisclosureModal';
 import { useAuth } from '../context/AuthContext';
 import { getSavedLocation, setSavedLocation } from '../services/customerCache';
 import {
@@ -24,6 +26,7 @@ import {
   searchPlaces,
   getGoogleRouteDistance,
 } from '../services/locationService';
+import LocationDisclosureModal from '../components/LocationDisclosureModal';
 
 const DEFAULT_VEHICLES = [
   { vehicleType: 'Scooter', displayName: 'Scooter (Bike)', maxWeight: 20, baseFare: 50, baseKm: 3, perKm: 7, etaText: '10 mins' },
@@ -32,7 +35,22 @@ const DEFAULT_VEHICLES = [
   { vehicleType: 'Tata Ace', displayName: 'Tata Ace', maxWeight: 750, baseFare: 280, baseKm: 5, perKm: 18, etaText: '10 mins' },
   { vehicleType: 'Pickup 8ft', displayName: 'Pickup 8ft', maxWeight: 1200, baseFare: 420, baseKm: 5, perKm: 22, etaText: '10 mins' },
   { vehicleType: 'Pickup 9ft', displayName: 'Pickup 9ft', maxWeight: 1700, baseFare: 520, baseKm: 5, perKm: 26, etaText: '10 mins' },
+  { vehicleType: '14ft', displayName: '14ft Truck', maxWeight: 3500, baseFare: 800, baseKm: 10, perKm: 32, etaText: '15 mins' },
+  { vehicleType: '17ft', displayName: '17ft Truck', maxWeight: 6000, baseFare: 1200, baseKm: 10, perKm: 42, etaText: '20 mins' },
 ];
+
+const PARCEL_CATEGORIES = [
+  'General Parcel',
+  'Documents & Books',
+  'Electronics & Gadgets',
+  'Clothing & Apparel',
+  'Food & Groceries',
+  'Household Items',
+  'Fragile / Glassware',
+  'Industrial & B2B',
+];
+
+const WEIGHT_PRESETS = ['1', '2', '5', '10', '20', '50', '100'];
 
 function calcVehiclePrice(v, distKm) {
   const baseKm = v.baseKm ?? 3;
@@ -42,34 +60,56 @@ function calcVehiclePrice(v, distKm) {
   return Math.max(v.minimumCharge || baseFare, Math.round(baseFare + extraKm * perKm));
 }
 
-export default function BookingScreen({ initialServiceType = 'Intracity', onClose, onBooked, onRequestLocationDisclosure }) {
+function getRecommendedVehicleType(weightVal, vehicleList) {
+  const w = parseFloat(weightVal) || 1;
+  const match = vehicleList.find((v) => (v.maxWeight || 20) >= w);
+  return match ? match.vehicleType : vehicleList[vehicleList.length - 1]?.vehicleType || 'Scooter';
+}
+
+export default function BookingScreen({ initialServiceType = null, onClose, onBooked }) {
   const { user } = useAuth();
-  const [step, setStep] = useState(1); // 1 = Locations & Parcel, 2 = Vehicle, 3 = Confirm & Pay
+  // Step 0 = Service Popup (Within City / Outstation), 1 = Book Parcel, 2 = Vehicle, 3 = Schedule & Pay
+  const [step, setStep] = useState(initialServiceType ? 1 : 0);
   const [serviceType, setServiceType] = useState(initialServiceType || 'Intracity');
 
   const [pickup, setPickup] = useState({ address: '', pincode: '500001', lat: null, lng: null });
   const [drop, setDrop] = useState({ address: '', pincode: '500001', lat: null, lng: null });
+  const [pickupLink, setPickupLink] = useState('');
+  const [dropLink, setDropLink] = useState('');
   const [receiverName, setReceiverName] = useState('');
   const [receiverPhone, setReceiverPhone] = useState('');
   const [weight, setWeight] = useState('1');
+  const [lengthCm, setLengthCm] = useState('');
+  const [widthCm, setWidthCm] = useState('');
+  const [heightCm, setHeightCm] = useState('');
   const [category, setCategory] = useState('General Parcel');
+  const [showCategoryModal, setShowCategoryModal] = useState(false);
+  const [parcelImage, setParcelImage] = useState('');
+  const [fragile, setFragile] = useState(false);
+  const [cashOnDelivery, setCashOnDelivery] = useState(false);
 
   const [vehicles, setVehicles] = useState(DEFAULT_VEHICLES);
   const [selectedVehicle, setSelectedVehicle] = useState('Scooter');
+  const [helpersNeeded, setHelpersNeeded] = useState(false);
+  const [helperWorkType, setHelperWorkType] = useState('Load & Unload');
+  const [helperCount, setHelperCount] = useState(1);
+
+  const [pickupMode, setPickupMode] = useState('instant'); // 'instant' | 'scheduled'
   const [distanceKm, setDistanceKm] = useState(5);
   const [paymentMode, setPaymentMode] = useState('Cash');
   const [submitting, setSubmitting] = useState(false);
 
   // Map picker modal state
   const [mapPicker, setMapPicker] = useState({ visible: false, target: 'pickup' });
-  const [mapCoords, setMapCoords] = useState({ latitude: 17.385, longitude: 78.4867 });
+  const [mapCoords, setMapCoords] = useState(null);
   const [mapAddr, setMapAddr] = useState('');
   const [mapPincode, setMapPincode] = useState('500001');
   const [searchQuery, setSearchQuery] = useState('');
   const [searchResults, setSearchResults] = useState([]);
   const [resolvingAddr, setResolvingAddr] = useState(false);
+
   const [showInlineDisclosure, setShowInlineDisclosure] = useState(false);
-  const inlineDisclosureResolveRef = React.useRef(null);
+  const inlineDisclosureResolveRef = useRef(null);
 
   const requestInlineDisclosure = () =>
     new Promise((resolve) => {
@@ -80,13 +120,14 @@ export default function BookingScreen({ initialServiceType = 'Intracity', onClos
   useEffect(() => {
     getSavedLocation().then((loc) => {
       if (loc?.lat && loc?.lng) {
+        const coords = { latitude: Number(loc.lat), longitude: Number(loc.lng) };
         setPickup({
           address: loc.formattedAddress || loc.address || '',
           pincode: loc.pincode || '500001',
-          lat: loc.lat,
-          lng: loc.lng,
+          lat: Number(loc.lat),
+          lng: Number(loc.lng),
         });
-        setMapCoords({ latitude: loc.lat, longitude: loc.lng });
+        setMapCoords(coords);
       }
     });
 
@@ -99,6 +140,13 @@ export default function BookingScreen({ initialServiceType = 'Intracity', onClos
       .catch(() => {});
   }, []);
 
+  // Auto-select recommended vehicle whenever weight changes
+  useEffect(() => {
+    const rec = getRecommendedVehicleType(weight, vehicles);
+    setSelectedVehicle(rec);
+  }, [weight, vehicles]);
+
+  // Google Routes API road distance
   useEffect(() => {
     if (!pickup.lat || !pickup.lng || !drop.lat || !drop.lng) return;
     getGoogleRouteDistance(pickup.lat, pickup.lng, drop.lat, drop.lng).then((res) => {
@@ -108,35 +156,86 @@ export default function BookingScreen({ initialServiceType = 'Intracity', onClos
     });
   }, [pickup.lat, pickup.lng, drop.lat, drop.lng]);
 
+  const handleMapLinkPaste = async (target, rawText) => {
+    if (target === 'pickup') setPickupLink(rawText);
+    else setDropLink(rawText);
+
+    const trimmed = rawText.trim();
+    if (!trimmed) return;
+
+    let lat = null;
+    let lng = null;
+    const patterns = [
+      /@(-?\d+\.\d+),(-?\d+\.\d+)/,
+      /[?&](?:q|query|ll)=(-?\d+\.\d+),(-?\d+\.\d+)/,
+      /!3d(-?\d+\.\d+)!4d(-?\d+\.\d+)/,
+    ];
+    for (const p of patterns) {
+      const m = trimmed.match(p);
+      if (m) {
+        lat = parseFloat(m[1]);
+        lng = parseFloat(m[2]);
+        break;
+      }
+    }
+
+    if (lat == null && /^https?:\/\//i.test(trimmed)) {
+      try {
+        const res = await api.get(`/bookings/resolve-map-link?url=${encodeURIComponent(trimmed)}`);
+        if (res.data?.success && res.data.lat && res.data.lng) {
+          lat = Number(res.data.lat);
+          lng = Number(res.data.lng);
+        }
+      } catch {}
+    }
+
+    if (lat != null && lng != null) {
+      const geo = await reverseGeocode(lat, lng);
+      const payload = {
+        address: geo.formattedAddress,
+        pincode: geo.pincode || '500001',
+        lat,
+        lng,
+      };
+      if (target === 'pickup') setPickup(payload);
+      else setDrop(payload);
+    }
+  };
+
   const openPicker = async (target) => {
     setSearchQuery('');
     setSearchResults([]);
     const existing = target === 'pickup' ? pickup : drop;
-    let startCoords = existing.lat && existing.lng ? { latitude: existing.lat, longitude: existing.lng } : null;
+    let startCoords =
+      existing.lat && existing.lng ? { latitude: existing.lat, longitude: existing.lng } : null;
 
-    if (!startCoords && target === 'pickup') {
+    if (!startCoords) {
       const saved = await getSavedLocation();
       if (saved?.lat && saved?.lng) {
-        startCoords = { latitude: saved.lat, longitude: saved.lng };
+        startCoords = { latitude: Number(saved.lat), longitude: Number(saved.lng) };
       }
     }
 
-    if (startCoords) {
-      setMapCoords(startCoords);
-      setMapAddr(existing.address || '');
-      setMapPicker({ visible: true, target });
-    } else {
-      setMapPicker({ visible: true, target });
+    if (!startCoords) {
       const granted = await checkForegroundLocationGranted();
       if (granted) {
         const gps = await getCurrentGpsCoords();
-        if (gps) {
-          setMapCoords({ latitude: gps.lat, longitude: gps.lng });
-          const geo = await reverseGeocode(gps.lat, gps.lng);
-          setMapAddr(geo.formattedAddress);
-          setMapPincode(geo.pincode || '500001');
-        }
+        if (gps) startCoords = { latitude: gps.lat, longitude: gps.lng };
       }
+    }
+
+    const finalCoords = startCoords || { latitude: 17.385, longitude: 78.4867 };
+    setMapCoords(finalCoords);
+    setMapAddr(existing.address || '');
+    setMapPicker({ visible: true, target });
+
+    // Always refresh reverse address if empty
+    if (!existing.address && startCoords) {
+      setResolvingAddr(true);
+      const geo = await reverseGeocode(startCoords.latitude, startCoords.longitude);
+      setMapAddr(geo.formattedAddress);
+      setMapPincode(geo.pincode || '500001');
+      setResolvingAddr(false);
     }
   };
 
@@ -172,6 +271,7 @@ export default function BookingScreen({ initialServiceType = 'Intracity', onClos
   };
 
   const confirmPickerLocation = async () => {
+    if (!mapCoords) return;
     const payload = {
       address: mapAddr || `${mapCoords.latitude.toFixed(5)}, ${mapCoords.longitude.toFixed(5)}`,
       pincode: mapPincode || '500001',
@@ -187,8 +287,29 @@ export default function BookingScreen({ initialServiceType = 'Intracity', onClos
     setMapPicker({ visible: false, target: 'pickup' });
   };
 
+  const handlePickParcelPhoto = async (useCamera = false) => {
+    const perm = useCamera
+      ? await ImagePicker.requestCameraPermissionsAsync()
+      : await ImagePicker.requestMediaLibraryPermissionsAsync();
+    if (perm.status !== 'granted') {
+      Alert.alert('Permission Required', 'Allow camera/gallery access to attach parcel photo.');
+      return;
+    }
+    const res = useCamera
+      ? await ImagePicker.launchCameraAsync({ quality: 0.5, base64: true })
+      : await ImagePicker.launchImageLibraryAsync({ mediaTypes: ImagePicker.MediaTypeOptions.Images, quality: 0.5, base64: true });
+    if (!res.canceled && res.assets?.[0]) {
+      const a = res.assets[0];
+      setParcelImage(a.base64 ? `data:image/jpeg;base64,${a.base64}` : a.uri);
+    }
+  };
+
   const selectedVehicleObj = vehicles.find((v) => v.vehicleType === selectedVehicle) || vehicles[0];
-  const estimatedTotal = calcVehiclePrice(selectedVehicleObj, distanceKm);
+  const recommendedType = getRecommendedVehicleType(weight, vehicles);
+  const baseVehiclePrice = calcVehiclePrice(selectedVehicleObj, distanceKm);
+  const helperRate = helperWorkType === 'Load & Unload' ? 350 : 200;
+  const helperTotalFee = helpersNeeded ? helperCount * helperRate : 0;
+  const estimatedTotal = baseVehiclePrice + helperTotalFee;
 
   const handleCreateBooking = async () => {
     setSubmitting(true);
@@ -208,13 +329,26 @@ export default function BookingScreen({ initialServiceType = 'Intracity', onClos
         packageDetails: {
           category: category || 'General Parcel',
           weight: Number(weight) || 1,
+          dimensions: {
+            length: Number(lengthCm) || undefined,
+            width: Number(widthCm) || undefined,
+            height: Number(heightCm) || undefined,
+          },
+          fragile,
           value: 500,
           prohibitedDeclared: true,
         },
+        photos: parcelImage ? { parcelUrl: parcelImage } : undefined,
+        helpers: helpersNeeded
+          ? { needed: true, count: helperCount, workType: helperWorkType }
+          : { needed: false },
+        scheduling: {
+          type: pickupMode === 'instant' ? 'Now' : 'Later',
+        },
         payment: {
-          mode: paymentMode,
-          payer: 'Sender',
-          status: paymentMode === 'Cash' ? 'Pending' : 'Completed',
+          mode: cashOnDelivery ? 'Cash' : paymentMode,
+          payer: cashOnDelivery ? 'Receiver' : 'Sender',
+          status: cashOnDelivery || paymentMode === 'Cash' ? 'Pending' : 'Completed',
         },
         vehicleType: selectedVehicleObj.vehicleType,
         distanceKm,
@@ -238,51 +372,107 @@ export default function BookingScreen({ initialServiceType = 'Intracity', onClos
     }
   };
 
+  // STEP 0: Bottom Sheet Popup ("Choose your service": Within City vs Outstation)
+  if (step === 0) {
+    return (
+      <View style={styles.step0Backdrop}>
+        <TouchableOpacity style={{ flex: 1 }} activeOpacity={1} onPress={onClose} />
+        <View style={styles.step0Sheet}>
+          <View style={styles.step0Header}>
+            <Text style={styles.step0Title}>Choose your service</Text>
+            <TouchableOpacity onPress={onClose} style={styles.step0Close}>
+              <Ionicons name="close" size={18} color="#475569" />
+            </TouchableOpacity>
+          </View>
+
+          <TouchableOpacity
+            style={styles.serviceOption}
+            onPress={() => {
+              setServiceType('Intracity');
+              setStep(1);
+            }}
+          >
+            <View style={[styles.serviceIcon, { backgroundColor: '#EFF6FF' }]}>
+              <Ionicons name="bicycle" size={24} color="#0052CC" />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.serviceTitle}>Within City</Text>
+              <Text style={styles.serviceSub}>Instant local pickup & drop across Hyderabad / city</Text>
+            </View>
+            <Ionicons name="chevron-forward" size={18} color="#94A3B8" />
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            style={styles.serviceOption}
+            onPress={() => {
+              setServiceType('Outstation');
+              setStep(1);
+            }}
+          >
+            <View style={[styles.serviceIcon, { backgroundColor: '#FFF7ED' }]}>
+              <Ionicons name="bus" size={24} color="#EA580C" />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.serviceTitle}>Outstation</Text>
+              <Text style={styles.serviceSub}>Intercity hub-to-hub & direct truck delivery</Text>
+            </View>
+            <Ionicons name="chevron-forward" size={18} color="#94A3B8" />
+          </TouchableOpacity>
+        </View>
+      </View>
+    );
+  }
+
   return (
     <View style={styles.container}>
       {/* Header */}
       <View style={styles.header}>
-        <TouchableOpacity onPress={() => (step > 1 ? setStep(step - 1) : onClose?.())} style={styles.backBtn}>
+        <TouchableOpacity onPress={() => (step > 1 ? setStep(step - 1) : setStep(0))} style={styles.backBtn}>
           <Ionicons name="arrow-back" size={22} color="#0F172A" />
         </TouchableOpacity>
         <Text style={styles.headerTitle}>
-          {step === 1 ? 'Book Delivery' : step === 2 ? 'Choose Vehicle' : 'Confirm & Pay'}
+          {step === 1 ? `Book Parcel (${serviceType === 'Intracity' ? 'Within City' : 'Outstation'})` : step === 2 ? 'Choose Your Delivery Vehicle' : 'Confirm & Schedule'}
         </Text>
         <View style={{ width: 32 }} />
       </View>
 
       {step === 1 && (
-        <ScrollView style={styles.scroll} contentContainerStyle={styles.scrollContent}>
-          <View style={styles.segRow}>
-            {['Intracity', 'Outstation'].map((t) => (
-              <TouchableOpacity
-                key={t}
-                style={[styles.segBtn, serviceType === t && styles.segBtnActive]}
-                onPress={() => setServiceType(t)}
-              >
-                <Text style={[styles.segText, serviceType === t && styles.segTextActive]}>
-                  {t === 'Intracity' ? 'Within City' : 'Outstation'}
-                </Text>
-              </TouchableOpacity>
-            ))}
-          </View>
-
+        <ScrollView style={styles.scroll} contentContainerStyle={styles.scrollContent} keyboardShouldPersistTaps="handled">
+          {/* Pickup Location */}
           <Text style={styles.label}>Pickup Location *</Text>
           <TouchableOpacity style={styles.pickerBtn} onPress={() => openPicker('pickup')}>
             <Ionicons name="radio-button-on" size={16} color="#16A34A" />
             <Text style={styles.pickerText} numberOfLines={2}>
               {pickup.address || 'Tap to choose pickup on map'}
             </Text>
+            <Ionicons name="map-outline" size={18} color="#0052CC" />
           </TouchableOpacity>
+          <TextInput
+            style={styles.linkInput}
+            placeholder="Or paste Google Maps pickup link..."
+            placeholderTextColor="#94A3B8"
+            value={pickupLink}
+            onChangeText={(t) => handleMapLinkPaste('pickup', t)}
+          />
 
+          {/* Drop Location */}
           <Text style={styles.label}>Drop Location *</Text>
           <TouchableOpacity style={styles.pickerBtn} onPress={() => openPicker('drop')}>
             <Ionicons name="location" size={16} color="#DC2626" />
             <Text style={styles.pickerText} numberOfLines={2}>
               {drop.address || 'Tap to choose drop on map'}
             </Text>
+            <Ionicons name="map-outline" size={18} color="#0052CC" />
           </TouchableOpacity>
+          <TextInput
+            style={styles.linkInput}
+            placeholder="Or paste Google Maps drop link..."
+            placeholderTextColor="#94A3B8"
+            value={dropLink}
+            onChangeText={(t) => handleMapLinkPaste('drop', t)}
+          />
 
+          {/* Receiver Details */}
           <Text style={styles.label}>Receiver Name</Text>
           <TextInput
             style={styles.input}
@@ -303,23 +493,75 @@ export default function BookingScreen({ initialServiceType = 'Intracity', onClos
             maxLength={10}
           />
 
-          <View style={styles.row2}>
-            <View style={{ flex: 1 }}>
-              <Text style={styles.label}>Weight (kg)</Text>
-              <TextInput
-                style={styles.input}
-                value={weight}
-                onChangeText={setWeight}
-                keyboardType="decimal-pad"
-              />
+          {/* Parcel Category Dropdown */}
+          <Text style={styles.label}>Parcel Category</Text>
+          <TouchableOpacity style={styles.dropdownBtn} onPress={() => setShowCategoryModal(true)}>
+            <Text style={styles.dropdownText}>{category}</Text>
+            <Ionicons name="chevron-down" size={18} color="#64748B" />
+          </TouchableOpacity>
+
+          {/* Weight Selection (Presets + Custom) */}
+          <Text style={styles.label}>Parcel Weight (kg)</Text>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: 10 }}>
+            <View style={{ flexDirection: 'row', gap: 8 }}>
+              {WEIGHT_PRESETS.map((w) => (
+                <TouchableOpacity
+                  key={w}
+                  style={[styles.weightChip, weight === w && styles.weightChipActive]}
+                  onPress={() => setWeight(w)}
+                >
+                  <Text style={[styles.weightChipText, weight === w && styles.weightChipTextActive]}>{w} kg</Text>
+                </TouchableOpacity>
+              ))}
             </View>
-            <View style={{ flex: 1.5 }}>
-              <Text style={styles.label}>Category</Text>
-              <TextInput
-                style={styles.input}
-                value={category}
-                onChangeText={setCategory}
-              />
+          </ScrollView>
+          <TextInput
+            style={styles.input}
+            placeholder="Or enter exact weight in kg"
+            placeholderTextColor="#94A3B8"
+            value={weight}
+            onChangeText={setWeight}
+            keyboardType="decimal-pad"
+          />
+
+          {/* Dimensions (Optional) */}
+          <Text style={styles.label}>Dimensions in cm (Optional: L × W × H)</Text>
+          <View style={styles.row3}>
+            <TextInput style={[styles.input, { flex: 1 }]} placeholder="L" placeholderTextColor="#94A3B8" value={lengthCm} onChangeText={setLengthCm} keyboardType="number-pad" />
+            <TextInput style={[styles.input, { flex: 1 }]} placeholder="W" placeholderTextColor="#94A3B8" value={widthCm} onChangeText={setWidthCm} keyboardType="number-pad" />
+            <TextInput style={[styles.input, { flex: 1 }]} placeholder="H" placeholderTextColor="#94A3B8" value={heightCm} onChangeText={setHeightCm} keyboardType="number-pad" />
+          </View>
+
+          {/* Parcel Photo (Camera / Gallery) */}
+          <Text style={styles.label}>Parcel Photo (Optional)</Text>
+          <View style={styles.photoRow}>
+            <TouchableOpacity style={styles.photoBtn} onPress={() => handlePickParcelPhoto(true)}>
+              <Ionicons name="camera" size={18} color="#0052CC" />
+              <Text style={styles.photoBtnText}>Take Photo</Text>
+            </TouchableOpacity>
+            <TouchableOpacity style={styles.photoBtn} onPress={() => handlePickParcelPhoto(false)}>
+              <Ionicons name="image" size={18} color="#0052CC" />
+              <Text style={styles.photoBtnText}>Gallery</Text>
+            </TouchableOpacity>
+          </View>
+          {!!parcelImage && (
+            <View style={styles.photoPreviewWrap}>
+              <Image source={{ uri: parcelImage }} style={styles.photoPreview} />
+              <TouchableOpacity style={styles.removePhotoBtn} onPress={() => setParcelImage('')}>
+                <Ionicons name="close-circle" size={22} color="#DC2626" />
+              </TouchableOpacity>
+            </View>
+          )}
+
+          {/* Fragile & COD Toggles */}
+          <View style={styles.toggleCard}>
+            <View style={styles.toggleRow}>
+              <Text style={styles.toggleLabel}>Fragile / Handle with Care</Text>
+              <Switch value={fragile} onValueChange={setFragile} />
+            </View>
+            <View style={[styles.toggleRow, { borderBottomWidth: 0 }]}>
+              <Text style={styles.toggleLabel}>Cash on Delivery (Receiver Pays)</Text>
+              <Switch value={cashOnDelivery} onValueChange={setCashOnDelivery} />
             </View>
           </View>
 
@@ -333,7 +575,7 @@ export default function BookingScreen({ initialServiceType = 'Intracity', onClos
               setStep(2);
             }}
           >
-            <Text style={styles.primaryBtnText}>Choose Vehicle</Text>
+            <Text style={styles.primaryBtnText}>Choose Vehicle →</Text>
           </TouchableOpacity>
         </ScrollView>
       )}
@@ -350,9 +592,21 @@ export default function BookingScreen({ initialServiceType = 'Intracity', onClos
               </View>
             </View>
 
+            <View style={styles.recBanner}>
+              <Ionicons name="sparkles" size={16} color="#047857" />
+              <Text style={styles.recBannerText}>
+                Based on your {weight || 1} kg parcel,{' '}
+                <Text style={{ fontWeight: '900' }}>
+                  {vehicles.find((v) => v.vehicleType === recommendedType)?.displayName || recommendedType}
+                </Text>{' '}
+                is recommended.
+              </Text>
+            </View>
+
             {vehicles.map((v) => {
               const price = calcVehiclePrice(v, distanceKm);
               const isSelected = selectedVehicle === v.vehicleType;
+              const isRec = recommendedType === v.vehicleType;
               return (
                 <TouchableOpacity
                   key={v.vehicleType}
@@ -360,7 +614,14 @@ export default function BookingScreen({ initialServiceType = 'Intracity', onClos
                   onPress={() => setSelectedVehicle(v.vehicleType)}
                 >
                   <View style={{ flex: 1 }}>
-                    <Text style={styles.vehName}>{v.displayName}</Text>
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                      <Text style={styles.vehName}>{v.displayName}</Text>
+                      {isRec && (
+                        <View style={styles.recPill}>
+                          <Text style={styles.recPillText}>Recommended</Text>
+                        </View>
+                      )}
+                    </View>
                     <Text style={styles.vehMeta}>
                       Up to {v.maxWeight} kg • {v.etaText || '10 mins'}
                     </Text>
@@ -369,11 +630,57 @@ export default function BookingScreen({ initialServiceType = 'Intracity', onClos
                 </TouchableOpacity>
               );
             })}
+
+            {/* Need Helpers Toggle */}
+            {selectedVehicle !== 'Scooter' && (
+              <View style={styles.helperCard}>
+                <View style={styles.toggleRow}>
+                  <View>
+                    <Text style={styles.toggleLabel}>Need Helpers / Labour?</Text>
+                    <Text style={{ fontSize: 11, color: '#64748B' }}>For loading & unloading heavy items</Text>
+                  </View>
+                  <Switch value={helpersNeeded} onValueChange={setHelpersNeeded} />
+                </View>
+                {helpersNeeded && (
+                  <View style={{ marginTop: 10, gap: 8 }}>
+                    <View style={{ flexDirection: 'row', gap: 6 }}>
+                      {['Load Only', 'Unload Only', 'Load & Unload'].map((wt) => (
+                        <TouchableOpacity
+                          key={wt}
+                          style={[styles.weightChip, helperWorkType === wt && styles.weightChipActive]}
+                          onPress={() => setHelperWorkType(wt)}
+                        >
+                          <Text style={[styles.weightChipText, helperWorkType === wt && styles.weightChipTextActive]}>
+                            {wt}
+                          </Text>
+                        </TouchableOpacity>
+                      ))}
+                    </View>
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+                      <Text style={{ fontSize: 12, fontWeight: '800', color: '#334155' }}>Helpers:</Text>
+                      {[1, 2, 3].map((cnt) => (
+                        <TouchableOpacity
+                          key={cnt}
+                          style={[styles.weightChip, helperCount === cnt && styles.weightChipActive]}
+                          onPress={() => setHelperCount(cnt)}
+                        >
+                          <Text style={[styles.weightChipText, helperCount === cnt && styles.weightChipTextActive]}>
+                            {cnt}
+                          </Text>
+                        </TouchableOpacity>
+                      ))}
+                    </View>
+                  </View>
+                )}
+              </View>
+            )}
           </ScrollView>
 
           <View style={styles.bottomBar}>
             <View>
-              <Text style={styles.bottomMeta}>{distanceKm} km • {selectedVehicleObj.displayName}</Text>
+              <Text style={styles.bottomMeta}>
+                {distanceKm} km • {selectedVehicleObj.displayName}
+              </Text>
               <Text style={styles.bottomPrice}>₹{estimatedTotal}</Text>
             </View>
             <TouchableOpacity style={styles.continueBtn} onPress={() => setStep(3)}>
@@ -388,8 +695,30 @@ export default function BookingScreen({ initialServiceType = 'Intracity', onClos
           <View style={styles.summaryCard}>
             <Text style={styles.summaryHeading}>Booking Summary</Text>
             <Text style={styles.summaryLine}>Distance: {distanceKm} km</Text>
+            <Text style={styles.summaryLine}>Parcel: {weight || 1} kg • {category}</Text>
             <Text style={styles.summaryLine}>Vehicle: {selectedVehicleObj.displayName}</Text>
-            <Text style={styles.summaryLine}>Total Amount: ₹{estimatedTotal}</Text>
+            {helpersNeeded && (
+              <Text style={styles.summaryLine}>Helpers: {helperCount} ({helperWorkType}) • ₹{helperTotalFee}</Text>
+            )}
+            <Text style={[styles.summaryLine, { fontSize: 16, color: '#0052CC', marginTop: 4 }]}>
+              Total Amount: ₹{estimatedTotal}
+            </Text>
+          </View>
+
+          <Text style={styles.label}>Pickup Timing</Text>
+          <View style={styles.segRow}>
+            {[
+              { id: 'instant', label: 'Instant Pickup (Now)' },
+              { id: 'scheduled', label: 'Schedule Later' },
+            ].map((pm) => (
+              <TouchableOpacity
+                key={pm.id}
+                style={[styles.segBtn, pickupMode === pm.id && styles.segBtnActive]}
+                onPress={() => setPickupMode(pm.id)}
+              >
+                <Text style={[styles.segText, pickupMode === pm.id && styles.segTextActive]}>{pm.label}</Text>
+              </TouchableOpacity>
+            ))}
           </View>
 
           <Text style={styles.label}>Payment Mode</Text>
@@ -414,6 +743,32 @@ export default function BookingScreen({ initialServiceType = 'Intracity', onClos
           </TouchableOpacity>
         </ScrollView>
       )}
+
+      {/* Category Picker Modal */}
+      <Modal visible={showCategoryModal} transparent animationType="slide">
+        <View style={styles.catBackdrop}>
+          <View style={styles.catSheet}>
+            <Text style={styles.catTitle}>Select Parcel Category</Text>
+            {PARCEL_CATEGORIES.map((c) => (
+              <TouchableOpacity
+                key={c}
+                style={[styles.catItem, category === c && { backgroundColor: '#EFF6FF' }]}
+                onPress={() => {
+                  setCategory(c);
+                  setShowCategoryModal(false);
+                }}
+              >
+                <Text style={[styles.catItemText, category === c && { color: '#0052CC', fontWeight: '900' }]}>
+                  {c}
+                </Text>
+              </TouchableOpacity>
+            ))}
+            <TouchableOpacity style={styles.catCloseBtn} onPress={() => setShowCategoryModal(false)}>
+              <Text style={styles.catCloseText}>Cancel</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      </Modal>
 
       {/* Map Picker Modal */}
       <Modal visible={mapPicker.visible} animationType="slide">
@@ -458,26 +813,28 @@ export default function BookingScreen({ initialServiceType = 'Intracity', onClos
           </View>
 
           <View style={{ flex: 1 }}>
-            <MapView
-              style={{ flex: 1 }}
-              region={{
-                latitude: mapCoords.latitude,
-                longitude: mapCoords.longitude,
-                latitudeDelta: 0.012,
-                longitudeDelta: 0.012,
-              }}
-              onPress={async (e) => {
-                const { latitude, longitude } = e.nativeEvent.coordinate;
-                setMapCoords({ latitude, longitude });
-                setResolvingAddr(true);
-                const geo = await reverseGeocode(latitude, longitude);
-                setMapAddr(geo.formattedAddress);
-                setMapPincode(geo.pincode || '500001');
-                setResolvingAddr(false);
-              }}
-            >
-              <Marker coordinate={mapCoords} />
-            </MapView>
+            {mapCoords && (
+              <MapView
+                style={{ flex: 1 }}
+                region={{
+                  latitude: mapCoords.latitude,
+                  longitude: mapCoords.longitude,
+                  latitudeDelta: 0.012,
+                  longitudeDelta: 0.012,
+                }}
+                onPress={async (e) => {
+                  const { latitude, longitude } = e.nativeEvent.coordinate;
+                  setMapCoords({ latitude, longitude });
+                  setResolvingAddr(true);
+                  const geo = await reverseGeocode(latitude, longitude);
+                  setMapAddr(geo.formattedAddress);
+                  setMapPincode(geo.pincode || '500001');
+                  setResolvingAddr(false);
+                }}
+              >
+                <Marker coordinate={mapCoords} />
+              </MapView>
+            )}
 
             <TouchableOpacity style={styles.gpsFab} onPress={handleLocateInPicker}>
               <Ionicons name="locate" size={20} color="#0052CC" />
@@ -518,6 +875,31 @@ export default function BookingScreen({ initialServiceType = 'Intracity', onClos
 }
 
 const styles = StyleSheet.create({
+  step0Backdrop: { flex: 1, backgroundColor: 'rgba(15,23,42,0.55)', justifyContent: 'flex-end' },
+  step0Sheet: {
+    backgroundColor: '#FFFFFF',
+    borderTopLeftRadius: 28,
+    borderTopRightRadius: 28,
+    padding: 20,
+    paddingBottom: 30,
+  },
+  step0Header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 },
+  step0Title: { fontSize: 20, fontWeight: '900', color: '#0F172A' },
+  step0Close: { padding: 6, backgroundColor: '#F1F5F9', borderRadius: 99 },
+  serviceOption: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 14,
+    padding: 15,
+    backgroundColor: '#F8FAFC',
+    borderRadius: 18,
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+    marginBottom: 12,
+  },
+  serviceIcon: { width: 46, height: 46, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
+  serviceTitle: { fontSize: 15, fontWeight: '900', color: '#0F172A' },
+  serviceSub: { fontSize: 11.5, fontWeight: '600', color: '#64748B', marginTop: 2 },
   container: { flex: 1, backgroundColor: '#F8FAFC' },
   header: {
     flexDirection: 'row',
@@ -530,19 +912,13 @@ const styles = StyleSheet.create({
     borderBottomColor: '#E2E8F0',
   },
   backBtn: { padding: 4 },
-  headerTitle: { fontSize: 16, fontWeight: '900', color: '#0F172A' },
+  headerTitle: { fontSize: 15, fontWeight: '900', color: '#0F172A' },
   scroll: { flex: 1 },
   scrollContent: { padding: 16, paddingBottom: 36 },
-  segRow: { flexDirection: 'row', gap: 8, marginBottom: 16 },
-  segBtn: {
-    flex: 1,
-    paddingVertical: 11,
-    borderRadius: 12,
-    backgroundColor: '#E2E8F0',
-    alignItems: 'center',
-  },
+  segRow: { flexDirection: 'row', gap: 8, marginBottom: 14 },
+  segBtn: { flex: 1, paddingVertical: 11, borderRadius: 12, backgroundColor: '#E2E8F0', alignItems: 'center' },
   segBtnActive: { backgroundColor: '#0052CC' },
-  segText: { fontSize: 13, fontWeight: '800', color: '#475569' },
+  segText: { fontSize: 12.5, fontWeight: '800', color: '#475569' },
   segTextActive: { color: '#FFFFFF' },
   label: { fontSize: 11, fontWeight: '800', color: '#475569', textTransform: 'uppercase', marginBottom: 6 },
   pickerBtn: {
@@ -553,30 +929,94 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: '#CBD5E1',
     borderRadius: 14,
-    padding: 14,
-    marginBottom: 14,
+    padding: 13,
+    marginBottom: 6,
   },
   pickerText: { flex: 1, fontSize: 13, fontWeight: '700', color: '#0F172A' },
+  linkInput: {
+    backgroundColor: '#F1F5F9',
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+    borderRadius: 10,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    fontSize: 11.5,
+    fontWeight: '600',
+    color: '#0F172A',
+    marginBottom: 14,
+  },
   input: {
     backgroundColor: '#FFFFFF',
     borderWidth: 1,
     borderColor: '#CBD5E1',
     borderRadius: 14,
     paddingHorizontal: 14,
-    paddingVertical: 12,
-    fontSize: 14,
+    paddingVertical: 11,
+    fontSize: 13.5,
     fontWeight: '700',
     color: '#0F172A',
+    marginBottom: 12,
+  },
+  dropdownBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1,
+    borderColor: '#CBD5E1',
+    borderRadius: 14,
+    paddingHorizontal: 14,
+    paddingVertical: 13,
     marginBottom: 14,
   },
-  row2: { flexDirection: 'row', gap: 10 },
-  primaryBtn: {
-    backgroundColor: '#0052CC',
-    borderRadius: 14,
-    paddingVertical: 14,
-    alignItems: 'center',
-    marginTop: 6,
+  dropdownText: { fontSize: 13.5, fontWeight: '700', color: '#0F172A' },
+  weightChip: {
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    borderRadius: 99,
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1,
+    borderColor: '#CBD5E1',
   },
+  weightChipActive: { backgroundColor: '#0052CC', borderColor: '#0052CC' },
+  weightChipText: { fontSize: 12, fontWeight: '800', color: '#334155' },
+  weightChipTextActive: { color: '#FFFFFF' },
+  row3: { flexDirection: 'row', gap: 8 },
+  photoRow: { flexDirection: 'row', gap: 10, marginBottom: 12 },
+  photoBtn: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    backgroundColor: '#EFF6FF',
+    borderWidth: 1,
+    borderColor: '#BFDBFE',
+    borderRadius: 12,
+    paddingVertical: 12,
+  },
+  photoBtnText: { fontSize: 12.5, fontWeight: '800', color: '#0052CC' },
+  photoPreviewWrap: { position: 'relative', alignSelf: 'flex-start', marginBottom: 12 },
+  photoPreview: { width: 96, height: 96, borderRadius: 12 },
+  removePhotoBtn: { position: 'absolute', top: -8, right: -8, backgroundColor: '#FFFFFF', borderRadius: 12 },
+  toggleCard: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: 16,
+    paddingHorizontal: 14,
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+    marginBottom: 14,
+  },
+  toggleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingVertical: 10,
+    borderBottomWidth: 1,
+    borderBottomColor: '#F1F5F9',
+  },
+  toggleLabel: { fontSize: 13, fontWeight: '700', color: '#0F172A' },
+  primaryBtn: { backgroundColor: '#0052CC', borderRadius: 14, paddingVertical: 14, alignItems: 'center', marginTop: 4 },
   primaryBtnText: { color: '#FFFFFF', fontSize: 14, fontWeight: '900' },
   routeSummary: {
     flexDirection: 'row',
@@ -587,25 +1027,47 @@ const styles = StyleSheet.create({
     padding: 12,
     borderWidth: 1,
     borderColor: '#E2E8F0',
-    marginBottom: 12,
+    marginBottom: 10,
   },
   routeTitle: { flex: 1, fontSize: 13, fontWeight: '800', color: '#0F172A', marginRight: 8 },
   distBadge: { backgroundColor: '#EFF6FF', paddingHorizontal: 10, paddingVertical: 5, borderRadius: 10 },
   distText: { fontSize: 12, fontWeight: '900', color: '#0052CC' },
+  recBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    backgroundColor: '#ECFDF5',
+    borderWidth: 1,
+    borderColor: '#A7F3D0',
+    borderRadius: 12,
+    padding: 10,
+    marginBottom: 12,
+  },
+  recBannerText: { flex: 1, fontSize: 11.5, fontWeight: '600', color: '#065F46' },
   vehCard: {
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: '#FFFFFF',
     borderRadius: 16,
-    padding: 15,
+    padding: 14,
     marginBottom: 10,
     borderWidth: 1.5,
     borderColor: '#E2E8F0',
   },
   vehCardActive: { borderColor: '#0052CC', backgroundColor: '#EFF6FF' },
   vehName: { fontSize: 15, fontWeight: '900', color: '#0F172A' },
+  recPill: { backgroundColor: '#10B981', paddingHorizontal: 8, paddingVertical: 2, borderRadius: 99 },
+  recPillText: { color: '#FFFFFF', fontSize: 9.5, fontWeight: '900' },
   vehMeta: { fontSize: 12, fontWeight: '600', color: '#64748B', marginTop: 2 },
   vehPrice: { fontSize: 18, fontWeight: '900', color: '#0052CC' },
+  helperCard: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: 16,
+    padding: 14,
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+    marginTop: 4,
+  },
   bottomBar: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -630,6 +1092,13 @@ const styles = StyleSheet.create({
   },
   summaryHeading: { fontSize: 15, fontWeight: '900', color: '#0F172A', marginBottom: 4 },
   summaryLine: { fontSize: 13, fontWeight: '700', color: '#334155' },
+  catBackdrop: { flex: 1, backgroundColor: 'rgba(15,23,42,0.55)', justifyContent: 'flex-end' },
+  catSheet: { backgroundColor: '#FFFFFF', borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: 18, paddingBottom: 28 },
+  catTitle: { fontSize: 16, fontWeight: '900', color: '#0F172A', marginBottom: 12 },
+  catItem: { paddingVertical: 12, paddingHorizontal: 12, borderRadius: 12 },
+  catItemText: { fontSize: 14, fontWeight: '700', color: '#334155' },
+  catCloseBtn: { marginTop: 10, paddingVertical: 12, alignItems: 'center', backgroundColor: '#F1F5F9', borderRadius: 12 },
+  catCloseText: { fontSize: 13, fontWeight: '800', color: '#475569' },
   searchWrap: { padding: 12, backgroundColor: '#F8FAFC', borderBottomWidth: 1, borderBottomColor: '#E2E8F0' },
   searchInput: {
     backgroundColor: '#FFFFFF',

@@ -111,13 +111,22 @@ export default function HomeScreen({ onNavigateTab, onOpenBooking, onOpenOrder, 
 
   useEffect(() => {
     if (!hasUserLocation) return;
-    api.get('/rider/nearby', { params: { lat: locationInfo.lat, lng: locationInfo.lng, radius: 15 } })
-      .then((res) => {
-        if (res.data?.success && Array.isArray(res.data.data)) {
-          setNearbyCaptains(res.data.data);
-        }
-      })
-      .catch(() => {});
+    let active = true;
+    const fetchCaptains = () => {
+      api.get('/rider/nearby', { params: { lat: locationInfo.lat, lng: locationInfo.lng, radius: 15 } })
+        .then((res) => {
+          if (active && res.data?.success && Array.isArray(res.data.data)) {
+            setNearbyCaptains(res.data.data);
+          }
+        })
+        .catch(() => {});
+    };
+    fetchCaptains();
+    const timer = setInterval(fetchCaptains, 12000);
+    return () => {
+      active = false;
+      clearInterval(timer);
+    };
   }, [hasUserLocation, locationInfo.lat, locationInfo.lng]);
 
   const handleLocateMe = async () => {
@@ -255,12 +264,27 @@ export default function HomeScreen({ onNavigateTab, onOpenBooking, onOpenOrder, 
                 key={c._id || idx}
                 coordinate={{ latitude: Number(c.lat), longitude: Number(c.lng) }}
                 title={c.name || 'ZyperGo Captain'}
-                description={c.vehicleType || 'Available'}
-                pinColor="#FF6B00"
-              />
+                description={`${c.vehicleType || 'Captain'} • ${c.distanceKm ? `${c.distanceKm} km away` : 'Online'}`}
+              >
+                <View style={styles.captainPin}>
+                  <Text style={styles.captainEmoji}>
+                    {(c.vehicleType || '').toLowerCase().includes('truck') || (c.vehicleType || '').toLowerCase().includes('ace') || (c.vehicleType || '').includes('ft')
+                      ? '🚚'
+                      : (c.vehicleType || '').toLowerCase().includes('3') || (c.vehicleType || '').toLowerCase().includes('auto')
+                        ? '🛺'
+                        : '🛵'}
+                  </Text>
+                </View>
+              </Marker>
             ) : null
           )}
         </MapView>
+        <View style={styles.nearbyBadge}>
+          <View style={[styles.nearbyDot, { backgroundColor: nearbyCaptains.length > 0 ? '#16A34A' : '#F59E0B' }]} />
+          <Text style={styles.nearbyText}>
+            {nearbyCaptains.length > 0 ? `${nearbyCaptains.length} Nearby Vehicles Online` : 'Scanning nearby vehicles...'}
+          </Text>
+        </View>
         <TouchableOpacity style={styles.locateFab} onPress={handleLocateMe}>
           <Ionicons name="locate" size={18} color="#0052CC" />
         </TouchableOpacity>
@@ -369,6 +393,32 @@ const styles = StyleSheet.create({
     position: 'relative',
   },
   map: { flex: 1 },
+  captainPin: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    backgroundColor: '#FFFFFF',
+    borderWidth: 2,
+    borderColor: '#FF6B00',
+    alignItems: 'center',
+    justifyContent: 'center',
+    elevation: 4,
+  },
+  captainEmoji: { fontSize: 16 },
+  nearbyBadge: {
+    position: 'absolute',
+    left: 12,
+    top: 12,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    backgroundColor: 'rgba(15,23,42,0.85)',
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 99,
+  },
+  nearbyDot: { width: 7, height: 7, borderRadius: 4 },
+  nearbyText: { color: '#FFFFFF', fontSize: 10.5, fontWeight: '800' },
   locateFab: {
     position: 'absolute',
     right: 12,
