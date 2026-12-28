@@ -125,7 +125,8 @@ export default function CustomerDashboard() {
       setUser(JSON.parse(userData));
     }
     
-    // Load saved pin if available
+    // Load saved pin if available; if new user has no pinned location yet, auto-open PinLocationModal once
+    let pinTimer = null;
     const savedPin = localStorage.getItem('zypergo_customer_location');
     if (savedPin) {
       try {
@@ -137,6 +138,11 @@ export default function CustomerDashboard() {
           setUserLocationName(parsed.formattedAddress);
         }
       } catch (e) {}
+    } else {
+      // Wait briefly so dashboard paints cleanly before showing the Pin Location popup
+      pinTimer = setTimeout(() => {
+        setShowPinModal(true);
+      }, 350);
     }
 
     // Fetch Admin-configured Home Ad Banners & persist in Cache Storage for 0ms render
