@@ -194,7 +194,10 @@ export default function FinancePricing() {
     setSavingVehicle(true);
     try {
       const targetId = encodeURIComponent(editingVehicle._id || editingVehicle.vehicleType);
-      await api.put(`/pricing/vehicles/${targetId}`, vehicleFormData);
+      await api.put(`/pricing/vehicles/${targetId}`, {
+        ...vehicleFormData,
+        minimumCharge: Number(vehicleFormData.baseFare),
+      });
       setShowVehicleModal(false);
       fetchVehicles();
     } catch (err) {
@@ -358,10 +361,6 @@ export default function FinancePricing() {
                             <span className="font-bold text-slate-800">{veh.helperFee ? `₹${veh.helperFee}` : '₹0 (Free)'}</span>
                           </div>
                         )}
-                        <div className="flex justify-between">
-                          <span className="text-slate-400 font-bold">Minimum Charge:</span>
-                          <span className="font-bold text-slate-800">₹{veh.minimumCharge || veh.baseFare || 50}</span>
-                        </div>
                         <div className="flex justify-between">
                           <span className="text-slate-400 font-bold">Avg Arrival ETA:</span>
                           <span className="font-bold text-slate-800">{veh.etaText || '10 mins'}</span>
@@ -988,30 +987,16 @@ export default function FinancePricing() {
                 )}
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="text-[10px] font-bold text-slate-500 uppercase block mb-1">Minimum Total Trip (₹)</label>
-                  <input 
-                    type="number" 
-                    min="0"
-                    value={vehicleFormData.minimumCharge} 
-                    onChange={e => setVehicleFormData({ ...vehicleFormData, minimumCharge: Number(e.target.value) })}
-                    className="w-full px-3 py-2 border border-slate-200 rounded-xl text-sm font-bold focus:ring-2 focus:ring-[#0052CC]/20 focus:border-[#0052CC] outline-none"
-                  />
-                  <span className="text-[10px] text-slate-400 font-medium">Floor price</span>
-                </div>
-
-                <div>
-                  <label className="text-[10px] font-bold text-slate-500 uppercase block mb-1">Max Payload (KG)</label>
-                  <input 
-                    type="number" 
-                    min="1"
-                    value={vehicleFormData.maxWeight} 
-                    onChange={e => setVehicleFormData({ ...vehicleFormData, maxWeight: Number(e.target.value) })}
-                    className="w-full px-3 py-2 border border-slate-200 rounded-xl text-sm font-bold focus:ring-2 focus:ring-[#0052CC]/20 focus:border-[#0052CC] outline-none"
-                  />
-                  <span className="text-[10px] text-slate-400 font-medium">Weight limit</span>
-                </div>
+              <div>
+                <label className="text-[10px] font-bold text-slate-500 uppercase block mb-1">Max Payload (KG)</label>
+                <input 
+                  type="number" 
+                  min="1"
+                  value={vehicleFormData.maxWeight} 
+                  onChange={e => setVehicleFormData({ ...vehicleFormData, maxWeight: Number(e.target.value) })}
+                  className="w-full px-3 py-2 border border-slate-200 rounded-xl text-sm font-bold focus:ring-2 focus:ring-[#0052CC]/20 focus:border-[#0052CC] outline-none"
+                />
+                <span className="text-[10px] text-slate-400 font-medium">Weight limit</span>
               </div>
 
               <div className="flex items-center gap-2 pt-2 border-t border-slate-100">

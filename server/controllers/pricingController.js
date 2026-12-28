@@ -118,11 +118,14 @@ exports.updateVehiclePricing = async (req, res) => {
       return res.status(404).json({ success: false, error: 'Vehicle config not found.' });
     }
 
-    if (baseFare !== undefined) config.baseFare = Number(baseFare);
+    if (baseFare !== undefined) {
+      config.baseFare = Number(baseFare);
+      config.minimumCharge = Number(baseFare);
+    }
     if (baseKm !== undefined) config.baseKm = Number(baseKm);
     if (perKm !== undefined) config.perKm = Number(perKm);
     if (helperFee !== undefined) config.helperFee = Number(helperFee);
-    if (minimumCharge !== undefined) config.minimumCharge = Number(minimumCharge);
+    if (minimumCharge !== undefined && baseFare === undefined) config.minimumCharge = Number(minimumCharge);
     if (maxWeight !== undefined) config.maxWeight = Number(maxWeight);
     if (isActive !== undefined) config.isActive = Boolean(isActive);
     if (displayName) config.displayName = displayName;
