@@ -2705,7 +2705,7 @@ export default function BookingFlow() {
               </div>
             </div>
 
-            <div className="p-4 border-t border-slate-100 bg-white mt-auto">
+            <div className="p-4 border-t border-slate-100 bg-white">
               <label className="flex items-start gap-2.5 mb-3 cursor-pointer select-none">
                 <input
                   type="checkbox"
@@ -2734,6 +2734,10 @@ export default function BookingFlow() {
                 const calculatedFragileFee = (formData.fragile && serviceFees.fragileEnabled) ? serviceFees.fragileFee : 0;
                 const calculatedPackagingFee = (formData.securePackaging && serviceFees.packagingEnabled) ? serviceFees.securePackagingFee : 0;
                 const totalBookingAmount = estimatedFare + calculatedHelperFee + calculatedFragileFee + calculatedPackagingFee;
+                const walletDiscount = (useWallet && walletInfo.balance > 0)
+                  ? Math.min(walletInfo.balance, walletInfo.maxPerOrder, totalBookingAmount)
+                  : 0;
+                const finalPayableAmount = Math.max(0, totalBookingAmount - walletDiscount);
                 return (
                   <button
                     onClick={() => {
@@ -2758,7 +2762,7 @@ export default function BookingFlow() {
                     {loading ? (
                       <div className="w-5 h-5 border-2 border-white/30 border-t-white rounded-full animate-spin"></div>
                     ) : (
-                      formData.cashOnDelivery ? `Confirm Booking (₹${totalBookingAmount})` : `Proceed to Pay ₹${totalBookingAmount}`
+                      formData.cashOnDelivery ? `Confirm Booking (₹${finalPayableAmount})` : `Proceed to Pay ₹${finalPayableAmount}`
                     )}
                   </button>
                 );
