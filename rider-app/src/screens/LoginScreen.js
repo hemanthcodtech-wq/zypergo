@@ -119,7 +119,7 @@ export default function LoginScreen({ onSwitchToSignup }) {
         setLoading(false);
         return;
       }
-      const res = await api.post('/auth/google', { credential: idToken, role: 'Rider' });
+      const res = await api.post('/auth/google', { token: idToken, role: 'Rider', isSignup: false });
       if (res.data?.success && res.data?.token && res.data?.data) {
         await loginWithSession(res.data.token, res.data.data);
       } else {
