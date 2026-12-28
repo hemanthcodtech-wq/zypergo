@@ -1758,13 +1758,18 @@ export default function BookingFlow() {
                       <p className="text-[11px] font-black text-slate-800 truncate">{(formData.dropAddress || 'Drop').split(',')[0]}</p>
                     </div>
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => setStep(1)}
-                    className="px-2.5 py-1.5 rounded-xl bg-slate-50 hover:bg-slate-100 border border-slate-200 text-[10px] font-black text-[#0052CC] shrink-0 cursor-pointer"
-                  >
-                    Change
-                  </button>
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    <span className="px-2.5 py-1.5 rounded-xl bg-blue-50 border border-blue-200/80 text-[10px] font-black text-[#0052CC]">
+                      {distanceKm} km
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setStep(1)}
+                      className="px-2.5 py-1.5 rounded-xl bg-slate-50 hover:bg-slate-100 border border-slate-200 text-[10px] font-black text-[#0052CC] cursor-pointer"
+                    >
+                      Change
+                    </button>
+                  </div>
                 </div>
 
                 {/* Outstation Heavy Truck Mode Selector: Direct Point-to-Point vs Hub Relay */}
@@ -2019,6 +2024,8 @@ export default function BookingFlow() {
                       )}
                     </div>
                     <p className="text-[10px] font-bold text-slate-500 truncate">
+                      <span className="text-[#0052CC] font-black">{distanceKm} km</span>
+                      {' • '}
                       {selectedVehicle.weightLabel}
                       {formData.helpersNeeded ? ` • ${formData.helperCount} Helper(s)` : ''}
                       {' • '}
