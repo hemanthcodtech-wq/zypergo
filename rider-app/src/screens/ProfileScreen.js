@@ -9,15 +9,11 @@ import {
   Switch,
   Linking,
   Alert,
-  Vibration,
 } from 'react-native';
-import { Audio } from 'expo-av';
 import * as ImagePicker from 'expo-image-picker';
 import { Ionicons } from '@expo/vector-icons';
 import api, { getImageUrl } from '../services/api';
 import { useAuth } from '../context/AuthContext';
-
-const BUZZER_ASSET = require('../../assets/order_buzzer.wav');
 
 export default function ProfileScreen() {
   const { user, updateUser, refreshProfile, logout } = useAuth();
@@ -25,7 +21,6 @@ export default function ProfileScreen() {
   const isHelper = user?.riderDetails?.partnerMode === 'Helper';
   const [localAndHubOnly, setLocalAndHubOnly] = useState(Boolean(user?.riderDetails?.localAndHubOnly));
   const [onMyWayToHome, setOnMyWayToHome] = useState(Boolean(user?.riderDetails?.onMyWayToHome));
-  const [testingSound, setTestingSound] = useState(false);
 
   useEffect(() => {
     refreshProfile();
@@ -59,26 +54,6 @@ export default function ProfileScreen() {
       await api.post('/rider/shift', { userId: riderUid, [key]: val });
       await updateUser({ riderDetails: { ...(user?.riderDetails || {}), [key]: val } });
     } catch {}
-  };
-
-  const handleTestBuzzer = async () => {
-    if (testingSound) return;
-    setTestingSound(true);
-    try {
-      await Audio.setAudioModeAsync({ playsInSilentModeIOS: true });
-      const { sound } = await Audio.Sound.createAsync(BUZZER_ASSET, { shouldPlay: true, volume: 1.0 });
-      try { Vibration.vibrate([0, 400, 200, 400]); } catch {}
-      setTimeout(async () => {
-        try {
-          await sound.stopAsync();
-          await sound.unloadAsync();
-        } catch {}
-        setTestingSound(false);
-      }, 2500);
-    } catch {
-      setTestingSound(false);
-      Alert.alert('Sound Error', 'Could not play buzzer test sound.');
-    }
   };
 
   const photoSrc = getImageUrl(user?.photoUrl);
@@ -175,17 +150,6 @@ export default function ProfileScreen() {
         </View>
       )}
 
-      {/* Buzzer Test */}
-      <View style={styles.cardCol}>
-        <Text style={styles.sectionTitle}>Order Alert Sound</Text>
-        <TouchableOpacity style={styles.buzzerBtn} onPress={handleTestBuzzer} disabled={testingSound}>
-          <Ionicons name="volume-high" size={18} color="#EA580C" />
-          <Text style={styles.buzzerBtnText}>
-            {testingSound ? 'Playing Buzzer Alert...' : 'Test Order Buzzer Sound'}
-          </Text>
-        </TouchableOpacity>
-      </View>
-
       {/* Support & Help */}
       <View style={styles.cardCol}>
         <Text style={styles.sectionTitle}>Support & Help</Text>
@@ -280,18 +244,6 @@ const styles = StyleSheet.create({
   infoVal: { fontSize: 12.5, fontWeight: '800', color: '#0F172A' },
   prefRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 8 },
   prefLabel: { fontSize: 13, fontWeight: '700', color: '#334155' },
-  buzzerBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 8,
-    backgroundColor: '#FFF7ED',
-    borderWidth: 1,
-    borderColor: '#FED7AA',
-    borderRadius: 12,
-    paddingVertical: 12,
-  },
-  buzzerBtnText: { color: '#EA580C', fontSize: 13, fontWeight: '900' },
   emailBtn: {
     flexDirection: 'row',
     alignItems: 'center',

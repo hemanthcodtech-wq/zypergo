@@ -34,10 +34,10 @@ export default function DashboardScreen({ onRequestBackgroundDisclosure }) {
   const isHelper = user?.riderDetails?.partnerMode === 'Helper';
 
   const [isOnline, setIsOnline] = useState(Boolean(user?.riderDetails?.isOnline));
-  const [dashboardMode, setDashboardMode] = useState('instant'); // 'instant' | 'scheduled'
   const [availableJobs, setAvailableJobs] = useState([]);
-  const [scheduledJobs, setScheduledJobs] = useState([]);
   const [rejectedIds, setRejectedIds] = useState([]);
+  const localAndHubOnly = !isHelper && Boolean(user?.riderDetails?.localAndHubOnly);
+  const onMyWayToHome = !isHelper && Boolean(user?.riderDetails?.onMyWayToHome);
   const [activeJob, setActiveJob] = useState(null);
   const [refreshing, setRefreshing] = useState(false);
   const [otpModal, setOtpModal] = useState({ visible: false, targetStatus: '' });
@@ -170,11 +170,20 @@ export default function DashboardScreen({ onRequestBackgroundDisclosure }) {
       }
 
       if (availRes.status === 'fulfilled' && availRes.value?.data?.success && Array.isArray(availRes.value.data.data)) {
-        setAvailableJobs(availRes.value.data.data);
-      }
-
-      if (schedRes.status === 'fulfilled' && schedRes.value?.data?.success && Array.isArray(schedRes.value.data.data)) {
-        setScheduledJobs(schedRes.value.data.data);
+        const instantList = availRes.value.data.data;
+        const schedList =
+          schedRes.status === 'fulfilled' && schedRes.value?.data?.success && Array.isArray(schedRes.value.data.data)
+            ? schedRes.value.data.data
+            : [];
+        const merged = [...instantList];
+        schedList.forEach((sj) => {
+          if (!merged.some((j) => String(j._id) === String(sj._id))) {
+            merged.push(sj);
+          }
+        });
+        setAvailableJobs(merged);
+      } else if (schedRes.status === 'fulfilled' && schedRes.value?.data?.success && Array.isArray(schedRes.value.data.data)) {
+        setAvailableJobs(schedRes.value.data.data);
       }
     } catch {}
   };
@@ -555,147 +564,106 @@ export default function DashboardScreen({ onRequestBackgroundDisclosure }) {
         </View>
       )}
 
-      {/* Mode Switch: Instant vs Scheduled */}
-      {!isHelper && (
-        <View style={styles.modeTabs}>
-          <TouchableOpacity
-            style={[styles.modeTab, dashboardMode === 'instant' && styles.modeTabActive]}
-            onPress={() => setDashboardMode('instant')}
-          >
-            <Ionicons name="flash" size={14} color={dashboardMode === 'instant' ? '#FFFFFF' : '#64748B'} />
-            <Text style={[styles.modeTabText, dashboardMode === 'instant' && styles.modeTabTextActive]}>
-              Instant Orders ({visibleJobs.length})
-            </Text>
-          </TouchableOpacity>
-          <TouchableOpacity
-            style={[styles.modeTab, dashboardMode === 'scheduled' && styles.modeTabActive]}
-            onPress={() => setDashboardMode('scheduled')}
-          >
-            <Ionicons name="calendar" size={14} color={dashboardMode === 'scheduled' ? '#FFFFFF' : '#64748B'} />
-            <Text style={[styles.modeTabText, dashboardMode === 'scheduled' && styles.modeTabTextActive]}>
-              Scheduled ({scheduledJobs.length})
-            </Text>
-          </TouchableOpacity>
+      {/* Trip Preference Active Badges (Local & Hub / On My Way to Home) */}
+      {(localAndHubOnly || onMyWayToHome) && (
+        <View style={styles.prefBadgeRow}>
+          {localAndHubOnly && (
+            <View style={styles.prefBadgeLocal}>
+              <Ionicons name="business" size={13} color="#1D4ED8" />
+              <Text style={styles.prefBadgeLocalText}>Local & Hub Trips Only</Text>
+            </View>
+          )}
+          {onMyWayToHome && (
+            <View style={styles.prefBadgeHome}>
+              <Ionicons name="home" size={13} color="#047857" />
+              <Text style={styles.prefBadgeHomeText}>On My Way to Home</Text>
+            </View>
+          )}
         </View>
       )}
 
       {/* Available Orders Queue */}
-      {dashboardMode === 'instant' ? (
-        <>
-          <Text style={styles.sectionTitle}>
-            {isHelper ? 'Load & Unload Queue' : 'Available Orders Nearby'}
-          </Text>
+      <Text style={styles.sectionTitle}>
+        {isHelper ? 'Load & Unload Queue' : 'Available Orders Nearby'}
+      </Text>
 
-          {visibleJobs.length === 0 ? (
-            <View style={styles.searchingCard}>
-              <View style={styles.radarWrap}>
-                {isOnline && (
-                  <>
-                    <Animated.View
-                      style={[
-                        styles.radarRing,
-                        {
-                          opacity: radar1.interpolate({ inputRange: [0, 1], outputRange: [0.65, 0] }),
-                          transform: [{ scale: radar1.interpolate({ inputRange: [0, 1], outputRange: [0.7, 2.1] }) }],
-                        },
-                      ]}
-                    />
-                    <Animated.View
-                      style={[
-                        styles.radarRing,
-                        {
-                          opacity: radar2.interpolate({ inputRange: [0, 1], outputRange: [0.65, 0] }),
-                          transform: [{ scale: radar2.interpolate({ inputRange: [0, 1], outputRange: [0.7, 2.1] }) }],
-                        },
-                      ]}
-                    />
-                  </>
-                )}
-                <Animated.View style={[styles.pulseCircle, { opacity: isOnline ? pulseAnim : 0.5 }]}>
-                  <Ionicons name={isOnline ? 'radio' : 'moon-outline'} size={28} color={isOnline ? '#EA580C' : '#64748B'} />
-                </Animated.View>
-              </View>
-              <Text style={styles.searchingTitle}>
-                {isOnline ? 'Searching for job orders...' : 'You are currently Offline'}
-              </Text>
-              <Text style={styles.searchingSub}>
-                {isOnline
-                  ? 'Scanning nearby pickup points. You will hear a buzzer alert when a new order arrives.'
-                  : 'Turn on the Online toggle above to start receiving nearby delivery requests.'}
-              </Text>
-            </View>
-          ) : (
-            visibleJobs.map((job) => (
-              <View key={job._id} style={styles.jobCard}>
-                <View style={styles.rowBetween}>
-                  <Text style={styles.jobId}>#{job.trackingId}</Text>
-                  <Text style={styles.jobPayout}>
-                    ₹{job.pricing?.riderPayout || job.pricing?.total || 0}
-                  </Text>
-                </View>
-                <View style={styles.jobMetaRow}>
-                  <Text style={styles.jobMetaPill}>{job.vehicleType || job.metadata?.vehicleType || 'Vehicle'}</Text>
-                  {!!(job.distanceKm || job.metadata?.distanceKm) && (
-                    <Text style={styles.jobMetaPill}>
-                      {job.distanceKm || job.metadata?.distanceKm} km
-                    </Text>
-                  )}
-                  <Text style={styles.jobMetaPill}>
-                    {job.packageDetails?.weight || 1} kg • {job.packageDetails?.category || 'Parcel'}
-                  </Text>
-                </View>
-                <Text style={styles.jobAddr} numberOfLines={2}>
-                  <Text style={{ fontWeight: '900', color: '#16A34A' }}>PICKUP: </Text>
-                  {job.pickupLocation?.address}
-                </Text>
-                <Text style={styles.jobAddr} numberOfLines={2}>
-                  <Text style={{ fontWeight: '900', color: '#DC2626' }}>DROP: </Text>
-                  {job.dropLocation?.address}
-                </Text>
-                <View style={styles.jobBtnRow}>
-                  <TouchableOpacity style={styles.rejectBtn} onPress={() => handleRejectJob(job)}>
-                    <Text style={styles.rejectText}>REJECT</Text>
-                  </TouchableOpacity>
-                  <TouchableOpacity style={styles.acceptBtn} onPress={() => handleAcceptJob(job)}>
-                    <Ionicons name="checkmark-circle" size={16} color="#FFFFFF" />
-                    <Text style={styles.acceptText}>ACCEPT ORDER</Text>
-                  </TouchableOpacity>
-                </View>
-              </View>
-            ))
-          )}
-        </>
+      {visibleJobs.length === 0 ? (
+        <View style={styles.searchingCard}>
+          <View style={styles.radarWrap}>
+            {isOnline && (
+              <>
+                <Animated.View
+                  style={[
+                    styles.radarRing,
+                    {
+                      opacity: radar1.interpolate({ inputRange: [0, 1], outputRange: [0.65, 0] }),
+                      transform: [{ scale: radar1.interpolate({ inputRange: [0, 1], outputRange: [0.7, 2.1] }) }],
+                    },
+                  ]}
+                />
+                <Animated.View
+                  style={[
+                    styles.radarRing,
+                    {
+                      opacity: radar2.interpolate({ inputRange: [0, 1], outputRange: [0.65, 0] }),
+                      transform: [{ scale: radar2.interpolate({ inputRange: [0, 1], outputRange: [0.7, 2.1] }) }],
+                    },
+                  ]}
+                />
+              </>
+            )}
+            <Animated.View style={[styles.pulseCircle, { opacity: isOnline ? pulseAnim : 0.5 }]}>
+              <Ionicons name={isOnline ? 'radio' : 'moon-outline'} size={28} color={isOnline ? '#EA580C' : '#64748B'} />
+            </Animated.View>
+          </View>
+          <Text style={styles.searchingTitle}>
+            {isOnline ? 'Searching for job orders...' : 'You are currently Offline'}
+          </Text>
+          <Text style={styles.searchingSub}>
+            {isOnline
+              ? 'Scanning nearby pickup points. You will hear a buzzer alert when a new order arrives.'
+              : 'Turn on the Online toggle above to start receiving nearby delivery requests.'}
+          </Text>
+        </View>
       ) : (
-        <>
-          <Text style={styles.sectionTitle}>Scheduled Missions</Text>
-          {scheduledJobs.length === 0 ? (
-            <View style={styles.searchingCard}>
-              <Ionicons name="calendar-outline" size={32} color="#94A3B8" style={{ marginBottom: 8 }} />
-              <Text style={styles.searchingTitle}>No scheduled missions</Text>
-              <Text style={styles.searchingSub}>Upcoming scheduled pickups will appear here.</Text>
+        visibleJobs.map((job) => (
+          <View key={job._id} style={styles.jobCard}>
+            <View style={styles.rowBetween}>
+              <Text style={styles.jobId}>#{job.trackingId}</Text>
+              <Text style={styles.jobPayout}>
+                ₹{job.pricing?.riderPayout || job.pricing?.total || 0}
+              </Text>
             </View>
-          ) : (
-            scheduledJobs.map((job) => (
-              <View key={job._id} style={styles.jobCard}>
-                <View style={styles.rowBetween}>
-                  <Text style={styles.jobId}>#{job.trackingId}</Text>
-                  <Text style={styles.jobPayout}>
-                    ₹{job.pricing?.riderPayout || job.pricing?.total || 0}
-                  </Text>
-                </View>
-                <Text style={styles.jobAddr} numberOfLines={2}>
-                  Pickup: {job.pickupLocation?.address}
+            <View style={styles.jobMetaRow}>
+              <Text style={styles.jobMetaPill}>{job.vehicleType || job.metadata?.vehicleType || 'Vehicle'}</Text>
+              {!!(job.distanceKm || job.metadata?.distanceKm) && (
+                <Text style={styles.jobMetaPill}>
+                  {job.distanceKm || job.metadata?.distanceKm} km
                 </Text>
-                <Text style={styles.jobAddr} numberOfLines={2}>
-                  Drop: {job.dropLocation?.address}
-                </Text>
-                <TouchableOpacity style={[styles.acceptBtn, { marginTop: 10 }]} onPress={() => handleReserveScheduled(job)}>
-                  <Text style={styles.acceptText}>RESERVE MISSION</Text>
-                </TouchableOpacity>
-              </View>
-            ))
-          )}
-        </>
+              )}
+              <Text style={styles.jobMetaPill}>
+                {job.packageDetails?.weight || 1} kg • {job.packageDetails?.category || 'Parcel'}
+              </Text>
+            </View>
+            <Text style={styles.jobAddr} numberOfLines={2}>
+              <Text style={{ fontWeight: '900', color: '#16A34A' }}>PICKUP: </Text>
+              {job.pickupLocation?.address}
+            </Text>
+            <Text style={styles.jobAddr} numberOfLines={2}>
+              <Text style={{ fontWeight: '900', color: '#DC2626' }}>DROP: </Text>
+              {job.dropLocation?.address}
+            </Text>
+            <View style={styles.jobBtnRow}>
+              <TouchableOpacity style={styles.rejectBtn} onPress={() => handleRejectJob(job)}>
+                <Text style={styles.rejectText}>REJECT</Text>
+              </TouchableOpacity>
+              <TouchableOpacity style={styles.acceptBtn} onPress={() => handleAcceptJob(job)}>
+                <Ionicons name="checkmark-circle" size={16} color="#FFFFFF" />
+                <Text style={styles.acceptText}>ACCEPT ORDER</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        ))
       )}
 
       {/* Pickup / Delivery OTP Modal */}
@@ -987,4 +955,34 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   modalSubmitText: { fontSize: 13, fontWeight: '900', color: '#FFFFFF' },
+  prefBadgeRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+    marginBottom: 14,
+  },
+  prefBadgeLocal: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    backgroundColor: '#EFF6FF',
+    borderWidth: 1,
+    borderColor: '#BFDBFE',
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 99,
+  },
+  prefBadgeLocalText: { fontSize: 11.5, fontWeight: '800', color: '#1D4ED8' },
+  prefBadgeHome: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    backgroundColor: '#ECFDF5',
+    borderWidth: 1,
+    borderColor: '#A7F3D0',
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 99,
+  },
+  prefBadgeHomeText: { fontSize: 11.5, fontWeight: '800', color: '#047857' },
 });
