@@ -6,7 +6,6 @@ import {
   TouchableOpacity,
   StyleSheet,
   Dimensions,
-  ActivityIndicator,
   SafeAreaView,
 } from 'react-native';
 import { Video, ResizeMode } from 'expo-av';
@@ -15,6 +14,17 @@ import api, { getImageUrl } from '../services/api';
 import { getCachedBanners, setCachedBanners } from '../services/customerCache';
 
 const { width: SCREEN_W } = Dimensions.get('window');
+
+function prefetchAllMedia(homeBanners = [], storyAds = []) {
+  const urls = [
+    ...homeBanners.map((b) => getImageUrl(b?.imageUrl)),
+    ...storyAds.filter((s) => s?.mediaType !== 'video').map((s) => getImageUrl(s?.mediaUrl)),
+  ].filter(Boolean);
+
+  urls.forEach((u) => {
+    Image.prefetch(u).catch(() => {});
+  });
+}
 
 export default function StoryAdsOverlay({ onFinish }) {
   const [checking, setChecking] = useState(true);
@@ -29,16 +39,19 @@ export default function StoryAdsOverlay({ onFinish }) {
     (async () => {
       const cached = await getCachedBanners();
       if (mounted && cached?.storyAds?.length > 0) {
+        prefetchAllMedia(cached.homeBanners || [], cached.storyAds);
         setSlides(cached.storyAds);
         setChecking(false);
       }
 
       try {
-        const res = await api.get('/support/banners', { timeout: 3500 });
+        const res = await api.get('/support/banners', { timeout: 2500 });
         if (!mounted) return;
         const data = res.data?.data || {};
         const activeHome = (data.homeBanners || []).filter((b) => b.isActive !== false && b.imageUrl);
         const activeAds = (data.storyAds || []).filter((s) => s.isActive !== false && s.mediaUrl);
+
+        prefetchAllMedia(activeHome, activeAds);
         await setCachedBanners({
           homeBanners: activeHome,
           storyAds: activeAds,
@@ -46,6 +59,14 @@ export default function StoryAdsOverlay({ onFinish }) {
         });
 
         if (activeAds.length > 0) {
+          // If not already showing cached slides, warm first image before showing so there is zero blank flash
+          if (!cached?.storyAds?.length && activeAds[0].mediaType !== 'video') {
+            const firstUrl = getImageUrl(activeAds[0].mediaUrl);
+            if (firstUrl) {
+              await Image.prefetch(firstUrl).catch(() => {});
+            }
+          }
+          if (!mounted) return;
           setSlides(activeAds);
           setChecking(false);
         } else {
@@ -122,8 +143,8 @@ export default function StoryAdsOverlay({ onFinish }) {
 
   if (checking) {
     return (
-      <View style={styles.loadingScreen}>
-        <ActivityIndicator size="large" color="#FF6B00" />
+      <View style={styles.splashHold}>
+        <Image source={require('../../assets/splash-logo.png')} style={styles.splashLogo} resizeMode="contain" />
       </View>
     );
   }
@@ -183,7 +204,7 @@ export default function StoryAdsOverlay({ onFinish }) {
             onError={handleNext}
           />
         ) : (
-          <Image source={{ uri: mediaUrl }} style={styles.media} resizeMode="contain" />
+          <Image source={{ uri: mediaUrl }} style={styles.media} resizeMode="contain" fadeDuration={0} />
         )}
       </TouchableOpacity>
     </View>
@@ -191,11 +212,15 @@ export default function StoryAdsOverlay({ onFinish }) {
 }
 
 const styles = StyleSheet.create({
-  loadingScreen: {
+  splashHold: {
     flex: 1,
-    backgroundColor: '#020617',
+    backgroundColor: '#FFFFFF',
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  splashLogo: {
+    width: 170,
+    height: 70,
   },
   container: {
     flex: 1,

@@ -58,6 +58,10 @@ export default function HomeScreen({ onNavigateTab, onOpenBooking, onOpenOrder, 
       setRecentOrders(cachedShipments.data.slice(0, 5));
     }
     if (cachedBanners?.homeBanners) {
+      cachedBanners.homeBanners.forEach((b) => {
+        const u = getImageUrl(b?.imageUrl);
+        if (u) Image.prefetch(u).catch(() => {});
+      });
       setBanners(cachedBanners.homeBanners);
       if (cachedBanners.homeIntervalMs) setBannerIntervalMs(cachedBanners.homeIntervalMs);
     }
@@ -82,6 +86,10 @@ export default function HomeScreen({ onNavigateTab, onOpenBooking, onOpenOrder, 
         const activeHome = (d.homeBanners || []).filter((b) => b.isActive !== false && b.imageUrl);
         const activeAds = (d.storyAds || []).filter((s) => s.isActive !== false && s.mediaUrl);
         const interval = Math.max(500, Number(d.homeIntervalMs) || 1000);
+        activeHome.forEach((b) => {
+          const u = getImageUrl(b?.imageUrl);
+          if (u) Image.prefetch(u).catch(() => {});
+        });
         setBanners(activeHome);
         setBannerIntervalMs(interval);
         setCachedBanners({ homeBanners: activeHome, storyAds: activeAds, homeIntervalMs: interval });
@@ -168,14 +176,29 @@ export default function HomeScreen({ onNavigateTab, onOpenBooking, onOpenOrder, 
         </TouchableOpacity>
       </View>
 
-      {/* Auto-Cycling Home Banner */}
-      {currentBanner && (
+      {/* Auto-Cycling Home Banners (All pre-mounted & prefetched for 0ms instant switch) */}
+      {banners.length > 0 && (
         <View style={styles.bannerBox}>
-          <Image
-            source={{ uri: getImageUrl(currentBanner.imageUrl) }}
-            style={styles.bannerImg}
-            resizeMode="cover"
-          />
+          {banners.map((b, idx) => (
+            <Image
+              key={b._id || b.imageUrl || idx}
+              source={{ uri: getImageUrl(b.imageUrl) }}
+              style={[
+                styles.bannerImg,
+                {
+                  position: 'absolute',
+                  top: 0,
+                  left: 0,
+                  right: 0,
+                  bottom: 0,
+                  opacity: idx === activeBannerIdx ? 1 : 0,
+                  zIndex: idx === activeBannerIdx ? 2 : 1,
+                },
+              ]}
+              resizeMode="cover"
+              fadeDuration={0}
+            />
+          ))}
         </View>
       )}
 
