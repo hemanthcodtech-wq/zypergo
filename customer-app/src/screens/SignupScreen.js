@@ -9,8 +9,12 @@ import {
   ActivityIndicator,
   KeyboardAvoidingView,
   Platform,
+  Image,
+  Linking,
+  Alert,
 } from 'react-native';
-import api from '../services/api';
+import { Ionicons } from '@expo/vector-icons';
+import api, { SERVER_ORIGIN } from '../services/api';
 import { useAuth } from '../context/AuthContext';
 
 export default function SignupScreen({ onSwitchToLogin }) {
@@ -57,6 +61,27 @@ export default function SignupScreen({ onSwitchToLogin }) {
   return (
     <KeyboardAvoidingView style={styles.container} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
+        {/* Top Brand Header */}
+        <View style={styles.topHeader}>
+          <TouchableOpacity onPress={onSwitchToLogin} style={styles.backIconBtn}>
+            <Ionicons name="arrow-back" size={20} color="#0F172A" />
+          </TouchableOpacity>
+          <View style={{ alignItems: 'center' }}>
+            <Image source={{ uri: `${SERVER_ORIGIN}/images/logo.png` }} style={styles.logo} resizeMode="contain" />
+            <Text style={styles.tagline}>— Moving Beyond Boundaries —</Text>
+          </View>
+          <TouchableOpacity
+            style={styles.helpBtn}
+            onPress={() =>
+              Linking.openURL('mailto:zypergo2026@gmail.com?subject=ZyperGo%20Signup%20Help').catch(() =>
+                Alert.alert('Help & Support', 'Email us at zypergo2026@gmail.com')
+              )
+            }
+          >
+            <Ionicons name="headset-outline" size={16} color="#0047BA" />
+          </TouchableOpacity>
+        </View>
+
         <View style={styles.card}>
           <Text style={styles.title}>Create Customer Account</Text>
           <Text style={styles.subtitle}>Send parcels across city & intercity</Text>
@@ -124,7 +149,35 @@ export default function SignupScreen({ onSwitchToLogin }) {
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: '#F8FAFC' },
-  scroll: { flexGrow: 1, justifyContent: 'center', padding: 20 },
+  scroll: { flexGrow: 1, padding: 16, paddingTop: 18, paddingBottom: 32 },
+  topHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 14,
+  },
+  backIconBtn: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  logo: { width: 148, height: 46 },
+  tagline: { fontSize: 9.5, fontWeight: '600', color: '#64748B' },
+  helpBtn: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   card: {
     backgroundColor: '#FFFFFF',
     borderRadius: 24,

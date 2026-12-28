@@ -179,7 +179,7 @@ export default function LoginScreen({ onSwitchToSignup }) {
           <View style={styles.heroTopBar}>
             <View style={styles.heroBrandRow}>
               <View style={styles.logoBg}>
-                <Image source={require('../../assets/splash-logo.png')} style={styles.heroLogo} resizeMode="contain" />
+                <Image source={{ uri: `${SERVER_ORIGIN}/images/logo.png` }} style={styles.heroLogo} resizeMode="contain" />
               </View>
               <View style={styles.riderPill}>
                 <Ionicons name="bicycle" size={13} color="#FFFFFF" />
