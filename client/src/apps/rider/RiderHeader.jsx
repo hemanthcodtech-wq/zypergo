@@ -257,6 +257,9 @@ export default function RiderHeader({ user, onLogout, onShowEarnings, onStatusCh
               <img 
                 src={getImageUrl(profilePhoto)} 
                 alt={user?.name || "Rider"} 
+                loading="eager"
+                decoding="sync"
+                fetchPriority="high"
                 className="w-full h-full object-cover"
                 onError={() => setPhotoError(true)}
               />
@@ -275,6 +278,9 @@ export default function RiderHeader({ user, onLogout, onShowEarnings, onStatusCh
                     <img 
                       src={getImageUrl(profilePhoto)} 
                       alt={user?.name || "Rider"} 
+                      loading="eager"
+                      decoding="sync"
+                      fetchPriority="high"
                       className="w-full h-full object-cover"
                     />
                   ) : (

@@ -199,7 +199,26 @@ export default function CustomerProfile({ defaultView = null }) {
                 ...(typeof serverUser.walletBalance === 'number' ? { walletBalance: serverUser.walletBalance } : {})
               };
               if (serverUser.photoUrl && userId) {
-                localStorage.setItem('zypergo_profile_photo_' + userId, serverUser.photoUrl);
+                const key = 'zypergo_profile_photo_' + userId;
+                const existing = localStorage.getItem(key);
+                const srcUrl = getImageUrl(serverUser.photoUrl);
+                if (!existing || !existing.startsWith('data:image/')) {
+                  try { localStorage.setItem(key, serverUser.photoUrl); } catch {}
+                  if (srcUrl && /^https?:\/\//i.test(srcUrl)) {
+                    fetch(srcUrl)
+                      .then((r) => r.blob())
+                      .then((blob) => {
+                        const fr = new FileReader();
+                        fr.onloadend = () => {
+                          if (typeof fr.result === 'string' && fr.result.length < 350000) {
+                            try { localStorage.setItem(key, fr.result); } catch {}
+                          }
+                        };
+                        fr.readAsDataURL(blob);
+                      })
+                      .catch(() => {});
+                  }
+                }
               }
               setUser((prev) => ({ ...prev, ...nextUser }));
               setImageError(false);
@@ -798,6 +817,9 @@ export default function CustomerProfile({ defaultView = null }) {
                 <img 
                   src={getImageUrl(user.photoUrl)} 
                   alt={user.name} 
+                  loading="eager"
+                  decoding="sync"
+                  fetchPriority="high"
                   className="w-full h-full object-cover" 
                   onError={() => setImageError(true)}
                 />

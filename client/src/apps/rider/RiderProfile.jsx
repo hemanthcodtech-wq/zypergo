@@ -394,9 +394,26 @@ export default function RiderProfile({ user: initialUser, onLogout, onStatusChan
               localStorage.setItem('zypergo_vehicle_photo_' + userId, vehPic);
             }
             const dbPhoto = dbUser.photoUrl || dbUser.riderDetails?.documents?.profileImageUrl;
-            const mergedPhoto = dbPhoto || persistentPhoto || parsed.photoUrl || '';
-            if (dbPhoto && userId) {
-              try { localStorage.setItem('zypergo_profile_photo_' + userId, dbPhoto); } catch {}
+            const keepLocalDataUri = persistentPhoto && persistentPhoto.startsWith('data:image/');
+            const mergedPhoto = keepLocalDataUri ? persistentPhoto : (dbPhoto || persistentPhoto || parsed.photoUrl || '');
+            if (dbPhoto && userId && !keepLocalDataUri) {
+              const key = 'zypergo_profile_photo_' + userId;
+              try { localStorage.setItem(key, dbPhoto); } catch {}
+              const srcUrl = getImageUrl(dbPhoto);
+              if (srcUrl && /^https?:\/\//i.test(srcUrl)) {
+                fetch(srcUrl)
+                  .then((r) => r.blob())
+                  .then((blob) => {
+                    const fr = new FileReader();
+                    fr.onloadend = () => {
+                      if (typeof fr.result === 'string' && fr.result.length < 350000) {
+                        try { localStorage.setItem(key, fr.result); } catch {}
+                      }
+                    };
+                    fr.readAsDataURL(blob);
+                  })
+                  .catch(() => {});
+              }
             }
             const mergedUser = { ...parsed, ...dbUser, ...(mergedPhoto ? { photoUrl: mergedPhoto } : {}) };
             setUser(prev => ({ ...prev, ...mergedUser }));
@@ -840,7 +857,7 @@ export default function RiderProfile({ user: initialUser, onLogout, onStatusChan
                 className="w-16 h-16 rounded-full bg-slate-100 border-2 border-dashed border-slate-300 flex items-center justify-center overflow-hidden cursor-pointer relative shrink-0"
               >
                 {profileImg && !imageError ? (
-                  <img src={getImageUrl(profileImg)} alt={user?.name || 'Profile'} className="w-full h-full object-cover" onError={() => setImageError(true)} />
+                  <img src={getImageUrl(profileImg)} alt={user?.name || 'Profile'} loading="eager" decoding="sync" fetchPriority="high" className="w-full h-full object-cover" onError={() => setImageError(true)} />
                 ) : (
                   <UserIcon size={24} className="text-slate-400" />
                 )}
@@ -1163,6 +1180,9 @@ export default function RiderProfile({ user: initialUser, onLogout, onStatusChan
                 <img 
                   src={getImageUrl(profileImg)} 
                   alt={user?.name || "Rider"} 
+                  loading="eager"
+                  decoding="sync"
+                  fetchPriority="high"
                   className="w-full h-full object-cover"
                   onError={() => setImageError(true)}
                 />
