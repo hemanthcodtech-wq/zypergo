@@ -50,7 +50,32 @@ const PARCEL_CATEGORIES = [
   'Industrial & B2B',
 ];
 
-const WEIGHT_PRESETS = ['1', '2', '5', '10', '20', '50', '100'];
+const WEIGHT_OPTIONS = [
+  { value: '1', label: '1 kg (Document)' },
+  { value: '5', label: 'Up to 5 kg (Small)' },
+  { value: '20', label: 'Up to 20 kg (Scooter)' },
+  { value: '90', label: 'Up to 90 kg (Mini 3W)' },
+  { value: '500', label: 'Up to 500 kg (3 Wheeler)' },
+  { value: '750', label: 'Up to 750 kg (Tata Ace)' },
+  { value: '1200', label: 'Up to 1200 kg (Pickup 8ft)' },
+  { value: '1700', label: 'Up to 1700 kg (Pickup 9ft)' },
+  { value: '3500', label: 'Up to 3500 kg (14ft)' },
+  { value: '6000', label: 'Up to 6000 kg (17ft)' },
+];
+
+const OUTSTATION_WEIGHT_PRESETS = ['1', '5', '10', '20', '50'];
+
+const PROHIBITED_ITEMS = [
+  { label: 'Passport', icon: 'book-outline' },
+  { label: 'Drugs & Narcotics', icon: 'leaf-outline' },
+  { label: 'Cheques/Drafts', icon: 'cash-outline' },
+  { label: 'Credit and ATM cards', icon: 'card-outline' },
+  { label: 'Batteries', icon: 'battery-charging-outline' },
+  { label: 'Industrial Solvents', icon: 'flask-outline' },
+  { label: 'Jewellery', icon: 'diamond-outline' },
+  { label: 'Explosives', icon: 'flame-outline' },
+  { label: 'Liquor', icon: 'wine-outline' },
+];
 
 function calcVehiclePrice(v, distKm) {
   const baseKm = v.baseKm ?? 3;
@@ -79,9 +104,9 @@ export default function BookingScreen({ initialServiceType = null, onClose, onBo
   const [receiverName, setReceiverName] = useState('');
   const [receiverPhone, setReceiverPhone] = useState('');
   const [weight, setWeight] = useState('1');
-  const [lengthCm, setLengthCm] = useState('');
-  const [widthCm, setWidthCm] = useState('');
-  const [heightCm, setHeightCm] = useState('');
+  const [showWeightModal, setShowWeightModal] = useState(false);
+  const [showProhibitedModal, setShowProhibitedModal] = useState(false);
+  const [prohibitedConfirmed, setProhibitedConfirmed] = useState(true);
   const [category, setCategory] = useState('General Parcel');
   const [showCategoryModal, setShowCategoryModal] = useState(false);
   const [parcelImage, setParcelImage] = useState('');
@@ -329,14 +354,9 @@ export default function BookingScreen({ initialServiceType = null, onClose, onBo
         packageDetails: {
           category: category || 'General Parcel',
           weight: Number(weight) || 1,
-          dimensions: {
-            length: Number(lengthCm) || undefined,
-            width: Number(widthCm) || undefined,
-            height: Number(heightCm) || undefined,
-          },
           fragile,
           value: 500,
-          prohibitedDeclared: true,
+          prohibitedDeclared: prohibitedConfirmed,
         },
         photos: parcelImage ? { parcelUrl: parcelImage } : undefined,
         helpers: helpersNeeded
@@ -500,40 +520,53 @@ export default function BookingScreen({ initialServiceType = null, onClose, onBo
             <Ionicons name="chevron-down" size={18} color="#64748B" />
           </TouchableOpacity>
 
-          {/* Weight Selection (Presets + Custom) */}
-          <Text style={styles.label}>Parcel Weight (kg)</Text>
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: 10 }}>
-            <View style={{ flexDirection: 'row', gap: 8 }}>
-              {WEIGHT_PRESETS.map((w) => (
-                <TouchableOpacity
-                  key={w}
-                  style={[styles.weightChip, weight === w && styles.weightChipActive]}
-                  onPress={() => setWeight(w)}
-                >
-                  <Text style={[styles.weightChipText, weight === w && styles.weightChipTextActive]}>{w} kg</Text>
-                </TouchableOpacity>
-              ))}
-            </View>
-          </ScrollView>
-          <TextInput
-            style={styles.input}
-            placeholder="Or enter exact weight in kg"
-            placeholderTextColor="#94A3B8"
-            value={weight}
-            onChangeText={setWeight}
-            keyboardType="decimal-pad"
-          />
+          {/* Weight Selection (Original Dropdown for Within City, Approx Input + Quick Chips for Outstation) */}
+          {serviceType === 'Outstation' ? (
+            <>
+              <Text style={styles.label}>Approx. Weight (kg)</Text>
+              <TextInput
+                style={styles.input}
+                placeholder="e.g. 8"
+                placeholderTextColor="#94A3B8"
+                value={weight}
+                onChangeText={setWeight}
+                keyboardType="decimal-pad"
+              />
+              <View style={styles.quickWeightBox}>
+                <Text style={styles.quickWeightLabel}>Quick Approx. Weight</Text>
+                <View style={styles.quickWeightRow}>
+                  {OUTSTATION_WEIGHT_PRESETS.map((kg) => (
+                    <TouchableOpacity
+                      key={kg}
+                      style={[styles.weightChip, weight === kg && styles.weightChipActive]}
+                      onPress={() => setWeight(kg)}
+                    >
+                      <Text style={[styles.weightChipText, weight === kg && styles.weightChipTextActive]}>{kg} kg</Text>
+                    </TouchableOpacity>
+                  ))}
+                </View>
+              </View>
+            </>
+          ) : (
+            <>
+              <Text style={styles.label}>Parcel Weight</Text>
+              <TouchableOpacity style={styles.dropdownBtn} onPress={() => setShowWeightModal(true)}>
+                <Text style={styles.dropdownText}>
+                  {WEIGHT_OPTIONS.find((o) => o.value === String(weight))?.label || `${weight || 1} kg`}
+                </Text>
+                <Ionicons name="chevron-down" size={18} color="#64748B" />
+              </TouchableOpacity>
+            </>
+          )}
 
-          {/* Dimensions (Optional) */}
-          <Text style={styles.label}>Dimensions in cm (Optional: L × W × H)</Text>
-          <View style={styles.row3}>
-            <TextInput style={[styles.input, { flex: 1 }]} placeholder="L" placeholderTextColor="#94A3B8" value={lengthCm} onChangeText={setLengthCm} keyboardType="number-pad" />
-            <TextInput style={[styles.input, { flex: 1 }]} placeholder="W" placeholderTextColor="#94A3B8" value={widthCm} onChangeText={setWidthCm} keyboardType="number-pad" />
-            <TextInput style={[styles.input, { flex: 1 }]} placeholder="H" placeholderTextColor="#94A3B8" value={heightCm} onChangeText={setHeightCm} keyboardType="number-pad" />
+          {/* Parcel Photo (Camera / Gallery) + Prohibited Items Button */}
+          <View style={styles.photoHeaderRow}>
+            <Text style={[styles.label, { marginBottom: 0 }]}>Parcel Photo (Optional)</Text>
+            <TouchableOpacity style={styles.prohibitedPill} onPress={() => setShowProhibitedModal(true)}>
+              <Ionicons name="ban-outline" size={13} color="#DC2626" />
+              <Text style={styles.prohibitedPillText}>Prohibited</Text>
+            </TouchableOpacity>
           </View>
-
-          {/* Parcel Photo (Camera / Gallery) */}
-          <Text style={styles.label}>Parcel Photo (Optional)</Text>
           <View style={styles.photoRow}>
             <TouchableOpacity style={styles.photoBtn} onPress={() => handlePickParcelPhoto(true)}>
               <Ionicons name="camera" size={18} color="#0052CC" />
@@ -565,11 +598,42 @@ export default function BookingScreen({ initialServiceType = null, onClose, onBo
             </View>
           </View>
 
+          {/* Prohibited Items Declaration Checkbox */}
+          <TouchableOpacity
+            style={styles.prohibitedCheckRow}
+            activeOpacity={0.8}
+            onPress={() => setProhibitedConfirmed((prev) => !prev)}
+          >
+            <View style={[styles.checkboxBox, prohibitedConfirmed && styles.checkboxBoxChecked]}>
+              {prohibitedConfirmed && <Ionicons name="checkmark" size={14} color="#FFFFFF" />}
+            </View>
+            <Text style={styles.prohibitedCheckText}>
+              I confirm my parcel does not contain any{' '}
+              <Text
+                style={styles.prohibitedLink}
+                onPress={(e) => {
+                  e.stopPropagation?.();
+                  setShowProhibitedModal(true);
+                }}
+              >
+                prohibited or illegal items
+              </Text>
+              .
+            </Text>
+          </TouchableOpacity>
+
           <TouchableOpacity
             style={styles.primaryBtn}
             onPress={() => {
               if (!pickup.address || !drop.address) {
                 Alert.alert('Locations Required', 'Please select both Pickup and Drop locations.');
+                return;
+              }
+              if (!prohibitedConfirmed) {
+                Alert.alert(
+                  'Prohibited Items Confirmation',
+                  'Please confirm that your parcel does not contain any prohibited or illegal items.'
+                );
                 return;
               }
               setStep(2);
@@ -768,6 +832,77 @@ export default function BookingScreen({ initialServiceType = null, onClose, onBo
             </TouchableOpacity>
           </View>
         </View>
+      </Modal>
+
+      {/* Weight Picker Modal */}
+      <Modal visible={showWeightModal} transparent animationType="slide" onRequestClose={() => setShowWeightModal(false)}>
+        <View style={styles.catBackdrop}>
+          <View style={[styles.catSheet, { maxHeight: '75%' }]}>
+            <Text style={styles.catTitle}>Select Parcel Weight</Text>
+            <ScrollView showsVerticalScrollIndicator={false}>
+              {WEIGHT_OPTIONS.map((opt) => {
+                const active = String(weight) === opt.value;
+                return (
+                  <TouchableOpacity
+                    key={opt.value}
+                    style={[styles.catItem, active && { backgroundColor: '#EFF6FF' }]}
+                    onPress={() => {
+                      setWeight(opt.value);
+                      setShowWeightModal(false);
+                    }}
+                  >
+                    <Text style={[styles.catItemText, active && { color: '#0052CC', fontWeight: '900' }]}>
+                      {opt.label}
+                    </Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </ScrollView>
+            <TouchableOpacity style={styles.catCloseBtn} onPress={() => setShowWeightModal(false)}>
+              <Text style={styles.catCloseText}>Cancel</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      </Modal>
+
+      {/* Items Not Allowed for Shipping Modal */}
+      <Modal visible={showProhibitedModal} transparent animationType="slide" onRequestClose={() => setShowProhibitedModal(false)}>
+        <TouchableOpacity
+          style={styles.catBackdrop}
+          activeOpacity={1}
+          onPress={() => setShowProhibitedModal(false)}
+        >
+          <TouchableOpacity activeOpacity={1} style={styles.prohibitedSheet}>
+            <View style={styles.sheetHandle} />
+            <View style={styles.prohibitedHeader}>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.prohibitedTitle}>Items not Allowed for Shipping</Text>
+                <Text style={styles.prohibitedSub}>
+                  The following items cannot be shipped due to safety and legal restrictions.
+                </Text>
+              </View>
+              <TouchableOpacity style={styles.prohibitedCloseIcon} onPress={() => setShowProhibitedModal(false)}>
+                <Ionicons name="close" size={18} color="#475569" />
+              </TouchableOpacity>
+            </View>
+
+            <View style={styles.prohibitedGrid}>
+              {PROHIBITED_ITEMS.map((item) => (
+                <View key={item.label} style={styles.prohibitedGridItem}>
+                  <View style={styles.prohibitedCircle}>
+                    <Ionicons name={item.icon} size={22} color="#0F172A" />
+                    <View style={styles.prohibitedSlash} />
+                  </View>
+                  <Text style={styles.prohibitedItemLabel}>{item.label}</Text>
+                </View>
+              ))}
+            </View>
+
+            <TouchableOpacity style={styles.prohibitedGotItBtn} onPress={() => setShowProhibitedModal(false)}>
+              <Text style={styles.prohibitedGotItText}>Got it</Text>
+            </TouchableOpacity>
+          </TouchableOpacity>
+        </TouchableOpacity>
       </Modal>
 
       {/* Full-Screen Map Picker Overlay (Rendered directly without Modal to prevent Android MapView crash) */}
@@ -1141,4 +1276,123 @@ const styles = StyleSheet.create({
   },
   pickerFooter: { padding: 16, backgroundColor: '#FFFFFF', borderTopWidth: 1, borderTopColor: '#E2E8F0' },
   pickerAddr: { fontSize: 13, fontWeight: '700', color: '#0F172A', marginBottom: 10 },
+  quickWeightBox: {
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+    borderRadius: 12,
+    padding: 12,
+    marginBottom: 14,
+  },
+  quickWeightLabel: {
+    fontSize: 10,
+    fontWeight: '800',
+    color: '#64748B',
+    textTransform: 'uppercase',
+    letterSpacing: 0.6,
+    marginBottom: 8,
+  },
+  quickWeightRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  photoHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 8,
+    marginTop: 4,
+  },
+  prohibitedPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    backgroundColor: '#FEF2F2',
+    borderWidth: 1,
+    borderColor: '#FECACA',
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 99,
+  },
+  prohibitedPillText: { fontSize: 11, fontWeight: '800', color: '#DC2626' },
+  prohibitedCheckRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 10,
+    marginBottom: 12,
+    paddingHorizontal: 2,
+  },
+  checkboxBox: {
+    width: 18,
+    height: 18,
+    borderRadius: 5,
+    borderWidth: 1.5,
+    borderColor: '#94A3B8',
+    backgroundColor: '#FFFFFF',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginTop: 1,
+  },
+  checkboxBoxChecked: { backgroundColor: '#0052CC', borderColor: '#0052CC' },
+  prohibitedCheckText: { flex: 1, fontSize: 11.5, fontWeight: '600', color: '#475569', lineHeight: 16 },
+  prohibitedLink: { color: '#DC2626', fontWeight: '900', textDecorationLine: 'underline' },
+  prohibitedSheet: {
+    backgroundColor: '#FFFFFF',
+    borderTopLeftRadius: 28,
+    borderTopRightRadius: 28,
+    paddingHorizontal: 20,
+    paddingTop: 12,
+    paddingBottom: 28,
+  },
+  sheetHandle: {
+    width: 40,
+    height: 4,
+    backgroundColor: '#CBD5E1',
+    borderRadius: 99,
+    alignSelf: 'center',
+    marginBottom: 14,
+  },
+  prohibitedHeader: { flexDirection: 'row', alignItems: 'flex-start', gap: 12 },
+  prohibitedTitle: { fontSize: 17, fontWeight: '900', color: '#0F172A' },
+  prohibitedSub: { fontSize: 11.5, fontWeight: '600', color: '#64748B', marginTop: 4, lineHeight: 16 },
+  prohibitedCloseIcon: { padding: 6, backgroundColor: '#F1F5F9', borderRadius: 99 },
+  prohibitedGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    marginTop: 18,
+    rowGap: 18,
+  },
+  prohibitedGridItem: { width: '33.33%', alignItems: 'center', paddingHorizontal: 4 },
+  prohibitedCircle: {
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    borderWidth: 2.5,
+    borderColor: '#DC2626',
+    backgroundColor: '#FFFFFF',
+    alignItems: 'center',
+    justifyContent: 'center',
+    position: 'relative',
+  },
+  prohibitedSlash: {
+    position: 'absolute',
+    width: 42,
+    height: 2.5,
+    backgroundColor: '#DC2626',
+    borderRadius: 99,
+    transform: [{ rotate: '-45deg' }],
+  },
+  prohibitedItemLabel: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: '#334155',
+    textAlign: 'center',
+    marginTop: 6,
+    lineHeight: 14,
+  },
+  prohibitedGotItBtn: {
+    backgroundColor: '#0F172A',
+    borderRadius: 14,
+    paddingVertical: 13,
+    alignItems: 'center',
+    marginTop: 22,
+  },
+  prohibitedGotItText: { color: '#FFFFFF', fontSize: 13, fontWeight: '900' },
 });
