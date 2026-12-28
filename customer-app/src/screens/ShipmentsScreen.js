@@ -1,312 +1,194 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
-  StyleSheet,
   View,
   Text,
-  ScrollView,
+  TextInput,
+  FlatList,
   TouchableOpacity,
-  TextInput
+  StyleSheet,
+  RefreshControl,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { colors } from '../theme/colors';
+import api from '../services/api';
+import { useAuth } from '../context/AuthContext';
+import { getCachedShipments, setCachedShipments } from '../services/customerCache';
 
-export default function ShipmentsScreen({ onNavigate, goBack }) {
-  const [filter, setFilter] = useState('ALL');
+export default function ShipmentsScreen({ onOpenOrder }) {
+  const { user } = useAuth();
+  const userId = user?._id || user?.id || user?.phone;
+
+  const [shipments, setShipments] = useState([]);
+  const [filter, setFilter] = useState('all'); // 'all' | 'active' | 'delivered'
   const [search, setSearch] = useState('');
+  const [refreshing, setRefreshing] = useState(false);
 
-  const dummyShipments = [
-    {
-      id: 'ZP-849204',
-      sender: 'Indiranagar, Bangalore',
-      recipient: 'Koramangala, Bangalore',
-      status: 'OUT FOR DELIVERY',
-      statusType: 'primary',
-      date: 'Today, 10:15 AM',
-      price: '₹145',
-      items: 'Electronics & Document'
-    },
-    {
-      id: 'ZP-729105',
-      sender: 'HSR Layout, Bangalore',
-      recipient: 'Electronic City, Bangalore',
-      status: 'DELIVERED',
-      statusType: 'success',
-      date: 'Yesterday, 04:30 PM',
-      price: '₹210',
-      items: 'Gift Box (1.8kg)'
-    },
-    {
-      id: 'ZP-601934',
-      sender: 'MG Road, Bangalore',
-      recipient: 'Whitefield, Bangalore',
-      status: 'DELIVERED',
-      statusType: 'success',
-      date: '05 Oct 2026',
-      price: '₹280',
-      items: 'Clothing & Apparel'
-    },
-    {
-      id: 'ZP-518290',
-      sender: 'Jayanagar, Bangalore',
-      recipient: 'Malleshwaram, Bangalore',
-      status: 'CANCELLED',
-      statusType: 'danger',
-      date: '28 Sep 2026',
-      price: '₹95',
-      items: 'Legal Documents'
+  const loadShipments = async () => {
+    const cached = await getCachedShipments(userId);
+    if (cached.hit) {
+      setShipments(cached.data);
     }
-  ];
+    try {
+      const res = await api.get('/bookings/my-shipments');
+      if (res.data?.success && Array.isArray(res.data.data)) {
+        await setCachedShipments(userId, res.data.data);
+        setShipments(res.data.data);
+      }
+    } catch {}
+  };
 
-  const filteredShipments = dummyShipments.filter((item) => {
-    if (filter === 'ACTIVE' && item.status !== 'OUT FOR DELIVERY' && item.status !== 'IN TRANSIT') return false;
-    if (filter === 'COMPLETED' && item.status !== 'DELIVERED') return false;
-    if (search && !item.id.toLowerCase().includes(search.toLowerCase())) return false;
+  useEffect(() => {
+    loadShipments();
+  }, [userId]);
+
+  const onRefresh = async () => {
+    setRefreshing(true);
+    await loadShipments();
+    setRefreshing(false);
+  };
+
+  const filtered = shipments.filter((item) => {
+    const q = search.trim().toLowerCase();
+    const matchesSearch =
+      !q ||
+      String(item.trackingId || '').toLowerCase().includes(q) ||
+      String(item.pickupLocation?.address || '').toLowerCase().includes(q) ||
+      String(item.dropLocation?.address || '').toLowerCase().includes(q);
+    if (!matchesSearch) return false;
+
+    if (filter === 'active') {
+      return !['Delivered', 'Cancelled', 'Failed'].includes(item.status);
+    }
+    if (filter === 'delivered') {
+      return item.status === 'Delivered';
+    }
     return true;
   });
 
   return (
-    <ScrollView style={styles.container} contentContainerStyle={[styles.content, { paddingBottom: 120 }]}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 16 }}>
-        <TouchableOpacity
-          onPress={() => (goBack ? goBack() : onNavigate('home'))}
-          style={{ marginRight: 12, padding: 4 }}
-          activeOpacity={0.7}
-        >
-          <Ionicons name="arrow-back" size={24} color={colors.black} />
-        </TouchableOpacity>
-        <Text style={[styles.screenHeading, { marginBottom: 0 }]}>My Shipments</Text>
+    <View style={styles.container}>
+      <View style={styles.topBar}>
+        <Text style={styles.headerTitle}>My Orders</Text>
+        <View style={styles.searchBox}>
+          <Ionicons name="search" size={16} color="#94A3B8" />
+          <TextInput
+            style={styles.searchInput}
+            placeholder="Search tracking ID or city..."
+            placeholderTextColor="#94A3B8"
+            value={search}
+            onChangeText={setSearch}
+          />
+        </View>
+
+        <View style={styles.filterRow}>
+          {[
+            { id: 'all', label: 'All' },
+            { id: 'active', label: 'Active' },
+            { id: 'delivered', label: 'Delivered' },
+          ].map((f) => (
+            <TouchableOpacity
+              key={f.id}
+              style={[styles.filterPill, filter === f.id && styles.filterPillActive]}
+              onPress={() => setFilter(f.id)}
+            >
+              <Text style={[styles.filterText, filter === f.id && styles.filterTextActive]}>{f.label}</Text>
+            </TouchableOpacity>
+          ))}
+        </View>
       </View>
 
-      {/* Filter Tabs */}
-      <View style={styles.tabRow}>
-        {['ALL', 'ACTIVE', 'COMPLETED'].map((f) => (
-          <TouchableOpacity
-            key={f}
-            style={[styles.tab, filter === f && styles.tabActive]}
-            onPress={() => setFilter(f)}
-          >
-            <Text style={[styles.tabText, filter === f && styles.tabTextActive]}>
-              {f}
-            </Text>
-          </TouchableOpacity>
-        ))}
-      </View>
-
-      {/* Search Bar */}
-      <View style={styles.searchBar}>
-        <Ionicons name="search" size={18} color={colors.textSecondary} />
-        <TextInput
-          style={styles.searchInput}
-          placeholder="Filter by Order ID..."
-          value={search}
-          onChangeText={setSearch}
-        />
-      </View>
-
-      {/* Shipments List */}
-      {filteredShipments.map((item) => {
-        const isDelivered = item.status === 'DELIVERED';
-        const isCancelled = item.status === 'CANCELLED';
-
-        let badgeBg = '#E8F0FE';
-        let badgeColor = colors.primary;
-        if (isDelivered) {
-          badgeBg = '#E3FCEF';
-          badgeColor = colors.success;
-        } else if (isCancelled) {
-          badgeBg = '#FFEBE6';
-          badgeColor = colors.danger;
+      <FlatList
+        data={filtered}
+        keyExtractor={(item, idx) => String(item._id || item.trackingId || idx)}
+        contentContainerStyle={styles.listContent}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor="#0052CC" />}
+        ListEmptyComponent={
+          <View style={styles.emptyBox}>
+            <Ionicons name="cube-outline" size={40} color="#94A3B8" />
+            <Text style={styles.emptyTitle}>No orders found</Text>
+            <Text style={styles.emptySub}>Your booked shipments will appear here.</Text>
+          </View>
         }
-
-        return (
-          <TouchableOpacity
-            key={item.id}
-            style={styles.card}
-            onPress={() => onNavigate('track', { trackingNumber: item.id })}
-          >
-            <View style={styles.cardHeader}>
-              <View style={styles.idBox}>
-                <Ionicons name="cube-outline" size={18} color={colors.primary} />
-                <Text style={styles.idText}>{item.id}</Text>
-              </View>
-              <View style={[styles.badge, { backgroundColor: badgeBg }]}>
-                <Text style={[styles.badgeText, { color: badgeColor }]}>{item.status}</Text>
+        renderItem={({ item }) => (
+          <TouchableOpacity style={styles.card} onPress={() => onOpenOrder?.(item)}>
+            <View style={styles.cardTop}>
+              <Text style={styles.trackingId}>#{item.trackingId}</Text>
+              <View style={styles.badge}>
+                <Text style={styles.badgeText}>{item.status}</Text>
               </View>
             </View>
-
-            <View style={styles.addressSection}>
-              <View style={styles.addressRow}>
-                <View style={[styles.dot, { backgroundColor: colors.primary }]} />
-                <Text style={styles.addressText} numberOfLines={1}>From: {item.sender}</Text>
-              </View>
-              <View style={styles.addressRow}>
-                <View style={[styles.dot, { backgroundColor: colors.success }]} />
-                <Text style={styles.addressText} numberOfLines={1}>To: {item.recipient}</Text>
-              </View>
-            </View>
-
-            <View style={styles.footerRow}>
-              <View>
-                <Text style={styles.dateText}>{item.date}</Text>
-                <Text style={styles.itemSub}>{item.items}</Text>
-              </View>
-              <View style={{ alignItems: 'flex-end' }}>
-                <Text style={styles.priceText}>{item.price}</Text>
-                <Text style={styles.viewDetail}>Track & Details ›</Text>
-              </View>
+            <Text style={styles.addrText} numberOfLines={1}>
+              From: {item.pickupLocation?.address || 'Pickup'}
+            </Text>
+            <Text style={styles.addrText} numberOfLines={1}>
+              To: {item.dropLocation?.address || 'Drop'}
+            </Text>
+            <View style={styles.cardBottom}>
+              <Text style={styles.dateText}>{new Date(item.createdAt).toLocaleString()}</Text>
+              <Text style={styles.amountText}>₹{item.pricing?.total || item.pricing?.totalAmount || 0}</Text>
             </View>
           </TouchableOpacity>
-        );
-      })}
-    </ScrollView>
+        )}
+      />
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: '#F8FAFC'
+  container: { flex: 1, backgroundColor: '#F8FAFC' },
+  topBar: {
+    backgroundColor: '#FFFFFF',
+    padding: 16,
+    borderBottomWidth: 1,
+    borderBottomColor: '#E2E8F0',
   },
-  content: {
-    padding: 20,
-    paddingBottom: 90
-  },
-  screenHeading: {
-    fontSize: 22,
-    fontWeight: '800',
-    color: colors.black,
-    marginBottom: 16
-  },
-  tabRow: {
-    flexDirection: 'row',
-    backgroundColor: '#EDF2F7',
-    borderRadius: 12,
-    padding: 4,
-    marginBottom: 16
-  },
-  tab: {
-    flex: 1,
-    paddingVertical: 8,
-    alignItems: 'center',
-    borderRadius: 8
-  },
-  tabActive: {
-    backgroundColor: colors.white,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.1,
-    shadowRadius: 2,
-    elevation: 2
-  },
-  tabText: {
-    fontSize: 12,
-    fontWeight: '600',
-    color: colors.textSecondary
-  },
-  tabTextActive: {
-    color: colors.primary,
-    fontWeight: '800'
-  },
-  searchBar: {
+  headerTitle: { fontSize: 18, fontWeight: '900', color: '#0F172A', marginBottom: 10 },
+  searchBox: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: colors.white,
+    gap: 8,
+    backgroundColor: '#F1F5F9',
     borderRadius: 12,
     paddingHorizontal: 12,
-    height: 44,
-    marginBottom: 16,
-    borderWidth: 1,
-    borderColor: colors.borderLight
-  },
-  searchInput: {
-    flex: 1,
-    fontSize: 13,
-    marginLeft: 8,
-    color: colors.text
-  },
-  card: {
-    backgroundColor: colors.white,
-    borderRadius: 18,
-    padding: 16,
-    marginBottom: 14,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.04,
-    shadowRadius: 8,
-    elevation: 2
-  },
-  cardHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 12
-  },
-  idBox: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6
-  },
-  idText: {
-    fontSize: 15,
-    fontWeight: '800',
-    color: colors.black
-  },
-  badge: {
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: 8
-  },
-  badgeText: {
-    fontSize: 11,
-    fontWeight: '700'
-  },
-  addressSection: {
-    borderTopWidth: 1,
-    borderBottomWidth: 1,
-    borderColor: colors.borderLight,
-    paddingVertical: 10,
+    paddingVertical: 9,
     marginBottom: 10,
-    gap: 6
   },
-  addressRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8
+  searchInput: { flex: 1, fontSize: 13, fontWeight: '600', color: '#0F172A', padding: 0 },
+  filterRow: { flexDirection: 'row', gap: 8 },
+  filterPill: {
+    paddingHorizontal: 14,
+    paddingVertical: 7,
+    borderRadius: 99,
+    backgroundColor: '#F1F5F9',
   },
-  dot: {
-    width: 6,
-    height: 6,
-    borderRadius: 3
+  filterPillActive: { backgroundColor: '#0052CC' },
+  filterText: { fontSize: 12, fontWeight: '800', color: '#475569' },
+  filterTextActive: { color: '#FFFFFF' },
+  listContent: { padding: 16, paddingBottom: 32 },
+  emptyBox: { alignItems: 'center', marginTop: 60 },
+  emptyTitle: { fontSize: 15, fontWeight: '900', color: '#334155', marginTop: 10 },
+  emptySub: { fontSize: 12, fontWeight: '600', color: '#94A3B8', marginTop: 4 },
+  card: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: 16,
+    padding: 14,
+    marginBottom: 10,
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
   },
-  addressText: {
-    fontSize: 13,
-    color: colors.text,
-    fontWeight: '500',
-    flex: 1
-  },
-  footerRow: {
+  cardTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 },
+  trackingId: { fontSize: 14, fontWeight: '900', color: '#0F172A' },
+  badge: { backgroundColor: '#EFF6FF', paddingHorizontal: 10, paddingVertical: 4, borderRadius: 99 },
+  badgeText: { fontSize: 10, fontWeight: '800', color: '#0052CC' },
+  addrText: { fontSize: 12, fontWeight: '600', color: '#475569', marginBottom: 3 },
+  cardBottom: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-    alignItems: 'center'
+    alignItems: 'center',
+    marginTop: 8,
+    paddingTop: 8,
+    borderTopWidth: 1,
+    borderTopColor: '#F1F5F9',
   },
-  dateText: {
-    fontSize: 12,
-    color: colors.textSecondary
-  },
-  itemSub: {
-    fontSize: 11,
-    color: colors.textMuted,
-    marginTop: 2
-  },
-  priceText: {
-    fontSize: 15,
-    fontWeight: '800',
-    color: colors.black
-  },
-  viewDetail: {
-    fontSize: 11,
-    color: colors.primary,
-    fontWeight: '700',
-    marginTop: 2
-  }
+  dateText: { fontSize: 11, fontWeight: '600', color: '#94A3B8' },
+  amountText: { fontSize: 15, fontWeight: '900', color: '#0F172A' },
 });

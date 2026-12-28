@@ -1,29 +1,27 @@
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
-  StyleSheet,
   View,
-  StatusBar,
-  BackHandler,
   Text,
   TouchableOpacity,
+  StyleSheet,
   SafeAreaView,
-  TextInput,
-  Modal,
-  Alert,
-  Linking,
-  Image,
-  Animated,
-  ToastAndroid,
-  Vibration,
-  Platform,
-  PermissionsAndroid
+  StatusBar,
+  BackHandler,
 } from 'react-native';
-import { WebView } from 'react-native-webview';
-import AsyncStorage from '@react-native-async-storage/async-storage';
-import { GoogleSignin, statusCodes } from '@react-native-google-signin/google-signin';
+import { GoogleSignin } from '@react-native-google-signin/google-signin';
 import * as Notifications from 'expo-notifications';
 import * as Updates from 'expo-updates';
+import { Ionicons } from '@expo/vector-icons';
+import { AuthProvider, useAuth } from './src/context/AuthContext';
+import StoryAdsOverlay from './src/components/StoryAdsOverlay';
 import LocationDisclosureModal from './src/components/LocationDisclosureModal';
+import LoginScreen from './src/screens/LoginScreen';
+import SignupScreen from './src/screens/SignupScreen';
+import HomeScreen from './src/screens/HomeScreen';
+import ShipmentsScreen from './src/screens/ShipmentsScreen';
+import TrackingScreen from './src/screens/TrackingScreen';
+import BookingScreen from './src/screens/BookingScreen';
+import ProfileScreen from './src/screens/ProfileScreen';
 
 Notifications.setNotificationHandler({
   handleNotification: async () => ({
@@ -35,764 +33,233 @@ Notifications.setNotificationHandler({
 
 const GOOGLE_WEB_CLIENT_ID = '435325462650-2ormagrttrufcs8o7d87qqhcdub4n81t.apps.googleusercontent.com';
 
-const DEFAULT_URL = 'https://zypergo.com/customer';
-const STORAGE_KEY = '@zypergo_customer_url';
+function CustomerMain() {
+  const { ready, isAuthenticated } = useAuth();
+  const [adsDone, setAdsDone] = useState(false);
+  const [authMode, setAuthMode] = useState('login'); // 'login' | 'signup'
+  const [activeTab, setActiveTab] = useState('home'); // 'home' | 'orders' | 'track' | 'profile'
+  const [bookingModal, setBookingModal] = useState({ open: false, serviceType: 'Intracity' });
+  const [trackedBooking, setTrackedBooking] = useState(null);
 
-export default function App() {
-  const webViewRef = useRef(null);
-  const [canGoBack, setCanGoBack] = useState(false);
-  const [currentUrl, setCurrentUrl] = useState(DEFAULT_URL);
-  const [hasError, setHasError] = useState(false);
-  const [errorMessage, setErrorMessage] = useState('');
+  // Play Store Prominent Disclosure Modal promise bridge
+  const [showDisclosure, setShowDisclosure] = useState(false);
+  const disclosureResolveRef = useRef(null);
 
-  // Instant native splash state (0ms display, zero white screen delay)
-  const [showSplash, setShowSplash] = useState(true);
-  const splashOpacity = useRef(new Animated.Value(1)).current;
-  const progressAnim = useRef(new Animated.Value(0)).current;
-  const splashDismissedRef = useRef(false);
+  const requestLocationDisclosure = () =>
+    new Promise((resolve) => {
+      disclosureResolveRef.current = resolve;
+      setShowDisclosure(true);
+    });
 
-  // Dev URL modal state
-  const [showConfigModal, setShowConfigModal] = useState(false);
-  const [customUrlInput, setCustomUrlInput] = useState('');
-  const [showLocationDisclosure, setShowLocationDisclosure] = useState(false);
-
-  const sendLocationResultToWebView = (granted) => {
-    if (!webViewRef.current) return;
-    webViewRef.current.injectJavaScript(`
-      (function() {
-        try {
-          if (window.__onCustomerLocationDisclosureResult) {
-            window.__onCustomerLocationDisclosureResult({ granted: ${Boolean(granted)} });
-          }
-        } catch (e) {}
-      })();
-      true;
-    `);
-  };
-
-  const handleRequestForegroundLocation = async () => {
-    if (Platform.OS !== 'android') {
-      sendLocationResultToWebView(true);
-      return;
-    }
-    try {
-      const fineGranted = await PermissionsAndroid.check(PermissionsAndroid.PERMISSIONS.ACCESS_FINE_LOCATION);
-      if (fineGranted) {
-        sendLocationResultToWebView(true);
-        return;
-      }
-    } catch (_) {}
-    setShowLocationDisclosure(true);
-  };
-
-  const handleAcceptCustomerLocation = async () => {
-    setShowLocationDisclosure(false);
-    if (Platform.OS !== 'android') {
-      sendLocationResultToWebView(true);
-      return;
-    }
-    try {
-      // Customer app ONLY requests foreground location (NEVER background location)
-      const results = await PermissionsAndroid.requestMultiple([
-        PermissionsAndroid.PERMISSIONS.ACCESS_FINE_LOCATION,
-        PermissionsAndroid.PERMISSIONS.ACCESS_COARSE_LOCATION
-      ]);
-      const granted =
-        results[PermissionsAndroid.PERMISSIONS.ACCESS_FINE_LOCATION] === PermissionsAndroid.RESULTS.GRANTED ||
-        results[PermissionsAndroid.PERMISSIONS.ACCESS_COARSE_LOCATION] === PermissionsAndroid.RESULTS.GRANTED;
-      sendLocationResultToWebView(granted);
-    } catch (_) {
-      sendLocationResultToWebView(false);
+  const handleDisclosureAccept = () => {
+    setShowDisclosure(false);
+    if (disclosureResolveRef.current) {
+      disclosureResolveRef.current(true);
+      disclosureResolveRef.current = null;
     }
   };
 
-  const handleDeclineCustomerLocation = () => {
-    setShowLocationDisclosure(false);
-    sendLocationResultToWebView(false);
-  };
-
-  const dismissSplash = () => {
-    if (splashDismissedRef.current) return;
-    splashDismissedRef.current = true;
-    Animated.timing(splashOpacity, {
-      toValue: 0,
-      duration: 200,
-      useNativeDriver: true,
-    }).start(() => setShowSplash(false));
-  };
-
-  const handleWebViewLoadEnd = () => {
-    // Wait for React's APP_READY message (posted after first full painted frame)
-    // so the UI appears all at once with zero progressive pop-in.
-    // Safety fallback timer (4.5s) in useEffect guarantees splash always dismisses.
-  };
-
-  // 1. Splash screen animation with safety fallback timer (zero white screen)
-  useEffect(() => {
-    Animated.timing(progressAnim, {
-      toValue: 1,
-      duration: 2500,
-      useNativeDriver: false,
-    }).start();
-
-    const timer = setTimeout(() => {
-      dismissSplash();
-    }, 4500);
-
-    return () => clearTimeout(timer);
-  }, []);
-
-  // 1b. Check for OTA Updates silently in background
-  useEffect(() => {
-    if (__DEV__) return;
-    (async () => {
-      try {
-        const update = await Updates.checkForUpdateAsync();
-        if (update.isAvailable) {
-          await Updates.fetchUpdateAsync();
-          await Updates.reloadAsync();
-        }
-      } catch (e) {}
-    })();
-  }, []);
-
-  // Setup Android notification channel & request POST_NOTIFICATIONS permission
-  useEffect(() => {
-    (async () => {
-      try {
-        if (Platform.OS === 'android') {
-          if (Platform.Version >= 33) {
-            await PermissionsAndroid.request(PermissionsAndroid.PERMISSIONS.POST_NOTIFICATIONS);
-          }
-          await Notifications.setNotificationChannelAsync('zypergo_customer_orders', {
-            name: 'Order Updates',
-            importance: Notifications.AndroidImportance.MAX,
-            vibrationPattern: [0, 300, 150, 300],
-            lightColor: '#006D77',
-            sound: 'default',
-          });
-        }
-        const { status } = await Notifications.getPermissionsAsync();
-        if (status !== 'granted') {
-          await Notifications.requestPermissionsAsync();
-        }
-      } catch (e) {}
-    })();
-  }, []);
-
-  // 2. Load saved custom URL if any
-  useEffect(() => {
-    (async () => {
-      try {
-        const savedUrl = await AsyncStorage.getItem(STORAGE_KEY);
-        if (savedUrl) {
-          setCurrentUrl(savedUrl);
-          setCustomUrlInput(savedUrl);
-        } else {
-          setCustomUrlInput(DEFAULT_URL);
-        }
-      } catch (e) {
-        setCustomUrlInput(DEFAULT_URL);
-      }
-    })();
-  }, []);
-
-  // 3. Configure 100% Native In-App Google Sign-In (no browser redirection)
-  useEffect(() => {
-    try {
-      GoogleSignin.configure({
-        webClientId: GOOGLE_WEB_CLIENT_ID,
-        offlineAccess: false,
-      });
-    } catch (e) {
-      console.warn('GoogleSignin configure notice:', e?.message);
-    }
-  }, []);
-
-  const sendGoogleResultToWebView = (payload) => {
-    if (!webViewRef.current) return;
-    const js = `
-      (function() {
-        try {
-          if (window.__onNativeGoogleAuthResult) {
-            window.__onNativeGoogleAuthResult(${JSON.stringify(payload)});
-          }
-        } catch (e) {}
-      })();
-      true;
-    `;
-    webViewRef.current.injectJavaScript(js);
-  };
-
-  const handleNativeGoogleSignIn = async () => {
-    try {
-      await GoogleSignin.hasPlayServices({ showPlayServicesUpdateDialog: true });
-      // Sign out first so Android always shows all Google accounts on the device
-      try {
-        await GoogleSignin.signOut();
-      } catch (_) {}
-      const response = await GoogleSignin.signIn();
-      if (response?.type === 'cancelled') {
-        sendGoogleResultToWebView({ success: false, cancelled: true });
-        return;
-      }
-      const tokens = await GoogleSignin.getTokens().catch(() => ({}));
-      const idToken = response?.data?.idToken || response?.idToken || tokens?.idToken || '';
-      const accessToken = tokens?.accessToken || '';
-      if (!idToken && !accessToken) {
-        sendGoogleResultToWebView({
-          success: false,
-          error: 'Google Sign-In did not return a token. Verify Android OAuth Client ID and SHA-1 in Google Cloud Console.',
-        });
-        return;
-      }
-      sendGoogleResultToWebView({
-        success: true,
-        idToken,
-        accessToken,
-        user: response?.data?.user || response?.user || null,
-      });
-    } catch (error) {
-      if (error?.code === statusCodes.SIGN_IN_CANCELLED) {
-        sendGoogleResultToWebView({ success: false, cancelled: true });
-        return;
-      }
-      const msg =
-        error?.code === statusCodes.PLAY_SERVICES_NOT_AVAILABLE
-          ? 'Google Play Services is not available or outdated on this device.'
-          : (error?.message || 'Native Google Sign-In failed.');
-      sendGoogleResultToWebView({ success: false, error: msg });
+  const handleDisclosureDecline = () => {
+    setShowDisclosure(false);
+    if (disclosureResolveRef.current) {
+      disclosureResolveRef.current(false);
+      disclosureResolveRef.current = null;
     }
   };
 
-  // 4. Android hardware back button & edge swipe gesture with SPA route support
-  const lastBackPressTime = useRef(0);
-
-  const handleMessage = (event) => {
-    try {
-      const data = JSON.parse(event.nativeEvent.data);
-      if (data?.type === 'APP_READY') {
-        dismissSplash();
-        return;
-      }
-      if (data?.type === 'GOOGLE_SIGN_IN') {
-        handleNativeGoogleSignIn();
-        return;
-      }
-      if (data?.type === 'CUSTOMER_NOTIFICATION') {
-        (async () => {
-          try {
-            await Notifications.scheduleNotificationAsync({
-              content: {
-                title: data.title || 'ZyperGo Update',
-                body: data.body || '',
-                sound: 'default',
-                data: data.data || {},
-              },
-              trigger: null,
-            });
-          } catch (err) {}
-        })();
-        return;
-      }
-      if (data?.type === 'CAPTAIN_ARRIVED_NOTIFICATION') {
-        try {
-          if (Vibration && Vibration.vibrate) {
-            Vibration.vibrate([0, 400, 200, 400]);
-          }
-          if (ToastAndroid && ToastAndroid.showWithGravity) {
-            ToastAndroid.showWithGravity(
-              '🔔 Captain Arrived! Your ZyperGo Captain is at your pickup location.',
-              ToastAndroid.LONG,
-              ToastAndroid.TOP
-            );
-          }
-          Notifications.scheduleNotificationAsync({
-            content: {
-              title: 'Captain Arrived at Pickup!',
-              body: 'Your ZyperGo Captain is waiting at your pickup location.',
-              sound: 'default',
-            },
-            trigger: null,
-          }).catch(() => {});
-        } catch (err) {}
-        return;
-      }
-      if (data?.type === 'REQUEST_FOREGROUND_LOCATION') {
-        handleRequestForegroundLocation();
-        return;
-      }
-      if (data?.type === 'EXIT_APP') {
-        const now = Date.now();
-        if (now - lastBackPressTime.current < 2000) {
-          BackHandler.exitApp();
-        } else {
-          lastBackPressTime.current = now;
-          if (ToastAndroid && ToastAndroid.show) {
-            ToastAndroid.show('Press back again to exit', ToastAndroid.SHORT);
-          }
-        }
-      }
-    } catch (e) {}
-  };
-
   useEffect(() => {
-    const onBackPress = () => {
-      if (webViewRef.current) {
-        webViewRef.current.injectJavaScript(`
-          (function() {
-            if (window.__handleAppBack) {
-              window.__handleAppBack();
-            } else if (window.history.length > 1) {
-              window.history.back();
-            } else {
-              window.ReactNativeWebView && window.ReactNativeWebView.postMessage(JSON.stringify({ type: 'EXIT_APP' }));
-            }
-          })();
-          true;
-        `);
-        return true; // We handled the back navigation inside SPA
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      if (bookingModal.open) {
+        setBookingModal({ open: false, serviceType: 'Intracity' });
+        return true;
+      }
+      if (trackedBooking) {
+        setTrackedBooking(null);
+        return true;
+      }
+      if (activeTab !== 'home') {
+        setActiveTab('home');
+        return true;
       }
       return false;
-    };
+    });
+    return () => sub.remove();
+  }, [bookingModal.open, trackedBooking, activeTab]);
 
-    const backHandler = BackHandler.addEventListener('hardwareBackPress', onBackPress);
-    return () => backHandler.remove();
-  }, []);
+  if (!adsDone) {
+    return <StoryAdsOverlay onFinish={() => setAdsDone(true)} />;
+  }
 
-  const handleSaveCustomUrl = async () => {
-    try {
-      let trimmed = customUrlInput.trim();
-      if (!trimmed) trimmed = DEFAULT_URL;
-      if (!trimmed.startsWith('http://') && !trimmed.startsWith('https://')) {
-        trimmed = 'http://' + trimmed;
-      }
-      await AsyncStorage.setItem(STORAGE_KEY, trimmed);
-      setCurrentUrl(trimmed);
-      setShowConfigModal(false);
-      setHasError(false);
-      if (webViewRef.current) {
-        webViewRef.current.reload();
-      }
-    } catch (e) {
-      Alert.alert('Error', 'Failed to save URL');
-    }
-  };
+  if (!ready) {
+    return <View style={styles.root} />;
+  }
 
-  const handleResetDefaultUrl = async () => {
-    try {
-      await AsyncStorage.removeItem(STORAGE_KEY);
-      setCurrentUrl(DEFAULT_URL);
-      setCustomUrlInput(DEFAULT_URL);
-      setShowConfigModal(false);
-      setHasError(false);
-      if (webViewRef.current) {
-        webViewRef.current.reload();
-      }
-    } catch (e) {
-      Alert.alert('Error', 'Failed to reset URL');
-    }
-  };
+  if (!isAuthenticated) {
+    return authMode === 'signup' ? (
+      <SignupScreen onSwitchToLogin={() => setAuthMode('login')} />
+    ) : (
+      <LoginScreen onSwitchToSignup={() => setAuthMode('signup')} />
+    );
+  }
 
-  // Suppress browser "The page at https://zypergo.com says:" alert dialogs in WebView
-  const INJECTED_SUPPRESS_ALERTS = `
-    (function() {
-      try {
-        window.__ZYPERGO_NATIVE_MAILTO__ = true;
-        window.alert = function(msg) {
-          console.warn('[WebView Native Alert Suppressed]:', msg);
-          if (typeof window !== 'undefined') {
-            window.dispatchEvent(new CustomEvent('zypergo_toast', { detail: { message: msg, type: 'error' } }));
-          }
-        };
-      } catch (e) {}
-    })();
-    true;
-  `;
+  if (bookingModal.open) {
+    return (
+      <SafeAreaView style={styles.root}>
+        <BookingScreen
+          initialServiceType={bookingModal.serviceType}
+          onClose={() => setBookingModal({ open: false, serviceType: 'Intracity' })}
+          onBooked={(newBooking) => {
+            setBookingModal({ open: false, serviceType: 'Intracity' });
+            setTrackedBooking(newBooking);
+            setActiveTab('track');
+          }}
+          onRequestLocationDisclosure={requestLocationDisclosure}
+        />
+        <LocationDisclosureModal
+          visible={showDisclosure}
+          mode="foreground"
+          onAccept={handleDisclosureAccept}
+          onDecline={handleDisclosureDecline}
+        />
+      </SafeAreaView>
+    );
+  }
 
   return (
-    <SafeAreaView style={styles.container}>
-      <StatusBar barStyle="dark-content" backgroundColor="#FFFFFF" translucent={false} />
-
-      <View style={styles.webViewContainer}>
-        <WebView
-          ref={webViewRef}
-          source={{ uri: currentUrl }}
-          style={styles.webView}
-          userAgent="Mozilla/5.0 (Linux; Android 14; Mobile) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Mobile Safari/537.36 ZyperGoCustomer/1.0"
-          injectedJavaScriptBeforeContentLoaded={INJECTED_SUPPRESS_ALERTS}
-          javaScriptEnabled={true}
-          domStorageEnabled={true}
-          geolocationEnabled={true}
-          allowFileAccess={true}
-          allowFileAccessFromFileURLs={true}
-          allowUniversalAccessFromFileURLs={true}
-          allowsInlineMediaPlayback={true}
-          mediaPlaybackRequiresUserAction={false}
-          mixedContentMode="always"
-          androidHardwareAccelerationDisabled={false}
-          androidLayerType="hardware"
-          cacheEnabled={true}
-          cacheMode="LOAD_NO_CACHE"
-          incognito={false}
-          thirdPartyCookiesEnabled={true}
-          setSupportMultipleWindows={false}
-          showsVerticalScrollIndicator={false}
-          showsHorizontalScrollIndicator={false}
-          overScrollMode="never"
-          originWhitelist={['*']}
-          onMessage={handleMessage}
-          onNavigationStateChange={(navState) => {
-            setCanGoBack(navState.canGoBack);
-          }}
-          onShouldStartLoadWithRequest={(request) => {
-            const url = request?.url || '';
-            const externalSchemes = ['upi:', 'tez:', 'phonepe:', 'paytmmp:', 'bhim:', 'credpay:', 'intent:', 'mailto:', 'tel:', 'sms:', 'whatsapp:'];
-            const isExternalDeepLink = externalSchemes.some((scheme) => url.toLowerCase().startsWith(scheme));
-
-            // Open external UPI, mailto, tel, and messaging apps in native Android/iOS handlers
-            if (isExternalDeepLink) {
-              Linking.openURL(url).catch(() => {});
-              return false;
-            }
-            return true;
-          }}
-          onLoadEnd={handleWebViewLoadEnd}
-          onError={(syntheticEvent) => {
-            const { nativeEvent } = syntheticEvent;
-            if (nativeEvent.description && nativeEvent.description.includes('net::ERR_NAME_NOT_RESOLVED')) {
-              setHasError(true);
-              setErrorMessage('Cannot resolve server address. Check your internet connection.');
-            } else if (nativeEvent.description && nativeEvent.description.includes('net::ERR_CONNECTION_REFUSED')) {
-              setHasError(true);
-              setErrorMessage('Connection refused. Verify server is online.');
-            }
-          }}
-        />
-
-        {/* Instant Native Splash Screen (Loads at 0ms, eliminates initial white screen) */}
-        {showSplash && (
-          <Animated.View style={[styles.splashOverlay, { opacity: splashOpacity }]} pointerEvents="none">
-            <StatusBar barStyle="dark-content" backgroundColor="#FFFFFF" />
-            <View style={styles.splashContent}>
-              <View style={styles.splashLogoContainer}>
-                <Image 
-                  source={require('./assets/splash-logo.png')} 
-                  style={styles.splashLogo} 
-                  resizeMode="contain" 
-                />
-              </View>
-            </View>
-          </Animated.View>
+    <SafeAreaView style={styles.root}>
+      <StatusBar barStyle="dark-content" backgroundColor="#FFFFFF" />
+      <View style={styles.body}>
+        {activeTab === 'home' && (
+          <HomeScreen
+            onNavigateTab={(t) => setActiveTab(t)}
+            onOpenBooking={(svc = 'Intracity') => setBookingModal({ open: true, serviceType: svc })}
+            onOpenOrder={(ord) => {
+              setTrackedBooking(ord);
+              setActiveTab('track');
+            }}
+            onRequestLocationDisclosure={requestLocationDisclosure}
+          />
         )}
-
-        {/* Friendly Error Screen */}
-        {hasError && (
-          <View style={styles.errorOverlay}>
-            <View style={styles.errorCard}>
-              <View style={styles.errorIconCircle}>
-                <Text style={styles.errorIconText}>⚠️</Text>
-              </View>
-              <Text style={styles.errorTitle}>Connection Failed</Text>
-              <Text style={styles.errorSubtitle}>
-                {errorMessage || 'Unable to reach ZyperGo customer portal.'}
-              </Text>
-              <Text style={styles.errorUrl}>URL: {currentUrl}</Text>
-
-              <TouchableOpacity
-                style={styles.primaryButton}
-                onPress={() => {
-                  setHasError(false);
-                  if (webViewRef.current) {
-                    webViewRef.current.reload();
-                  }
-                }}
-              >
-                <Text style={styles.primaryButtonText}>Retry Connection</Text>
-              </TouchableOpacity>
-
-              <TouchableOpacity
-                style={styles.secondaryButton}
-                onPress={() => setShowConfigModal(true)}
-              >
-                <Text style={styles.secondaryButtonText}>Configure Server URL</Text>
-              </TouchableOpacity>
-            </View>
-          </View>
+        {activeTab === 'orders' && (
+          <ShipmentsScreen
+            onOpenOrder={(ord) => {
+              setTrackedBooking(ord);
+              setActiveTab('track');
+            }}
+          />
         )}
+        {activeTab === 'track' && (
+          <TrackingScreen
+            initialBooking={trackedBooking}
+            onBack={trackedBooking ? () => setTrackedBooking(null) : undefined}
+          />
+        )}
+        {activeTab === 'profile' && <ProfileScreen />}
       </View>
 
-      {/* Foreground-Only Prominent Disclosure for Customer Locate Me */}
-      <LocationDisclosureModal
-        visible={showLocationDisclosure}
-        onAccept={handleAcceptCustomerLocation}
-        onDecline={handleDeclineCustomerLocation}
-      />
+      {/* Bottom Tab Bar */}
+      <View style={styles.tabBar}>
+        <TouchableOpacity style={styles.tabItem} onPress={() => setActiveTab('home')}>
+          <Ionicons name={activeTab === 'home' ? 'home' : 'home-outline'} size={22} color={activeTab === 'home' ? '#0052CC' : '#94A3B8'} />
+          <Text style={[styles.tabLabel, activeTab === 'home' && styles.tabLabelActive]}>Home</Text>
+        </TouchableOpacity>
 
-      {/* Dev IP Config Modal */}
-      <Modal visible={showConfigModal} transparent={true} animationType="fade">
-        <View style={styles.modalBackdrop}>
-          <View style={styles.modalCard}>
-            <Text style={styles.modalTitle}>Server Configuration</Text>
-            <Text style={styles.modalDesc}>
-              Set the ZyperGo customer app endpoint. You can use production (https://zypergo.com/customer) or your local laptop IP (e.g. http://192.168.1.15:8081).
-            </Text>
+        <TouchableOpacity style={styles.tabItem} onPress={() => setActiveTab('orders')}>
+          <Ionicons name={activeTab === 'orders' ? 'cube' : 'cube-outline'} size={22} color={activeTab === 'orders' ? '#0052CC' : '#94A3B8'} />
+          <Text style={[styles.tabLabel, activeTab === 'orders' && styles.tabLabelActive]}>Orders</Text>
+        </TouchableOpacity>
 
-            <TextInput
-              style={styles.modalInput}
-              value={customUrlInput}
-              onChangeText={setCustomUrlInput}
-              placeholder="e.g. https://zypergo.com/customer"
-              autoCapitalize="none"
-              autoCorrect={false}
-            />
-
-            <View style={styles.modalButtonsRow}>
-              <TouchableOpacity
-                style={[styles.modalButton, styles.resetButton]}
-                onPress={handleResetDefaultUrl}
-              >
-                <Text style={styles.resetButtonText}>Default</Text>
-              </TouchableOpacity>
-
-              <TouchableOpacity
-                style={[styles.modalButton, styles.cancelButton]}
-                onPress={() => setShowConfigModal(false)}
-              >
-                <Text style={styles.cancelButtonText}>Cancel</Text>
-              </TouchableOpacity>
-
-              <TouchableOpacity
-                style={[styles.modalButton, styles.saveButton]}
-                onPress={handleSaveCustomUrl}
-              >
-                <Text style={styles.saveButtonText}>Save & Load</Text>
-              </TouchableOpacity>
-            </View>
+        <TouchableOpacity
+          style={styles.bookFabWrap}
+          onPress={() => setBookingModal({ open: true, serviceType: 'Intracity' })}
+        >
+          <View style={styles.bookFab}>
+            <Ionicons name="add" size={26} color="#FFFFFF" />
           </View>
-        </View>
-      </Modal>
+          <Text style={styles.bookFabLabel}>Book</Text>
+        </TouchableOpacity>
+
+        <TouchableOpacity
+          style={styles.tabItem}
+          onPress={() => {
+            setTrackedBooking(null);
+            setActiveTab('track');
+          }}
+        >
+          <Ionicons name={activeTab === 'track' ? 'location' : 'location-outline'} size={22} color={activeTab === 'track' ? '#0052CC' : '#94A3B8'} />
+          <Text style={[styles.tabLabel, activeTab === 'track' && styles.tabLabelActive]}>Track</Text>
+        </TouchableOpacity>
+
+        <TouchableOpacity style={styles.tabItem} onPress={() => setActiveTab('profile')}>
+          <Ionicons name={activeTab === 'profile' ? 'person' : 'person-outline'} size={22} color={activeTab === 'profile' ? '#0052CC' : '#94A3B8'} />
+          <Text style={[styles.tabLabel, activeTab === 'profile' && styles.tabLabelActive]}>Profile</Text>
+        </TouchableOpacity>
+      </View>
+
+      <LocationDisclosureModal
+        visible={showDisclosure}
+        mode="foreground"
+        onAccept={handleDisclosureAccept}
+        onDecline={handleDisclosureDecline}
+      />
     </SafeAreaView>
   );
 }
 
+export default function App() {
+  useEffect(() => {
+    GoogleSignin.configure({
+      webClientId: GOOGLE_WEB_CLIENT_ID,
+      offlineAccess: false,
+    });
+
+    (async () => {
+      try {
+        if (!__DEV__ && Updates.isEnabled) {
+          const check = await Updates.checkForUpdateAsync();
+          if (check.isAvailable) {
+            await Updates.fetchUpdateAsync();
+            await Updates.reloadAsync();
+          }
+        }
+      } catch {}
+    })();
+  }, []);
+
+  return (
+    <AuthProvider>
+      <CustomerMain />
+    </AuthProvider>
+  );
+}
+
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: '#FFFFFF',
-  },
-  webViewContainer: {
-    flex: 1,
-    position: 'relative',
-    backgroundColor: '#FFFFFF',
-  },
-  webView: {
-    flex: 1,
-    backgroundColor: '#FFFFFF',
-  },
-  splashOverlay: {
-    ...StyleSheet.absoluteFillObject,
-    backgroundColor: '#FFFFFF',
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: 24,
-    zIndex: 999,
-  },
-  splashContent: {
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  splashLogoContainer: {
-    width: 280,
-    height: 280,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  splashLogo: {
-    width: '100%',
-    height: '100%',
-  },
-  splashBrand: {
-    fontSize: 22,
-    fontWeight: '900',
-    color: '#0F172A',
-    letterSpacing: 0.2,
-    textTransform: 'capitalize',
-    textAlign: 'center',
-  },
-  splashFooter: {
-    width: '100%',
-    alignItems: 'center',
-    marginBottom: 20,
-  },
-  progressBarTrack: {
-    width: 180,
-    height: 4,
-    backgroundColor: '#E2E8F0',
-    borderRadius: 2,
-    overflow: 'hidden',
-    marginBottom: 10,
-  },
-  progressBarFill: {
-    height: '100%',
-    backgroundColor: '#0052CC',
-    borderRadius: 2,
-  },
-  splashLoadingText: {
-    fontSize: 11,
-    color: '#94A3B8',
-    fontWeight: '700',
-    letterSpacing: 1,
-    textTransform: 'uppercase',
-  },
-  errorOverlay: {
-    ...StyleSheet.absoluteFillObject,
-    backgroundColor: '#F8FAFC',
-    alignItems: 'center',
-    justifyContent: 'center',
-    padding: 24,
-    zIndex: 20,
-  },
-  errorCard: {
-    width: '100%',
-    maxWidth: 380,
-    backgroundColor: '#FFFFFF',
-    borderRadius: 20,
-    padding: 24,
-    alignItems: 'center',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.08,
-    shadowRadius: 16,
-    elevation: 4,
-  },
-  errorIconCircle: {
-    width: 60,
-    height: 60,
-    borderRadius: 30,
-    backgroundColor: '#FEE2E2',
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: 16,
-  },
-  errorIconText: {
-    fontSize: 28,
-  },
-  errorTitle: {
-    fontSize: 18,
-    fontWeight: '700',
-    color: '#0F172A',
-    marginBottom: 8,
-  },
-  errorSubtitle: {
-    fontSize: 13,
-    color: '#64748B',
-    textAlign: 'center',
-    marginBottom: 12,
-  },
-  errorUrl: {
-    fontSize: 11,
-    color: '#94A3B8',
-    textAlign: 'center',
-    marginBottom: 20,
-    backgroundColor: '#F1F5F9',
-    paddingVertical: 6,
-    paddingHorizontal: 10,
-    borderRadius: 8,
-  },
-  primaryButton: {
-    width: '100%',
-    backgroundColor: '#0052CC',
-    paddingVertical: 14,
-    borderRadius: 12,
-    alignItems: 'center',
-    marginBottom: 10,
-  },
-  primaryButtonText: {
-    color: '#FFFFFF',
-    fontSize: 15,
-    fontWeight: '700',
-  },
-  secondaryButton: {
-    width: '100%',
-    backgroundColor: '#F1F5F9',
-    paddingVertical: 12,
-    borderRadius: 12,
-    alignItems: 'center',
-  },
-  secondaryButtonText: {
-    color: '#475569',
-    fontSize: 13,
-    fontWeight: '600',
-  },
-  modalBackdrop: {
-    flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.5)',
-    justifyContent: 'center',
-    alignItems: 'center',
-    padding: 20,
-  },
-  modalCard: {
-    width: '100%',
-    maxWidth: 400,
-    backgroundColor: '#FFFFFF',
-    borderRadius: 18,
-    padding: 20,
-  },
-  modalTitle: {
-    fontSize: 17,
-    fontWeight: '700',
-    color: '#0F172A',
-    marginBottom: 8,
-  },
-  modalDesc: {
-    fontSize: 12,
-    color: '#64748B',
-    marginBottom: 16,
-    lineHeight: 18,
-  },
-  modalInput: {
-    borderWidth: 1,
-    borderColor: '#CBD5E1',
-    borderRadius: 10,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-    fontSize: 14,
-    color: '#0F172A',
-    marginBottom: 16,
-  },
-  modalButtonsRow: {
+  root: { flex: 1, backgroundColor: '#F8FAFC' },
+  body: { flex: 1 },
+  tabBar: {
     flexDirection: 'row',
-    justifyContent: 'flex-end',
-    gap: 8,
+    alignItems: 'center',
+    justifyContent: 'space-around',
+    backgroundColor: '#FFFFFF',
+    borderTopWidth: 1,
+    borderTopColor: '#E2E8F0',
+    paddingVertical: 8,
+    paddingBottom: 10,
   },
-  modalButton: {
-    paddingVertical: 10,
-    paddingHorizontal: 14,
-    borderRadius: 8,
-  },
-  cancelButton: {
-    backgroundColor: '#F1F5F9',
-  },
-  cancelButtonText: {
-    color: '#475569',
-    fontWeight: '600',
-    fontSize: 13,
-  },
-  resetButton: {
-    backgroundColor: '#FEF3C7',
-  },
-  resetButtonText: {
-    color: '#92400E',
-    fontWeight: '600',
-    fontSize: 13,
-  },
-  saveButton: {
+  tabItem: { alignItems: 'center', justifyContent: 'center', flex: 1 },
+  tabLabel: { fontSize: 10, fontWeight: '700', color: '#94A3B8', marginTop: 2 },
+  tabLabelActive: { color: '#0052CC', fontWeight: '900' },
+  bookFabWrap: { alignItems: 'center', justifyContent: 'center', flex: 1, marginTop: -22 },
+  bookFab: {
+    width: 48,
+    height: 48,
+    borderRadius: 24,
     backgroundColor: '#0052CC',
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 3,
+    borderColor: '#FFFFFF',
+    elevation: 5,
   },
-  saveButtonText: {
-    color: '#FFFFFF',
-    fontWeight: '700',
-    fontSize: 13,
-  },
+  bookFabLabel: { fontSize: 10, fontWeight: '900', color: '#0052CC', marginTop: 2 },
 });

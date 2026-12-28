@@ -1,384 +1,300 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
-  StyleSheet,
   View,
   Text,
   ScrollView,
-  TextInput,
   TouchableOpacity,
-  Linking
+  StyleSheet,
+  Linking,
+  Alert,
 } from 'react-native';
+import MapView, { Marker, Polyline } from 'react-native-maps';
+import { io } from 'socket.io-client';
 import { Ionicons } from '@expo/vector-icons';
-import { colors } from '../theme/colors';
+import api, { SOCKET_URL } from '../services/api';
+import { useAuth } from '../context/AuthContext';
+import { getCachedShipments, setCachedShipments } from '../services/customerCache';
+import { getGoogleRouteDistance } from '../services/locationService';
 
-export default function TrackingScreen({ initialTrackingNumber, onNavigate, goBack }) {
-  const [trackingId, setTrackingId] = useState(initialTrackingNumber || 'ZP-849204');
-  const [currentStep, setCurrentStep] = useState(3); // 3 = Out for Delivery
+export default function TrackingScreen({ initialBooking = null, onBack }) {
+  const { user } = useAuth();
+  const userId = user?._id || user?.id || user?.phone;
 
-  const steps = [
-    { title: 'Order Booked', desc: 'Package registered in ZyperGo network', time: '10:15 AM' },
-    { title: 'Picked Up', desc: 'Courier agent collected package from sender', time: '11:40 AM' },
-    { title: 'In Transit - Hub Dispatch', desc: 'Arrived at Central Hub (BLR South)', time: '01:20 PM' },
-    { title: 'Out for Delivery', desc: 'Assigned to delivery partner Suresh M.', time: '03:45 PM' },
-    { title: 'Delivered', desc: 'Delivered to recipient with OTP verification', time: 'Pending' }
-  ];
+  const [booking, setBooking] = useState(initialBooking);
+  const [activeList, setActiveList] = useState([]);
+  const [riderCoords, setRiderCoords] = useState(null);
+  const [routeCoords, setRouteCoords] = useState([]);
+  const [roadInfo, setRoadInfo] = useState(null);
+  const socketRef = useRef(null);
 
-  const handleCallRider = () => {
-    Linking.openURL('tel:+919876543210');
-  };
+  useEffect(() => {
+    setBooking(initialBooking);
+  }, [initialBooking?._id, initialBooking?.trackingId]);
+
+  useEffect(() => {
+    if (booking) return;
+    (async () => {
+      const cached = await getCachedShipments(userId);
+      if (cached.hit) {
+        setActiveList(cached.data.filter((b) => !['Delivered', 'Cancelled', 'Failed'].includes(b.status)));
+      }
+      try {
+        const res = await api.get('/bookings/my-shipments');
+        if (res.data?.success && Array.isArray(res.data.data)) {
+          await setCachedShipments(userId, res.data.data);
+          setActiveList(res.data.data.filter((b) => !['Delivered', 'Cancelled', 'Failed'].includes(b.status)));
+        }
+      } catch {}
+    })();
+  }, [booking, userId]);
+
+  useEffect(() => {
+    const id = booking?.trackingId || booking?._id;
+    if (!id) return;
+
+    const fetchLatest = () => {
+      api.get(`/bookings/${id}`)
+        .then((res) => {
+          if (res.data?.data) {
+            const b = res.data.data;
+            setBooking(b);
+            const rObj = b.currentRider || b.assignedRider;
+            if (rObj?.riderDetails?.currentLocation?.lat) {
+              setRiderCoords({
+                latitude: Number(rObj.riderDetails.currentLocation.lat),
+                longitude: Number(rObj.riderDetails.currentLocation.lng),
+              });
+            }
+          }
+        })
+        .catch(() => {});
+    };
+
+    fetchLatest();
+    const timer = setInterval(fetchLatest, 4000);
+
+    const socket = io(SOCKET_URL, { transports: ['websocket', 'polling'] });
+    socketRef.current = socket;
+    socket.on('connect', () => {
+      socket.emit('join_track', { trackingId: booking.trackingId });
+      if (booking._id) socket.emit('join_order', { orderId: String(booking._id) });
+    });
+
+    const onCoords = (data) => {
+      const lat = Number(data?.lat);
+      const lng = Number(data?.lng ?? data?.lon);
+      if (Number.isFinite(lat) && Number.isFinite(lng)) {
+        setRiderCoords({ latitude: lat, longitude: lng });
+      }
+    };
+    socket.on('rider_location', onCoords);
+    socket.on('captain_location_changed', onCoords);
+    socket.on('order_status_update', () => fetchLatest());
+
+    return () => {
+      clearInterval(timer);
+      socket.disconnect();
+    };
+  }, [booking?.trackingId, booking?._id]);
+
+  useEffect(() => {
+    if (!booking) return;
+    const isPickup = ['Pending', 'Booking Confirmed', 'Rider Assigned', 'Rider On the Way', 'Arrived at Pickup'].includes(booking.status);
+    const target = isPickup ? booking.pickupLocation : booking.dropLocation;
+    const startLat = riderCoords?.latitude || booking.pickupLocation?.lat;
+    const startLng = riderCoords?.longitude || booking.pickupLocation?.lng;
+
+    if (!startLat || !startLng || !target?.lat || !target?.lng) return;
+
+    getGoogleRouteDistance(startLat, startLng, target.lat, target.lng, true).then((res) => {
+      if (res) {
+        setRoadInfo(res);
+        if (Array.isArray(res.coordinates)) {
+          setRouteCoords(res.coordinates.map(([lat, lng]) => ({ latitude: lat, longitude: lng })));
+        }
+      }
+    });
+  }, [booking?.status, riderCoords?.latitude, riderCoords?.longitude]);
+
+  if (!booking) {
+    return (
+      <ScrollView style={styles.container} contentContainerStyle={styles.content}>
+        <Text style={styles.title}>Track Active Orders</Text>
+        {activeList.length === 0 ? (
+          <View style={styles.emptyBox}>
+            <Ionicons name="navigate-outline" size={40} color="#94A3B8" />
+            <Text style={styles.emptyTitle}>No active deliveries</Text>
+            <Text style={styles.emptySub}>When you book a parcel, live tracking appears here.</Text>
+          </View>
+        ) : (
+          activeList.map((item) => (
+            <TouchableOpacity key={item._id || item.trackingId} style={styles.listCard} onPress={() => setBooking(item)}>
+              <View style={styles.rowBetween}>
+                <Text style={styles.trackId}>#{item.trackingId}</Text>
+                <Text style={styles.statusPill}>{item.status}</Text>
+              </View>
+              <Text style={styles.routeTxt} numberOfLines={1}>
+                {item.pickupLocation?.address?.split(',')[0]} → {item.dropLocation?.address?.split(',')[0]}
+              </Text>
+            </TouchableOpacity>
+          ))
+        )}
+      </ScrollView>
+    );
+  }
+
+  const pLat = Number(booking.pickupLocation?.lat) || 17.385;
+  const pLng = Number(booking.pickupLocation?.lng) || 78.4867;
+  const dLat = Number(booking.dropLocation?.lat) || pLat;
+  const dLng = Number(booking.dropLocation?.lng) || pLng;
+  const rider = booking.currentRider || booking.assignedRider;
 
   return (
-    <ScrollView style={styles.container} contentContainerStyle={[styles.content, { paddingBottom: 120 }]}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 16 }}>
-        <TouchableOpacity
-          onPress={() => (goBack ? goBack() : onNavigate('home'))}
-          style={{ marginRight: 12, padding: 4 }}
-          activeOpacity={0.7}
-        >
-          <Ionicons name="arrow-back" size={24} color={colors.black} />
+    <View style={styles.container}>
+      <View style={styles.header}>
+        <TouchableOpacity onPress={() => (onBack ? onBack() : setBooking(null))} style={{ padding: 4 }}>
+          <Ionicons name="arrow-back" size={22} color="#0F172A" />
         </TouchableOpacity>
-        <Text style={[styles.screenHeading, { marginBottom: 0 }]}>Shipment Tracking</Text>
+        <Text style={styles.headerTitle}>Track #{booking.trackingId}</Text>
+        <View style={{ width: 28 }} />
       </View>
 
-      {/* Tracking Input Bar */}
-      <View style={styles.searchBar}>
-        <Ionicons name="search-outline" size={20} color={colors.textSecondary} />
-        <TextInput
-          style={styles.searchInput}
-          placeholder="Enter Tracking ID (e.g. ZP-849204)"
-          value={trackingId}
-          onChangeText={setTrackingId}
-          autoCapitalize="characters"
-        />
-        <TouchableOpacity style={styles.searchBtn}>
-          <Text style={styles.searchBtnText}>Search</Text>
-        </TouchableOpacity>
-      </View>
+      <MapView
+        style={styles.map}
+        region={{
+          latitude: riderCoords?.latitude || pLat,
+          longitude: riderCoords?.longitude || pLng,
+          latitudeDelta: 0.04,
+          longitudeDelta: 0.04,
+        }}
+      >
+        <Marker coordinate={{ latitude: pLat, longitude: pLng }} title="Pickup" pinColor="#16A34A" />
+        <Marker coordinate={{ latitude: dLat, longitude: dLng }} title="Drop" pinColor="#DC2626" />
+        {riderCoords && <Marker coordinate={riderCoords} title="Captain" pinColor="#FF6B00" />}
+        {routeCoords.length > 1 && <Polyline coordinates={routeCoords} strokeColor="#0052CC" strokeWidth={4} />}
+      </MapView>
 
-      {/* Status Card */}
-      <View style={styles.statusCard}>
-        <View style={styles.statusHeader}>
-          <View>
-            <Text style={styles.trackingNumberLabel}>CURRENT TRACKING</Text>
-            <Text style={styles.trackingNumber}>{trackingId}</Text>
-          </View>
-          <View style={styles.badge}>
-            <Text style={styles.badgeText}>OUT FOR DELIVERY</Text>
-          </View>
+      <View style={styles.sheet}>
+        <View style={styles.rowBetween}>
+          <Text style={styles.statusMain}>{booking.status}</Text>
+          {roadInfo?.distanceKm != null && (
+            <Text style={styles.etaBadge}>
+              {roadInfo.durationMin ? `${roadInfo.durationMin} min • ` : ''}{roadInfo.distanceKm} km away
+            </Text>
+          )}
         </View>
 
-        <View style={styles.etaBox}>
-          <Ionicons name="flash" size={20} color={colors.accent} />
-          <View style={{ flex: 1, marginLeft: 10 }}>
-            <Text style={styles.etaTitle}>Estimated Arrival Today</Text>
-            <Text style={styles.etaTime}>Between 5:30 PM - 6:30 PM</Text>
-          </View>
-        </View>
-      </View>
+        {booking.sender?.pickupOtp && (
+          <Text style={styles.otpText}>Pickup OTP: {booking.sender.pickupOtp}</Text>
+        )}
 
-      {/* Driver / Rider Card */}
-      <View style={styles.riderCard}>
-        <View style={styles.riderAvatar}>
-          <Ionicons name="person" size={26} color={colors.primary} />
-        </View>
-        <View style={{ flex: 1, marginLeft: 12 }}>
-          <Text style={styles.riderName}>Suresh M.</Text>
-          <Text style={styles.riderSub}>Delivery Partner • Honda Activa (KA-03-ES-4912)</Text>
-          <View style={styles.ratingRow}>
-            <Ionicons name="star" size={14} color="#F59E0B" />
-            <Text style={styles.ratingText}>4.9 (420+ Deliveries)</Text>
-          </View>
-        </View>
-        <TouchableOpacity style={styles.callButton} onPress={handleCallRider}>
-          <Ionicons name="call" size={20} color={colors.white} />
-        </TouchableOpacity>
-      </View>
-
-      {/* Timeline */}
-      <View style={styles.timelineCard}>
-        <Text style={styles.timelineTitle}>Activity Timeline</Text>
-
-        {steps.map((s, index) => {
-          const isDone = index <= currentStep;
-          const isCurrent = index === currentStep;
-
-          return (
-            <View key={index} style={styles.timelineItem}>
-              <View style={styles.timelineLeft}>
-                <View
-                  style={[
-                    styles.timelineDot,
-                    isDone && styles.timelineDotDone,
-                    isCurrent && styles.timelineDotCurrent
-                  ]}
-                >
-                  {isDone ? (
-                    <Ionicons name="checkmark" size={14} color={colors.white} />
-                  ) : (
-                    <View style={styles.timelineDotInner} />
-                  )}
-                </View>
-                {index < steps.length - 1 && (
-                  <View
-                    style={[
-                      styles.timelineLine,
-                      index < currentStep && styles.timelineLineDone
-                    ]}
-                  />
-                )}
-              </View>
-
-              <View style={styles.timelineContent}>
-                <View style={styles.timelineContentHeader}>
-                  <Text style={[styles.stepTitle, isCurrent && styles.stepTitleActive]}>
-                    {s.title}
-                  </Text>
-                  <Text style={styles.stepTime}>{s.time}</Text>
-                </View>
-                <Text style={styles.stepDesc}>{s.desc}</Text>
-              </View>
+        {rider?.name && (
+          <View style={styles.captainRow}>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.capName}>{rider.name}</Text>
+              <Text style={styles.capMeta}>{rider.riderDetails?.vehicleType || 'Captain'}</Text>
             </View>
-          );
-        })}
+            {rider.phone && (
+              <TouchableOpacity
+                style={styles.callBtn}
+                onPress={() => Linking.openURL(`tel:${rider.phone}`).catch(() => {})}
+              >
+                <Ionicons name="call" size={18} color="#FFFFFF" />
+              </TouchableOpacity>
+            )}
+          </View>
+        )}
+
+        {['Pending', 'Booking Confirmed'].includes(booking.status) && (
+          <TouchableOpacity
+            style={styles.cancelBtn}
+            onPress={() => {
+              Alert.alert('Cancel Order', 'Are you sure you want to cancel this order?', [
+                { text: 'No', style: 'cancel' },
+                {
+                  text: 'Yes, Cancel',
+                  style: 'destructive',
+                  onPress: async () => {
+                    try {
+                      await api.post(`/bookings/${booking._id}/cancel`);
+                      setBooking((prev) => ({ ...prev, status: 'Cancelled' }));
+                    } catch {}
+                  },
+                },
+              ]);
+            }}
+          >
+            <Text style={styles.cancelText}>Cancel Booking</Text>
+          </TouchableOpacity>
+        )}
       </View>
-    </ScrollView>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: '#F8FAFC'
+  container: { flex: 1, backgroundColor: '#F8FAFC' },
+  content: { padding: 16 },
+  title: { fontSize: 18, fontWeight: '900', color: '#0F172A', marginBottom: 14 },
+  emptyBox: { alignItems: 'center', marginTop: 60 },
+  emptyTitle: { fontSize: 15, fontWeight: '900', color: '#334155', marginTop: 10 },
+  emptySub: { fontSize: 12, fontWeight: '600', color: '#94A3B8', marginTop: 4 },
+  listCard: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: 16,
+    padding: 14,
+    marginBottom: 10,
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
   },
-  content: {
-    padding: 20,
-    paddingBottom: 90
-  },
-  screenHeading: {
-    fontSize: 22,
-    fontWeight: '800',
-    color: colors.black,
-    marginBottom: 16
-  },
-  searchBar: {
+  rowBetween: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  trackId: { fontSize: 14, fontWeight: '900', color: '#0F172A' },
+  statusPill: { fontSize: 11, fontWeight: '800', color: '#0052CC' },
+  routeTxt: { fontSize: 12, fontWeight: '600', color: '#475569', marginTop: 6 },
+  header: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: colors.white,
-    borderRadius: 14,
-    paddingHorizontal: 14,
-    height: 50,
-    marginBottom: 16,
-    borderWidth: 1,
-    borderColor: colors.borderLight
-  },
-  searchInput: {
-    flex: 1,
-    fontSize: 14,
-    color: colors.text,
-    marginLeft: 8,
-    fontWeight: '600'
-  },
-  searchBtn: {
-    backgroundColor: colors.primary,
-    paddingHorizontal: 14,
-    paddingVertical: 7,
-    borderRadius: 10
-  },
-  searchBtnText: {
-    color: colors.white,
-    fontSize: 13,
-    fontWeight: '700'
-  },
-  statusCard: {
-    backgroundColor: colors.white,
-    padding: 20,
-    borderRadius: 20,
-    marginBottom: 16,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 3 },
-    shadowOpacity: 0.05,
-    shadowRadius: 10,
-    elevation: 3
-  },
-  statusHeader: {
-    flexDirection: 'row',
     justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 16
+    padding: 14,
+    backgroundColor: '#FFFFFF',
+    borderBottomWidth: 1,
+    borderBottomColor: '#E2E8F0',
   },
-  trackingNumberLabel: {
-    fontSize: 11,
-    fontWeight: '700',
-    color: colors.textSecondary
-  },
-  trackingNumber: {
-    fontSize: 20,
-    fontWeight: '800',
-    color: colors.primary,
-    marginTop: 2
-  },
-  badge: {
-    backgroundColor: '#E8F0FE',
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: 8
-  },
-  badgeText: {
-    fontSize: 11,
-    fontWeight: '800',
-    color: colors.primary
-  },
-  etaBox: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: '#FFFBEB',
-    borderWidth: 1,
-    borderColor: '#FDE68A',
-    borderRadius: 14,
-    padding: 14
-  },
-  etaTitle: {
-    fontSize: 12,
-    fontWeight: '600',
-    color: '#92400E'
-  },
-  etaTime: {
-    fontSize: 15,
-    fontWeight: '800',
-    color: '#B45309',
-    marginTop: 2
-  },
-  riderCard: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: colors.white,
-    borderRadius: 20,
+  headerTitle: { fontSize: 15, fontWeight: '900', color: '#0F172A' },
+  map: { flex: 1 },
+  sheet: {
+    backgroundColor: '#FFFFFF',
     padding: 16,
-    marginBottom: 16,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.04,
-    shadowRadius: 8,
-    elevation: 2
+    borderTopWidth: 1,
+    borderTopColor: '#E2E8F0',
   },
-  riderAvatar: {
-    width: 48,
-    height: 48,
-    borderRadius: 24,
-    backgroundColor: '#E8F0FE',
-    alignItems: 'center',
-    justifyContent: 'center'
-  },
-  riderName: {
-    fontSize: 16,
-    fontWeight: '700',
-    color: colors.black
-  },
-  riderSub: {
-    fontSize: 12,
-    color: colors.textSecondary,
-    marginTop: 2
-  },
-  ratingRow: {
+  statusMain: { fontSize: 16, fontWeight: '900', color: '#0F172A' },
+  etaBadge: { fontSize: 12, fontWeight: '800', color: '#0052CC' },
+  otpText: { fontSize: 13, fontWeight: '800', color: '#EA580C', marginTop: 6 },
+  captainRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 4,
-    marginTop: 4
+    marginTop: 12,
+    paddingTop: 12,
+    borderTopWidth: 1,
+    borderTopColor: '#F1F5F9',
   },
-  ratingText: {
-    fontSize: 11,
-    fontWeight: '600',
-    color: '#D97706'
-  },
-  callButton: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
-    backgroundColor: colors.success,
-    alignItems: 'center',
-    justifyContent: 'center'
-  },
-  timelineCard: {
-    backgroundColor: colors.white,
-    padding: 20,
+  capName: { fontSize: 14, fontWeight: '900', color: '#0F172A' },
+  capMeta: { fontSize: 12, fontWeight: '600', color: '#64748B' },
+  callBtn: {
+    width: 40,
+    height: 40,
     borderRadius: 20,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 3 },
-    shadowOpacity: 0.05,
-    shadowRadius: 10,
-    elevation: 3
-  },
-  timelineTitle: {
-    fontSize: 16,
-    fontWeight: '700',
-    color: colors.black,
-    marginBottom: 20
-  },
-  timelineItem: {
-    flexDirection: 'row',
-    minHeight: 65
-  },
-  timelineLeft: {
+    backgroundColor: '#16A34A',
     alignItems: 'center',
-    marginRight: 14,
-    width: 24
+    justifyContent: 'center',
   },
-  timelineDot: {
-    width: 24,
-    height: 24,
+  cancelBtn: {
+    marginTop: 12,
+    backgroundColor: '#FEF2F2',
     borderRadius: 12,
-    backgroundColor: colors.borderLight,
+    paddingVertical: 10,
     alignItems: 'center',
-    justifyContent: 'center'
   },
-  timelineDotDone: {
-    backgroundColor: colors.primary
-  },
-  timelineDotCurrent: {
-    backgroundColor: colors.primary,
-    borderWidth: 3,
-    borderColor: '#93C5FD'
-  },
-  timelineDotInner: {
-    width: 8,
-    height: 8,
-    borderRadius: 4,
-    backgroundColor: colors.textMuted
-  },
-  timelineLine: {
-    width: 2,
-    flex: 1,
-    backgroundColor: colors.borderLight,
-    marginVertical: 4
-  },
-  timelineLineDone: {
-    backgroundColor: colors.primary
-  },
-  timelineContent: {
-    flex: 1,
-    paddingBottom: 16
-  },
-  timelineContentHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center'
-  },
-  stepTitle: {
-    fontSize: 14,
-    fontWeight: '600',
-    color: colors.textSecondary
-  },
-  stepTitleActive: {
-    fontWeight: '800',
-    color: colors.black
-  },
-  stepTime: {
-    fontSize: 12,
-    color: colors.textMuted
-  },
-  stepDesc: {
-    fontSize: 12,
-    color: colors.textSecondary,
-    marginTop: 3
-  }
+  cancelText: { color: '#DC2626', fontSize: 13, fontWeight: '800' },
 });

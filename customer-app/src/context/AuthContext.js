@@ -1,81 +1,100 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
-import api from '../api/client';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import api, { setAuthTokenMemory } from '../services/api';
+import { clearMemoryCaches, setCachedShipments } from '../services/customerCache';
 
 const AuthContext = createContext(null);
 
-export const AuthProvider = ({ children }) => {
+export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
   const [token, setToken] = useState(null);
-  const [loading, setLoading] = useState(false);
+  const [ready, setReady] = useState(false);
 
-  // Initialize with demo user or saved credentials
-  const login = async (email, password) => {
-    setLoading(true);
+  useEffect(() => {
+    let mounted = true;
+    (async () => {
+      try {
+        const [storedToken, storedUser] = await Promise.all([
+          AsyncStorage.getItem('@zypergo_token'),
+          AsyncStorage.getItem('@zypergo_user'),
+        ]);
+        if (mounted && storedToken && storedUser) {
+          const parsed = JSON.parse(storedUser);
+          setAuthTokenMemory(storedToken);
+          setToken(storedToken);
+          setUser(parsed);
+
+          api.get('/bookings/my-shipments')
+            .then((res) => {
+              if (res.data?.success && Array.isArray(res.data.data)) {
+                setCachedShipments(parsed._id || parsed.id || parsed.phone, res.data.data);
+              }
+            })
+            .catch(() => {});
+        }
+      } catch {}
+      if (mounted) setReady(true);
+    })();
+    return () => { mounted = false; };
+  }, []);
+
+  const loginWithSession = async (nextToken, nextUser) => {
+    setAuthTokenMemory(nextToken);
+    setToken(nextToken);
+    setUser(nextUser);
     try {
-      // Attempt backend API call
-      const res = await api.post('/auth/login', { email, password });
-      if (res && res.token) {
-        setToken(res.token);
-        api.setToken(res.token);
-        const userData = res.user || { name: 'Zyper Customer', email, role: 'customer' };
-        setUser(userData);
-        return { success: true };
-      }
-    } catch (err) {
-      // If backend is not reached, provide fallback demo login for testing
-      const demoUser = {
-        _id: 'cust_demo_01',
-        name: email.split('@')[0] || 'Rajesh Sharma',
-        email: email,
-        phone: '+91 98765 43210',
-        role: 'customer'
-      };
-      setUser(demoUser);
-      setToken('demo_token');
-      api.setToken('demo_token');
-      return { success: true, offline: true };
-    } finally {
-      setLoading(false);
-    }
+      await AsyncStorage.setItem('@zypergo_token', nextToken);
+      await AsyncStorage.setItem('@zypergo_user', JSON.stringify(nextUser));
+    } catch {}
   };
 
-  const register = async (name, email, phone, password) => {
-    setLoading(true);
-    try {
-      const res = await api.post('/auth/register', { name, email, phone, password, role: 'customer' });
-      if (res && res.token) {
-        setToken(res.token);
-        api.setToken(res.token);
-        setUser(res.user || { name, email, phone, role: 'customer' });
-        return { success: true };
-      }
-    } catch (err) {
-      const newUser = {
-        _id: 'cust_' + Date.now(),
-        name,
-        email,
-        phone,
-        role: 'customer'
-      };
-      setUser(newUser);
-      setToken('demo_token_' + Date.now());
-      return { success: true, offline: true };
-    } finally {
-      setLoading(false);
-    }
+  const updateUser = async (partial) => {
+    setUser((prev) => {
+      const merged = { ...(prev || {}), ...(partial || {}) };
+      AsyncStorage.setItem('@zypergo_user', JSON.stringify(merged)).catch(() => {});
+      return merged;
+    });
   };
 
-  const logout = () => {
-    setUser(null);
+  const refreshProfile = async () => {
+    if (!user) return;
+    try {
+      const uid = user._id || user.id;
+      const res = await api.get('/users/profile', { params: { userId: uid, phone: user.phone } });
+      if (res.data?.data) {
+        await updateUser(res.data.data);
+      }
+    } catch {}
+  };
+
+  const logout = async () => {
+    setAuthTokenMemory(null);
     setToken(null);
-    api.setToken(null);
+    setUser(null);
+    clearMemoryCaches();
+    try {
+      await AsyncStorage.multiRemove(['@zypergo_token', '@zypergo_user']);
+    } catch {}
   };
 
   return (
-    <AuthContext.Provider value={{ user, token, loading, login, register, logout, setUser }}>
+    <AuthContext.Provider
+      value={{
+        user,
+        token,
+        ready,
+        isAuthenticated: Boolean(token && user),
+        loginWithSession,
+        updateUser,
+        refreshProfile,
+        logout,
+      }}
+    >
       {children}
     </AuthContext.Provider>
   );
-};
+}
 
-export const useAuth = () => useContext(AuthContext);
+export function useAuth() {
+  return useContext(AuthContext);
+}

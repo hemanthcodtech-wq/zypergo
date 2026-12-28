@@ -1,87 +1,85 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import api from '../config/api';
+import api, { setAuthTokenMemory } from '../services/api';
 
 const AuthContext = createContext(null);
 
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
   const [token, setToken] = useState(null);
-  const [isOnDuty, setIsOnDuty] = useState(false);
-  const [loading, setLoading] = useState(true);
+  const [ready, setReady] = useState(false);
 
   useEffect(() => {
-    loadRider();
+    let mounted = true;
+    (async () => {
+      try {
+        const [storedToken, storedUser] = await Promise.all([
+          AsyncStorage.getItem('@zypergo_rider_token'),
+          AsyncStorage.getItem('@zypergo_rider_user'),
+        ]);
+        if (mounted && storedToken && storedUser) {
+          const parsed = JSON.parse(storedUser);
+          setAuthTokenMemory(storedToken);
+          setToken(storedToken);
+          setUser(parsed);
+        }
+      } catch {}
+      if (mounted) setReady(true);
+    })();
+    return () => { mounted = false; };
   }, []);
 
-  const loadRider = async () => {
+  const loginWithSession = async (nextToken, nextUser) => {
+    setAuthTokenMemory(nextToken);
+    setToken(nextToken);
+    setUser(nextUser);
     try {
-      const storedToken = await AsyncStorage.getItem('zypergo_token');
-      const storedUser = await AsyncStorage.getItem('zypergo_user');
-      const storedDuty = await AsyncStorage.getItem('zypergo_rider_duty');
-      
-      if (storedDuty !== null) {
-        setIsOnDuty(storedDuty === 'true');
-      }
-
-      if (storedToken && storedUser) {
-        setToken(storedToken);
-        setUser(JSON.parse(storedUser));
-        
-        try {
-          const res = await api.get('/rider/me');
-          if (res?.data) {
-            setUser(res.data);
-            await AsyncStorage.setItem('zypergo_user', JSON.stringify(res.data));
-            if (res.data.isOnline !== undefined) {
-              setIsOnDuty(res.data.isOnline);
-            }
-          }
-        } catch (e) {
-          // Token offline handling
-        }
-      }
-    } catch (err) {
-      console.warn('Failed to load rider auth', err);
-    } finally {
-      setLoading(false);
-    }
+      await AsyncStorage.setItem('@zypergo_rider_token', nextToken);
+      await AsyncStorage.setItem('@zypergo_rider_user', JSON.stringify(nextUser));
+    } catch {}
   };
 
-  const login = async (email, password) => {
-    const res = await api.post('/auth/login-password', { email, password });
-    if (res?.token) {
-      setToken(res.token);
-      setUser(res.user);
-      await AsyncStorage.setItem('zypergo_token', res.token);
-      await AsyncStorage.setItem('zypergo_user', JSON.stringify(res.user));
-    }
-    return res;
+  const updateUser = async (partial) => {
+    setUser((prev) => {
+      const merged = { ...(prev || {}), ...(partial || {}) };
+      AsyncStorage.setItem('@zypergo_rider_user', JSON.stringify(merged)).catch(() => {});
+      return merged;
+    });
   };
 
-  const toggleDuty = async () => {
-    const nextStatus = !isOnDuty;
-    setIsOnDuty(nextStatus);
-    await AsyncStorage.setItem('zypergo_rider_duty', String(nextStatus));
+  const refreshProfile = async () => {
+    if (!user) return;
     try {
-      await api.post('/rider/shift', { isOnline: nextStatus });
-    } catch (e) {
-      // Offline fallback
-    }
-    return nextStatus;
+      const uid = user._id || user.id;
+      const res = await api.get('/users/profile', { params: { userId: uid, phone: user.phone } });
+      if (res.data?.data) {
+        await updateUser(res.data.data);
+      }
+    } catch {}
   };
 
   const logout = async () => {
-    await AsyncStorage.removeItem('zypergo_token');
-    await AsyncStorage.removeItem('zypergo_user');
-    await AsyncStorage.removeItem('zypergo_rider_duty');
+    setAuthTokenMemory(null);
     setToken(null);
     setUser(null);
-    setIsOnDuty(false);
+    try {
+      await AsyncStorage.multiRemove(['@zypergo_rider_token', '@zypergo_rider_user']);
+    } catch {}
   };
 
   return (
-    <AuthContext.Provider value={{ user, token, isOnDuty, toggleDuty, loading, login, logout, setUser }}>
+    <AuthContext.Provider
+      value={{
+        user,
+        token,
+        ready,
+        isAuthenticated: Boolean(token && user),
+        loginWithSession,
+        updateUser,
+        refreshProfile,
+        logout,
+      }}
+    >
       {children}
     </AuthContext.Provider>
   );

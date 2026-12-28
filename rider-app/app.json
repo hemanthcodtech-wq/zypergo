@@ -97,7 +97,8 @@
             "./assets/order_buzzer.wav"
           ]
         }
-      ]
+      ],
+      "expo-font"
     ],
     "owner": "student18",
     "runtimeVersion": {

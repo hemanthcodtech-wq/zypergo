@@ -1,449 +1,403 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
-  StyleSheet,
   View,
   Text,
   ScrollView,
   TouchableOpacity,
-  TextInput,
-  Image
+  Image,
+  StyleSheet,
+  Dimensions,
+  RefreshControl,
 } from 'react-native';
+import MapView, { Marker } from 'react-native-maps';
 import { Ionicons } from '@expo/vector-icons';
-import { colors } from '../theme/colors';
+import * as Location from 'expo-location';
+import api, { getImageUrl } from '../services/api';
 import { useAuth } from '../context/AuthContext';
+import {
+  getCachedShipments,
+  setCachedShipments,
+  getCachedBanners,
+  setCachedBanners,
+  getSavedLocation,
+  setSavedLocation,
+} from '../services/customerCache';
+import {
+  checkForegroundLocationGranted,
+  getCurrentGpsCoords,
+  reverseGeocode,
+} from '../services/locationService';
 
-export default function HomeScreen({ onNavigate }) {
+const { width: SCREEN_W } = Dimensions.get('window');
+
+export default function HomeScreen({ onNavigateTab, onOpenBooking, onOpenOrder, onRequestLocationDisclosure }) {
   const { user } = useAuth();
-  const [quickTrackId, setQuickTrackId] = useState('');
+  const userId = user?._id || user?.id || user?.phone;
 
-  const handleTrackSubmit = () => {
-    if (quickTrackId.trim()) {
-      onNavigate('track', { trackingNumber: quickTrackId.trim() });
+  const [recentOrders, setRecentOrders] = useState([]);
+  const [banners, setBanners] = useState([]);
+  const [bannerIntervalMs, setBannerIntervalMs] = useState(1000);
+  const [activeBannerIdx, setActiveBannerIdx] = useState(0);
+  const [locationInfo, setLocationInfo] = useState({
+    lat: 17.385,
+    lng: 78.4867,
+    address: 'Tap Locate Me',
+  });
+  const [hasUserLocation, setHasUserLocation] = useState(false);
+  const [nearbyCaptains, setNearbyCaptains] = useState([]);
+  const [refreshing, setRefreshing] = useState(false);
+
+  const loadData = async () => {
+    const [cachedShipments, cachedBanners, savedLoc] = await Promise.all([
+      getCachedShipments(userId),
+      getCachedBanners(),
+      getSavedLocation(),
+    ]);
+
+    if (cachedShipments.hit) {
+      setRecentOrders(cachedShipments.data.slice(0, 5));
     }
+    if (cachedBanners?.homeBanners) {
+      setBanners(cachedBanners.homeBanners);
+      if (cachedBanners.homeIntervalMs) setBannerIntervalMs(cachedBanners.homeIntervalMs);
+    }
+    if (savedLoc?.lat && savedLoc?.lng) {
+      setLocationInfo(savedLoc);
+      setHasUserLocation(true);
+    }
+
+    // Silent background refresh
+    api.get('/bookings/my-shipments')
+      .then((res) => {
+        if (res.data?.success && Array.isArray(res.data.data)) {
+          setCachedShipments(userId, res.data.data);
+          setRecentOrders(res.data.data.slice(0, 5));
+        }
+      })
+      .catch(() => {});
+
+    api.get('/support/banners')
+      .then((res) => {
+        const d = res.data?.data || {};
+        const activeHome = (d.homeBanners || []).filter((b) => b.isActive !== false && b.imageUrl);
+        const activeAds = (d.storyAds || []).filter((s) => s.isActive !== false && s.mediaUrl);
+        const interval = Math.max(500, Number(d.homeIntervalMs) || 1000);
+        setBanners(activeHome);
+        setBannerIntervalMs(interval);
+        setCachedBanners({ homeBanners: activeHome, storyAds: activeAds, homeIntervalMs: interval });
+      })
+      .catch(() => {});
   };
 
+  useEffect(() => {
+    loadData();
+  }, [userId]);
+
+  useEffect(() => {
+    if (banners.length <= 1) return;
+    const t = setInterval(() => {
+      setActiveBannerIdx((i) => (i + 1) % banners.length);
+    }, bannerIntervalMs);
+    return () => clearInterval(t);
+  }, [banners.length, bannerIntervalMs]);
+
+  useEffect(() => {
+    if (!hasUserLocation) return;
+    api.get('/rider/nearby', { params: { lat: locationInfo.lat, lng: locationInfo.lng, radius: 15 } })
+      .then((res) => {
+        if (res.data?.success && Array.isArray(res.data.data)) {
+          setNearbyCaptains(res.data.data);
+        }
+      })
+      .catch(() => {});
+  }, [hasUserLocation, locationInfo.lat, locationInfo.lng]);
+
+  const handleLocateMe = async () => {
+    let granted = await checkForegroundLocationGranted();
+    if (!granted) {
+      const accepted = await onRequestLocationDisclosure?.();
+      if (!accepted) return;
+      const res = await Location.requestForegroundPermissionsAsync();
+      granted = res.status === 'granted';
+    }
+    if (!granted) return;
+
+    const coords = await getCurrentGpsCoords();
+    if (!coords) return;
+    const geo = await reverseGeocode(coords.lat, coords.lng);
+    const nextLoc = {
+      lat: coords.lat,
+      lng: coords.lng,
+      address: geo?.formattedAddress || `${coords.lat.toFixed(4)}, ${coords.lng.toFixed(4)}`,
+      formattedAddress: geo?.formattedAddress || '',
+      city: geo?.city || '',
+      state: geo?.state || '',
+      pincode: geo?.pincode || '',
+    };
+    setLocationInfo(nextLoc);
+    setHasUserLocation(true);
+    await setSavedLocation(nextLoc);
+  };
+
+  const onRefresh = async () => {
+    setRefreshing(true);
+    await loadData();
+    setRefreshing(false);
+  };
+
+  const currentBanner = banners[activeBannerIdx];
+
   return (
-    <ScrollView style={styles.container} contentContainerStyle={styles.content}>
-      {/* Top Header */}
-      <View style={styles.header}>
-        <View>
-          <Text style={styles.greetingText}>Welcome back 👋</Text>
-          <Text style={styles.userName}>{user?.name || 'Customer'}</Text>
-        </View>
-        <TouchableOpacity style={styles.bellButton} onPress={() => onNavigate('profile')}>
-          <Ionicons name="notifications-outline" size={22} color={colors.text} />
-          <View style={styles.notificationBadge} />
+    <ScrollView
+      style={styles.container}
+      contentContainerStyle={styles.content}
+      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor="#0052CC" />}
+    >
+      {/* Top Location Header */}
+      <View style={styles.headerRow}>
+        <TouchableOpacity style={styles.locPill} onPress={handleLocateMe}>
+          <Ionicons name="location" size={16} color="#0052CC" />
+          <Text style={styles.locText} numberOfLines={1}>
+            {locationInfo.address?.split(',')[0] || 'Locate Me'}
+          </Text>
+          <Ionicons name="chevron-down" size={14} color="#64748B" />
+        </TouchableOpacity>
+        <TouchableOpacity style={styles.bookHeaderBtn} onPress={() => onOpenBooking?.()}>
+          <Ionicons name="add" size={16} color="#FFFFFF" />
+          <Text style={styles.bookHeaderText}>Book Now</Text>
         </TouchableOpacity>
       </View>
 
-      {/* Quick Tracking Search Bar */}
-      <View style={styles.searchCard}>
-        <Text style={styles.searchTitle}>Track Your Shipment</Text>
-        <Text style={styles.searchSubtitle}>Enter 10-digit AWB or tracking number</Text>
-        <View style={styles.searchInputRow}>
-          <Ionicons name="barcode-outline" size={20} color={colors.primary} style={{ marginRight: 8 }} />
-          <TextInput
-            style={styles.searchInput}
-            placeholder="e.g. ZP-984210"
-            placeholderTextColor={colors.textMuted}
-            value={quickTrackId}
-            onChangeText={setQuickTrackId}
-            autoCapitalize="characters"
+      {/* Auto-Cycling Home Banner */}
+      {currentBanner && (
+        <View style={styles.bannerBox}>
+          <Image
+            source={{ uri: getImageUrl(currentBanner.imageUrl) }}
+            style={styles.bannerImg}
+            resizeMode="cover"
           />
-          <TouchableOpacity style={styles.trackButton} onPress={handleTrackSubmit}>
-            <Text style={styles.trackButtonText}>Track</Text>
-          </TouchableOpacity>
         </View>
-      </View>
+      )}
 
-      {/* Primary Action Banner */}
-      <View style={styles.heroBanner}>
-        <View style={{ flex: 1 }}>
-          <Text style={styles.bannerTag}>EXPRESS SERVICE</Text>
-          <Text style={styles.bannerTitle}>Ship Anywhere in City within 2 Hours</Text>
-          <TouchableOpacity
-            style={styles.bannerButton}
-            onPress={() => onNavigate('book')}
-          >
-            <Text style={styles.bannerButtonText}>Book Parcel Now</Text>
-            <Ionicons name="arrow-forward" size={16} color={colors.primary} />
-          </TouchableOpacity>
-        </View>
-        <View style={styles.heroIconCircle}>
-          <Ionicons name="rocket-outline" size={38} color={colors.white} />
-        </View>
-      </View>
-
-      {/* Quick Services Grid */}
-      <Text style={styles.sectionTitle}>Our Services</Text>
-      <View style={styles.servicesGrid}>
-        <TouchableOpacity
-          style={styles.serviceCard}
-          onPress={() => onNavigate('book', { serviceType: 'hyperlocal' })}
-        >
-          <View style={[styles.serviceIcon, { backgroundColor: '#E8F0FE' }]}>
-            <Ionicons name="bicycle" size={24} color={colors.primary} />
+      {/* Quick Actions */}
+      <Text style={styles.sectionTitle}>Quick Actions</Text>
+      <View style={styles.actionsRow}>
+        <TouchableOpacity style={styles.actionCard} onPress={() => onOpenBooking?.('Intracity')}>
+          <View style={[styles.actionIcon, { backgroundColor: '#EFF6FF' }]}>
+            <Ionicons name="cube" size={22} color="#0052CC" />
           </View>
-          <Text style={styles.serviceName}>Hyperlocal</Text>
-          <Text style={styles.serviceDesc}>Instant 60m delivery</Text>
+          <Text style={styles.actionLabel}>Local Parcel</Text>
         </TouchableOpacity>
-
-        <TouchableOpacity
-          style={styles.serviceCard}
-          onPress={() => onNavigate('book', { serviceType: 'standard' })}
-        >
-          <View style={[styles.serviceIcon, { backgroundColor: '#E3FCEF' }]}>
-            <Ionicons name="car-outline" size={24} color={colors.success} />
+        <TouchableOpacity style={styles.actionCard} onPress={() => onOpenBooking?.('Outstation')}>
+          <View style={[styles.actionIcon, { backgroundColor: '#FFF7ED' }]}>
+            <Ionicons name="bus" size={22} color="#EA580C" />
           </View>
-          <Text style={styles.serviceName}>Intercity</Text>
-          <Text style={styles.serviceDesc}>Pan-India parcel cargo</Text>
+          <Text style={styles.actionLabel}>Outstation</Text>
         </TouchableOpacity>
-
-        <TouchableOpacity
-          style={styles.serviceCard}
-          onPress={() => onNavigate('shipments')}
-        >
-          <View style={[styles.serviceIcon, { backgroundColor: '#FFF0B3' }]}>
-            <Ionicons name="file-tray-full-outline" size={24} color={colors.warning} />
+        <TouchableOpacity style={styles.actionCard} onPress={() => onNavigateTab?.('track')}>
+          <View style={[styles.actionIcon, { backgroundColor: '#ECFDF5' }]}>
+            <Ionicons name="navigate" size={22} color="#059669" />
           </View>
-          <Text style={styles.serviceName}>My Orders</Text>
-          <Text style={styles.serviceDesc}>History & Invoices</Text>
+          <Text style={styles.actionLabel}>Track Order</Text>
         </TouchableOpacity>
-
-        <TouchableOpacity
-          style={styles.serviceCard}
-          onPress={() => onNavigate('track')}
-        >
-          <View style={[styles.serviceIcon, { backgroundColor: '#FFEBE6' }]}>
-            <Ionicons name="navigate-outline" size={24} color={colors.danger} />
+        <TouchableOpacity style={styles.actionCard} onPress={() => onNavigateTab?.('orders')}>
+          <View style={[styles.actionIcon, { backgroundColor: '#F5F3FF' }]}>
+            <Ionicons name="receipt" size={22} color="#7C3AED" />
           </View>
-          <Text style={styles.serviceName}>Live Tracker</Text>
-          <Text style={styles.serviceDesc}>Active GPS location</Text>
+          <Text style={styles.actionLabel}>My Orders</Text>
         </TouchableOpacity>
       </View>
 
-      {/* Active Shipment Preview */}
-      <View style={styles.sectionHeader}>
-        <Text style={styles.sectionTitle}>Active Shipment</Text>
-        <TouchableOpacity onPress={() => onNavigate('shipments')}>
+      {/* Native Map Preview */}
+      <View style={styles.mapCard}>
+        <MapView
+          style={styles.map}
+          region={{
+            latitude: locationInfo.lat,
+            longitude: locationInfo.lng,
+            latitudeDelta: 0.03,
+            longitudeDelta: 0.03,
+          }}
+        >
+          {hasUserLocation && (
+            <Marker
+              coordinate={{ latitude: locationInfo.lat, longitude: locationInfo.lng }}
+              title="Your Location"
+              pinColor="#0052CC"
+            />
+          )}
+          {nearbyCaptains.map((c, idx) =>
+            c.lat && c.lng ? (
+              <Marker
+                key={c._id || idx}
+                coordinate={{ latitude: Number(c.lat), longitude: Number(c.lng) }}
+                title={c.name || 'ZyperGo Captain'}
+                description={c.vehicleType || 'Available'}
+                pinColor="#FF6B00"
+              />
+            ) : null
+          )}
+        </MapView>
+        <TouchableOpacity style={styles.locateFab} onPress={handleLocateMe}>
+          <Ionicons name="locate" size={18} color="#0052CC" />
+        </TouchableOpacity>
+        <TouchableOpacity style={styles.mapBookBar} onPress={() => onOpenBooking?.()}>
+          <Text style={styles.mapBookText}>Send a Parcel Now</Text>
+          <Ionicons name="arrow-forward" size={16} color="#FFFFFF" />
+        </TouchableOpacity>
+      </View>
+
+      {/* Recent Orders */}
+      <View style={styles.ordersHeader}>
+        <Text style={styles.sectionTitle}>Recent Orders</Text>
+        <TouchableOpacity onPress={() => onNavigateTab?.('orders')}>
           <Text style={styles.viewAllText}>View All</Text>
         </TouchableOpacity>
       </View>
 
-      <View style={styles.activeOrderCard}>
-        <View style={styles.orderTopRow}>
-          <View style={styles.orderIdBadge}>
-            <Text style={styles.orderIdText}>ZP-849204</Text>
-          </View>
-          <View style={styles.statusBadge}>
-            <Text style={styles.statusText}>OUT FOR DELIVERY</Text>
-          </View>
+      {recentOrders.length === 0 ? (
+        <View style={styles.emptyCard}>
+          <Ionicons name="cube-outline" size={32} color="#94A3B8" />
+          <Text style={styles.emptyTitle}>No orders yet</Text>
+          <Text style={styles.emptySub}>Book your first parcel delivery in seconds.</Text>
         </View>
-
-        <View style={styles.routeRow}>
-          <View style={styles.routePoint}>
-            <View style={[styles.dot, { backgroundColor: colors.primary }]} />
-            <Text style={styles.routeCity}>Indiranagar, BLR</Text>
-          </View>
-          <Ionicons name="arrow-forward" size={16} color={colors.textMuted} />
-          <View style={styles.routePoint}>
-            <View style={[styles.dot, { backgroundColor: colors.success }]} />
-            <Text style={styles.routeCity}>Koramangala, BLR</Text>
-          </View>
-        </View>
-
-        <View style={styles.etaRow}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-            <Ionicons name="time-outline" size={16} color={colors.textSecondary} />
-            <Text style={styles.etaText}>Est. Delivery: Today by 6:30 PM</Text>
-          </View>
+      ) : (
+        recentOrders.map((ord) => (
           <TouchableOpacity
-            style={styles.orderTrackBtn}
-            onPress={() => onNavigate('track', { trackingNumber: 'ZP-849204' })}
+            key={ord._id || ord.trackingId}
+            style={styles.orderCard}
+            onPress={() => onOpenOrder?.(ord)}
           >
-            <Text style={styles.orderTrackBtnText}>Track</Text>
+            <View style={styles.orderTop}>
+              <Text style={styles.trackingId}>#{ord.trackingId}</Text>
+              <View style={styles.statusBadge}>
+                <Text style={styles.statusText}>{ord.status}</Text>
+              </View>
+            </View>
+            <Text style={styles.orderRoute} numberOfLines={1}>
+              {ord.pickupLocation?.address?.split(',')[0] || 'Pickup'} → {ord.dropLocation?.address?.split(',')[0] || 'Drop'}
+            </Text>
+            <View style={styles.orderFooter}>
+              <Text style={styles.orderDate}>{new Date(ord.createdAt).toLocaleDateString()}</Text>
+              <Text style={styles.orderAmount}>₹{ord.pricing?.total || ord.pricing?.totalAmount || 0}</Text>
+            </View>
           </TouchableOpacity>
-        </View>
-      </View>
+        ))
+      )}
     </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
+  container: { flex: 1, backgroundColor: '#F8FAFC' },
+  content: { padding: 16, paddingBottom: 32 },
+  headerRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 14, gap: 10 },
+  locPill: {
     flex: 1,
-    backgroundColor: '#F8FAFC'
-  },
-  content: {
-    padding: 20,
-    paddingBottom: 120
-  },
-  header: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 20
-  },
-  greetingText: {
-    fontSize: 13,
-    color: colors.textSecondary,
-    fontWeight: '500'
-  },
-  userName: {
-    fontSize: 22,
-    fontWeight: '800',
-    color: colors.black
-  },
-  bellButton: {
-    width: 44,
-    height: 44,
-    borderRadius: 14,
-    backgroundColor: colors.white,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderWidth: 1,
-    borderColor: colors.borderLight
-  },
-  notificationBadge: {
-    position: 'absolute',
-    top: 10,
-    right: 10,
-    width: 8,
-    height: 8,
-    borderRadius: 4,
-    backgroundColor: colors.danger
-  },
-  searchCard: {
-    backgroundColor: colors.white,
-    padding: 18,
-    borderRadius: 20,
-    marginBottom: 20,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.05,
-    shadowRadius: 10,
-    elevation: 3
-  },
-  searchTitle: {
-    fontSize: 16,
-    fontWeight: '700',
-    color: colors.black
-  },
-  searchSubtitle: {
-    fontSize: 12,
-    color: colors.textSecondary,
-    marginBottom: 12
-  },
-  searchInputRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#F1F5F9',
-    borderRadius: 14,
+    gap: 6,
+    backgroundColor: '#FFFFFF',
     paddingHorizontal: 12,
-    height: 48
-  },
-  searchInput: {
-    flex: 1,
-    fontSize: 14,
-    fontWeight: '600',
-    color: colors.text
-  },
-  trackButton: {
-    backgroundColor: colors.primary,
-    paddingHorizontal: 14,
-    paddingVertical: 8,
-    borderRadius: 10
-  },
-  trackButtonText: {
-    color: colors.white,
-    fontWeight: '700',
-    fontSize: 13
-  },
-  heroBanner: {
-    backgroundColor: colors.primary,
-    borderRadius: 22,
-    padding: 20,
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginBottom: 24,
-    shadowColor: colors.primary,
-    shadowOffset: { width: 0, height: 6 },
-    shadowOpacity: 0.3,
-    shadowRadius: 12,
-    elevation: 6
-  },
-  bannerTag: {
-    fontSize: 10,
-    fontWeight: '800',
-    color: '#93C5FD',
-    letterSpacing: 1,
-    marginBottom: 4
-  },
-  bannerTitle: {
-    fontSize: 17,
-    fontWeight: '700',
-    color: colors.white,
-    lineHeight: 22,
-    marginBottom: 14
-  },
-  bannerButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: colors.white,
-    paddingHorizontal: 14,
-    paddingVertical: 9,
-    borderRadius: 12,
-    alignSelf: 'flex-start',
-    gap: 6
-  },
-  bannerButtonText: {
-    fontSize: 13,
-    fontWeight: '700',
-    color: colors.primary
-  },
-  heroIconCircle: {
-    width: 68,
-    height: 68,
-    borderRadius: 34,
-    backgroundColor: 'rgba(255,255,255,0.2)',
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginLeft: 10
-  },
-  sectionHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 12,
-    marginTop: 8
-  },
-  sectionTitle: {
-    fontSize: 17,
-    fontWeight: '700',
-    color: colors.black,
-    marginBottom: 12
-  },
-  viewAllText: {
-    fontSize: 13,
-    fontWeight: '600',
-    color: colors.primary
-  },
-  servicesGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 12,
-    marginBottom: 20
-  },
-  serviceCard: {
-    width: '48%',
-    backgroundColor: colors.white,
-    borderRadius: 18,
-    padding: 16,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.04,
-    shadowRadius: 8,
-    elevation: 2
-  },
-  serviceIcon: {
-    width: 44,
-    height: 44,
+    paddingVertical: 10,
     borderRadius: 14,
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+  },
+  locText: { flex: 1, fontSize: 13, fontWeight: '800', color: '#0F172A' },
+  bookHeaderBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    backgroundColor: '#0052CC',
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    borderRadius: 14,
+  },
+  bookHeaderText: { color: '#FFFFFF', fontSize: 12, fontWeight: '900' },
+  bannerBox: {
+    width: '100%',
+    height: Math.round((SCREEN_W - 32) * 0.45),
+    backgroundColor: '#E2E8F0',
+    marginBottom: 16,
+    overflow: 'hidden',
+  },
+  bannerImg: { width: '100%', height: '100%' },
+  sectionTitle: { fontSize: 15, fontWeight: '900', color: '#0F172A', marginBottom: 10 },
+  actionsRow: { flexDirection: 'row', justifyContent: 'space-between', gap: 8, marginBottom: 18 },
+  actionCard: {
+    flex: 1,
+    backgroundColor: '#FFFFFF',
+    borderRadius: 16,
+    paddingVertical: 12,
+    alignItems: 'center',
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+  },
+  actionIcon: { width: 42, height: 42, borderRadius: 12, alignItems: 'center', justifyContent: 'center', marginBottom: 6 },
+  actionLabel: { fontSize: 11, fontWeight: '800', color: '#334155', textAlign: 'center' },
+  mapCard: {
+    height: 190,
+    borderRadius: 20,
+    overflow: 'hidden',
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+    marginBottom: 18,
+    position: 'relative',
+  },
+  map: { flex: 1 },
+  locateFab: {
+    position: 'absolute',
+    right: 12,
+    top: 12,
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    backgroundColor: '#FFFFFF',
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: 10
+    elevation: 4,
   },
-  serviceName: {
-    fontSize: 15,
-    fontWeight: '700',
-    color: colors.black
-  },
-  serviceDesc: {
-    fontSize: 11,
-    color: colors.textSecondary,
-    marginTop: 2
-  },
-  activeOrderCard: {
-    backgroundColor: colors.white,
-    borderRadius: 20,
-    padding: 18,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 3 },
-    shadowOpacity: 0.05,
-    shadowRadius: 10,
-    elevation: 3
-  },
-  orderTopRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 14
-  },
-  orderIdBadge: {
-    backgroundColor: '#F1F5F9',
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: 8
-  },
-  orderIdText: {
-    fontSize: 13,
-    fontWeight: '700',
-    color: colors.text
-  },
-  statusBadge: {
-    backgroundColor: '#E8F0FE',
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: 8
-  },
-  statusText: {
-    fontSize: 11,
-    fontWeight: '700',
-    color: colors.primary
-  },
-  routeRow: {
+  mapBookBar: {
+    position: 'absolute',
+    bottom: 10,
+    left: 10,
+    right: 10,
+    backgroundColor: '#0052CC',
+    borderRadius: 14,
+    paddingVertical: 11,
+    paddingHorizontal: 16,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingVertical: 8,
-    borderBottomWidth: 1,
-    borderBottomColor: colors.borderLight,
-    marginBottom: 12
   },
-  routePoint: {
-    flexDirection: 'row',
+  mapBookText: { color: '#FFFFFF', fontSize: 13, fontWeight: '900' },
+  ordersHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 },
+  viewAllText: { fontSize: 12, fontWeight: '800', color: '#0052CC' },
+  emptyCard: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: 18,
+    padding: 24,
     alignItems: 'center',
-    gap: 6
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
   },
-  dot: {
-    width: 8,
-    height: 8,
-    borderRadius: 4
+  emptyTitle: { fontSize: 14, fontWeight: '900', color: '#334155', marginTop: 8 },
+  emptySub: { fontSize: 12, fontWeight: '600', color: '#94A3B8', marginTop: 2 },
+  orderCard: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: 16,
+    padding: 14,
+    marginBottom: 10,
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
   },
-  routeCity: {
-    fontSize: 13,
-    fontWeight: '600',
-    color: colors.text
-  },
-  etaRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center'
-  },
-  etaText: {
-    fontSize: 12,
-    color: colors.textSecondary,
-    fontWeight: '500'
-  },
-  orderTrackBtn: {
-    backgroundColor: colors.primary,
-    paddingHorizontal: 14,
-    paddingVertical: 7,
-    borderRadius: 10
-  },
-  orderTrackBtnText: {
-    color: colors.white,
-    fontSize: 12,
-    fontWeight: '700'
-  }
+  orderTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 },
+  trackingId: { fontSize: 13, fontWeight: '900', color: '#0F172A' },
+  statusBadge: { backgroundColor: '#EFF6FF', paddingHorizontal: 10, paddingVertical: 4, borderRadius: 99 },
+  statusText: { fontSize: 10, fontWeight: '800', color: '#0052CC' },
+  orderRoute: { fontSize: 12, fontWeight: '700', color: '#475569', marginBottom: 8 },
+  orderFooter: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  orderDate: { fontSize: 11, fontWeight: '600', color: '#94A3B8' },
+  orderAmount: { fontSize: 14, fontWeight: '900', color: '#0F172A' },
 });
