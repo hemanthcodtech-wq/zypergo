@@ -6,7 +6,7 @@ import {
   Calendar as CalendarIcon, FileText, AlertCircle, X, XCircle, Bike, Car, CarFront,
   Map, Bookmark, Home, Building2, Search, Navigation, Sparkles, Info, Clock,
   Users, Minus, Plus, Phone, Camera, UploadCloud, RefreshCw,
-  Ban, BookOpen, Leaf, Banknote, CreditCard, BatteryCharging, Skull, FlaskConical, Gem, Flame, Wine, Pill, Milk
+  Ban, BookOpen, Leaf, Banknote, CreditCard, BatteryCharging, Skull, FlaskConical, Gem, Flame, Wine, Pill, Milk, Contact
 } from 'lucide-react';
 import { MapContainer, TileLayer, Marker, Polyline, Popup, useMapEvents, useMap } from 'react-leaflet';
 import 'leaflet/dist/leaflet.css';
@@ -603,6 +603,22 @@ export default function BookingFlow() {
   const [walletInfo, setWalletInfo] = useState({ balance: 0, maxPerOrder: 50 });
   const [useWallet, setUseWallet] = useState(false);
   const [hubCollectionOnly, setHubCollectionOnly] = useState(false);
+
+  useEffect(() => {
+    window.__onZypergoContactPicked = (data) => {
+      if (!data) return;
+      const cleanPhone = String(data.phone || '').replace(/\D/g, '').slice(-10);
+      const cleanName = String(data.name || '').trim();
+      setFormData((prev) => ({
+        ...prev,
+        ...(cleanName ? { receiverName: cleanName } : {}),
+        ...(cleanPhone ? { receiverPhone: cleanPhone } : {}),
+      }));
+    };
+    return () => {
+      try { delete window.__onZypergoContactPicked; } catch (e) {}
+    };
+  }, []);
 
   useEffect(() => {
     api.get('/referrals/me')
@@ -1499,7 +1515,43 @@ export default function BookingFlow() {
               <div className="md:col-span-1">
 
                 {/* Recipient Details */}
-                <h3 className="text-sm font-black text-slate-900 mb-3">Recipient Details</h3>
+                <div className="flex items-center justify-between gap-2 mb-3">
+                  <h3 className="text-sm font-black text-slate-900">Recipient Details</h3>
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      // 1. Inside ZyperGo Android/iOS WebView app -> use native Contacts picker
+                      if (window.ReactNativeWebView && typeof window.ReactNativeWebView.postMessage === 'function') {
+                        window.ReactNativeWebView.postMessage(JSON.stringify({ type: 'PICK_CONTACT' }));
+                        return;
+                      }
+                      // 2. Chrome Android web browser -> use Web Contact Picker API
+                      if (navigator.contacts && typeof navigator.contacts.select === 'function') {
+                        try {
+                          const picked = await navigator.contacts.select(['name', 'tel'], { multiple: false });
+                          if (picked && picked[0]) {
+                            const rawName = Array.isArray(picked[0].name) ? picked[0].name[0] : (picked[0].name || '');
+                            const rawTel = Array.isArray(picked[0].tel) ? picked[0].tel[0] : (picked[0].tel || '');
+                            const cleanPhone = String(rawTel).replace(/\D/g, '').slice(-10);
+                            setFormData(prev => ({
+                              ...prev,
+                              receiverName: rawName || prev.receiverName,
+                              receiverPhone: cleanPhone || prev.receiverPhone
+                            }));
+                          }
+                        } catch (err) {
+                          // User cancelled picker
+                        }
+                        return;
+                      }
+                      alert('Please enter the recipient name and mobile number manually.');
+                    }}
+                    className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-blue-50 hover:bg-blue-100 border border-blue-200 text-[#0052CC] text-[11px] font-black transition-all active:scale-95 cursor-pointer"
+                  >
+                    <Contact size={14} />
+                    <span>Phonebook</span>
+                  </button>
+                </div>
                 <div className="flex gap-4 mb-6">
                   <div className="flex-1">
                     <input

@@ -23,6 +23,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { GoogleSignin, statusCodes } from '@react-native-google-signin/google-signin';
 import * as Notifications from 'expo-notifications';
 import * as Updates from 'expo-updates';
+import * as Contacts from 'expo-contacts';
 import LocationDisclosureModal from './src/components/LocationDisclosureModal';
 
 Notifications.setNotificationHandler({
@@ -320,6 +321,41 @@ export default function App() {
       }
       if (data?.type === 'REQUEST_FOREGROUND_LOCATION') {
         handleRequestForegroundLocation();
+        return;
+      }
+      if (data?.type === 'PICK_CONTACT') {
+        (async () => {
+          try {
+            let contact = null;
+            if (typeof Contacts.presentContactPickerAsync === 'function') {
+              contact = await Contacts.presentContactPickerAsync();
+            }
+            if (!contact) return;
+            const rawName = (contact.name || `${contact.firstName || ''} ${contact.lastName || ''}`).trim();
+            const phoneEntry = Array.isArray(contact.phoneNumbers) && contact.phoneNumbers.length > 0
+              ? contact.phoneNumbers[0]
+              : null;
+            const rawPhone = phoneEntry?.number || phoneEntry?.digits || '';
+            const cleanPhone = String(rawPhone).replace(/\D/g, '').slice(-10);
+            const payload = JSON.stringify({
+              type: 'CONTACT_PICKED',
+              name: rawName,
+              phone: cleanPhone,
+            });
+            webViewRef.current?.injectJavaScript(`
+              (function() {
+                try {
+                  if (typeof window.__onZypergoContactPicked === 'function') {
+                    window.__onZypergoContactPicked(${payload});
+                  }
+                } catch (e) {}
+              })();
+              true;
+            `);
+          } catch (err) {
+            Alert.alert('Contacts', 'Could not open phonebook. You can type the name and number manually.');
+          }
+        })();
         return;
       }
       if (data?.type === 'EXIT_APP') {
