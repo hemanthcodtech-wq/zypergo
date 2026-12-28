@@ -206,6 +206,187 @@ export default function HomeScreen({ onNavigateTab, onOpenBooking, onOpenOrder, 
     await AsyncStorage.setItem('@zypergo_customer_notifications', JSON.stringify(next)).catch(() => { });
   };
 
+  if (showPinModal) {
+    return (
+      <View style={{ flex: 1, backgroundColor: '#FFFFFF' }}>
+        <View style={styles.notifHeader}>
+          <TouchableOpacity onPress={() => setShowPinModal(false)} style={{ padding: 4 }}>
+            <Ionicons name="close" size={22} color="#0F172A" />
+          </TouchableOpacity>
+          <Text style={styles.notifHeaderTitle}>Set Your Location</Text>
+          <View style={{ width: 28 }} />
+        </View>
+
+        <View style={{ padding: 12, backgroundColor: '#F8FAFC', borderBottomWidth: 1, borderBottomColor: '#E2E8F0' }}>
+          <TextInput
+            style={{
+              backgroundColor: '#FFFFFF',
+              borderWidth: 1,
+              borderColor: '#CBD5E1',
+              borderRadius: 12,
+              paddingHorizontal: 12,
+              paddingVertical: 10,
+              fontSize: 13,
+              fontWeight: '700',
+              color: '#0F172A',
+            }}
+            placeholder="Search area, street, or colony..."
+            placeholderTextColor="#94A3B8"
+            value={pinSearch}
+            onChangeText={async (txt) => {
+              setPinSearch(txt);
+              if (txt.trim().length < 2) {
+                setPinResults([]);
+                return;
+              }
+              const list = await searchPlaces(txt);
+              setPinResults(list);
+            }}
+          />
+          {pinResults.length > 0 && (
+            <ScrollView style={{ maxHeight: 160, backgroundColor: '#FFFFFF', marginTop: 6, borderRadius: 12, borderWidth: 1, borderColor: '#E2E8F0' }} keyboardShouldPersistTaps="handled">
+              {pinResults.map((item, i) => (
+                <TouchableOpacity
+                  key={i}
+                  style={{ padding: 12, borderBottomWidth: 1, borderBottomColor: '#F1F5F9' }}
+                  onPress={() => {
+                    const lat = Number(item.lat);
+                    const lng = Number(item.lng);
+                    if (Number.isFinite(lat) && Number.isFinite(lng)) {
+                      setPinCoords({ latitude: lat, longitude: lng });
+                    }
+                    setPinAddress(item.text);
+                    setPinResults([]);
+                    setPinSearch(item.mainText || item.text);
+                  }}
+                >
+                  <Text style={{ fontSize: 13, fontWeight: '800', color: '#0F172A' }}>{item.mainText}</Text>
+                  {!!item.secondaryText && <Text style={{ fontSize: 11, color: '#64748B' }}>{item.secondaryText}</Text>}
+                </TouchableOpacity>
+              ))}
+            </ScrollView>
+          )}
+        </View>
+
+        <View style={{ flex: 1 }}>
+          <MapView
+            style={{ flex: 1 }}
+            region={{
+              latitude: Number(pinCoords.latitude) || 17.385,
+              longitude: Number(pinCoords.longitude) || 78.4867,
+              latitudeDelta: 0.012,
+              longitudeDelta: 0.012,
+            }}
+            onPress={async (e) => {
+              const lat = Number(e?.nativeEvent?.coordinate?.latitude);
+              const lng = Number(e?.nativeEvent?.coordinate?.longitude);
+              if (!Number.isFinite(lat) || !Number.isFinite(lng)) return;
+              setPinCoords({ latitude: lat, longitude: lng });
+              setPinResolving(true);
+              const geo = await reverseGeocode(lat, lng);
+              setPinAddress(geo.formattedAddress);
+              setPinCity(geo.city || '');
+              setPinState(geo.state || '');
+              setPinPincode(geo.pincode || '');
+              setPinResolving(false);
+            }}
+          >
+            <Marker coordinate={{ latitude: Number(pinCoords.latitude) || 17.385, longitude: Number(pinCoords.longitude) || 78.4867 }} pinColor="#0052CC" />
+          </MapView>
+
+          <TouchableOpacity
+            style={{
+              position: 'absolute',
+              right: 16,
+              bottom: 16,
+              flexDirection: 'row',
+              alignItems: 'center',
+              gap: 6,
+              backgroundColor: '#FFFFFF',
+              paddingHorizontal: 14,
+              paddingVertical: 10,
+              borderRadius: 99,
+              elevation: 5,
+            }}
+            onPress={async () => {
+              let granted = await checkForegroundLocationGranted();
+              if (!granted) {
+                const accepted = await new Promise((resolve) => {
+                  pinDisclosureResolveRef.current = resolve;
+                  setShowPinDisclosure(true);
+                });
+                if (!accepted) return;
+                const res = await Location.requestForegroundPermissionsAsync();
+                granted = res.status === 'granted';
+              }
+              if (!granted) return;
+              setPinResolving(true);
+              const gps = await getCurrentGpsCoords();
+              if (gps) {
+                setPinCoords({ latitude: gps.lat, longitude: gps.lng });
+                const geo = await reverseGeocode(gps.lat, gps.lng);
+                setPinAddress(geo.formattedAddress);
+                setPinCity(geo.city || '');
+                setPinState(geo.state || '');
+                setPinPincode(geo.pincode || '');
+              }
+              setPinResolving(false);
+            }}
+          >
+            <Ionicons name="locate" size={18} color="#0052CC" />
+            <Text style={{ fontSize: 12, fontWeight: '900', color: '#0052CC' }}>Locate Me</Text>
+          </TouchableOpacity>
+        </View>
+
+        <View style={{ padding: 16, backgroundColor: '#FFFFFF', borderTopWidth: 1, borderTopColor: '#E2E8F0' }}>
+          <Text style={{ fontSize: 13, fontWeight: '700', color: '#0F172A', marginBottom: 10 }} numberOfLines={2}>
+            {pinResolving ? 'Detecting your exact address...' : pinAddress || 'Tap Locate Me or tap anywhere on the map'}
+          </Text>
+          <TouchableOpacity
+            style={{ backgroundColor: '#0052CC', borderRadius: 14, paddingVertical: 14, alignItems: 'center' }}
+            onPress={async () => {
+              const finalAddr = pinAddress || `${pinCoords.latitude.toFixed(5)}, ${pinCoords.longitude.toFixed(5)}`;
+              const nextLoc = {
+                lat: pinCoords.latitude,
+                lng: pinCoords.longitude,
+                address: finalAddr,
+                formattedAddress: finalAddr,
+                city: pinCity,
+                state: pinState,
+                pincode: pinPincode,
+              };
+              setLocationInfo(nextLoc);
+              setHasUserLocation(true);
+              await setSavedLocation(nextLoc);
+              setShowPinModal(false);
+            }}
+          >
+            <Text style={{ color: '#FFFFFF', fontSize: 14, fontWeight: '900' }}>Save & Confirm Location</Text>
+          </TouchableOpacity>
+        </View>
+
+        <LocationDisclosureModal
+          visible={showPinDisclosure}
+          inlineOverlay={true}
+          onAccept={() => {
+            setShowPinDisclosure(false);
+            if (pinDisclosureResolveRef.current) {
+              pinDisclosureResolveRef.current(true);
+              pinDisclosureResolveRef.current = null;
+            }
+          }}
+          onDecline={() => {
+            setShowPinDisclosure(false);
+            if (pinDisclosureResolveRef.current) {
+              pinDisclosureResolveRef.current(false);
+              pinDisclosureResolveRef.current = null;
+            }
+          }}
+        />
+      </View>
+    );
+  }
+
   return (
     <View style={{ flex: 1, backgroundColor: '#F8FAFC' }}>
       <ScrollView
@@ -427,180 +608,6 @@ export default function HomeScreen({ onNavigateTab, onOpenBooking, onOpenOrder, 
                 )}
               </View>
             )}
-          />
-        </View>
-      </Modal>
-
-      {/* Pin / Locate Me Modal (Auto-opens for new user, or when tapping Location Pill) */}
-      <Modal visible={showPinModal} animationType="slide">
-        <View style={{ flex: 1, backgroundColor: '#FFFFFF' }}>
-          <View style={styles.notifHeader}>
-            <TouchableOpacity onPress={() => setShowPinModal(false)} style={{ padding: 4 }}>
-              <Ionicons name="close" size={22} color="#0F172A" />
-            </TouchableOpacity>
-            <Text style={styles.notifHeaderTitle}>Set Your Location</Text>
-            <View style={{ width: 28 }} />
-          </View>
-
-          <View style={{ padding: 12, backgroundColor: '#F8FAFC', borderBottomWidth: 1, borderBottomColor: '#E2E8F0' }}>
-            <TextInput
-              style={{
-                backgroundColor: '#FFFFFF',
-                borderWidth: 1,
-                borderColor: '#CBD5E1',
-                borderRadius: 12,
-                paddingHorizontal: 12,
-                paddingVertical: 10,
-                fontSize: 13,
-                fontWeight: '700',
-                color: '#0F172A',
-              }}
-              placeholder="Search area, street, or colony..."
-              placeholderTextColor="#94A3B8"
-              value={pinSearch}
-              onChangeText={async (txt) => {
-                setPinSearch(txt);
-                if (txt.trim().length < 2) {
-                  setPinResults([]);
-                  return;
-                }
-                const list = await searchPlaces(txt);
-                setPinResults(list);
-              }}
-            />
-            {pinResults.length > 0 && (
-              <ScrollView style={{ maxHeight: 160, backgroundColor: '#FFFFFF', marginTop: 6, borderRadius: 12, borderWidth: 1, borderColor: '#E2E8F0' }} keyboardShouldPersistTaps="handled">
-                {pinResults.map((item, i) => (
-                  <TouchableOpacity
-                    key={i}
-                    style={{ padding: 12, borderBottomWidth: 1, borderBottomColor: '#F1F5F9' }}
-                    onPress={() => {
-                      setPinCoords({ latitude: item.lat, longitude: item.lng });
-                      setPinAddress(item.text);
-                      setPinResults([]);
-                      setPinSearch(item.mainText || item.text);
-                    }}
-                  >
-                    <Text style={{ fontSize: 13, fontWeight: '800', color: '#0F172A' }}>{item.mainText}</Text>
-                    {!!item.secondaryText && <Text style={{ fontSize: 11, color: '#64748B' }}>{item.secondaryText}</Text>}
-                  </TouchableOpacity>
-                ))}
-              </ScrollView>
-            )}
-          </View>
-
-          <View style={{ flex: 1 }}>
-            <MapView
-              style={{ flex: 1 }}
-              region={{
-                latitude: pinCoords.latitude,
-                longitude: pinCoords.longitude,
-                latitudeDelta: 0.012,
-                longitudeDelta: 0.012,
-              }}
-              onPress={async (e) => {
-                const { latitude, longitude } = e.nativeEvent.coordinate;
-                setPinCoords({ latitude, longitude });
-                setPinResolving(true);
-                const geo = await reverseGeocode(latitude, longitude);
-                setPinAddress(geo.formattedAddress);
-                setPinCity(geo.city || '');
-                setPinState(geo.state || '');
-                setPinPincode(geo.pincode || '');
-                setPinResolving(false);
-              }}
-            >
-              <Marker coordinate={pinCoords} pinColor="#0052CC" />
-            </MapView>
-
-            <TouchableOpacity
-              style={{
-                position: 'absolute',
-                right: 16,
-                bottom: 16,
-                flexDirection: 'row',
-                alignItems: 'center',
-                gap: 6,
-                backgroundColor: '#FFFFFF',
-                paddingHorizontal: 14,
-                paddingVertical: 10,
-                borderRadius: 99,
-                elevation: 5,
-              }}
-              onPress={async () => {
-                let granted = await checkForegroundLocationGranted();
-                if (!granted) {
-                  const accepted = await new Promise((resolve) => {
-                    pinDisclosureResolveRef.current = resolve;
-                    setShowPinDisclosure(true);
-                  });
-                  if (!accepted) return;
-                  const res = await Location.requestForegroundPermissionsAsync();
-                  granted = res.status === 'granted';
-                }
-                if (!granted) return;
-                setPinResolving(true);
-                const gps = await getCurrentGpsCoords();
-                if (gps) {
-                  setPinCoords({ latitude: gps.lat, longitude: gps.lng });
-                  const geo = await reverseGeocode(gps.lat, gps.lng);
-                  setPinAddress(geo.formattedAddress);
-                  setPinCity(geo.city || '');
-                  setPinState(geo.state || '');
-                  setPinPincode(geo.pincode || '');
-                }
-                setPinResolving(false);
-              }}
-            >
-              <Ionicons name="locate" size={18} color="#0052CC" />
-              <Text style={{ fontSize: 12, fontWeight: '900', color: '#0052CC' }}>Locate Me</Text>
-            </TouchableOpacity>
-          </View>
-
-          <View style={{ padding: 16, backgroundColor: '#FFFFFF', borderTopWidth: 1, borderTopColor: '#E2E8F0' }}>
-            <Text style={{ fontSize: 13, fontWeight: '700', color: '#0F172A', marginBottom: 10 }} numberOfLines={2}>
-              {pinResolving ? 'Detecting your exact address...' : pinAddress || 'Tap Locate Me or tap anywhere on the map'}
-            </Text>
-            <TouchableOpacity
-              style={{ backgroundColor: '#0052CC', borderRadius: 14, paddingVertical: 14, alignItems: 'center' }}
-              onPress={async () => {
-                const finalAddr = pinAddress || `${pinCoords.latitude.toFixed(5)}, ${pinCoords.longitude.toFixed(5)}`;
-                const nextLoc = {
-                  lat: pinCoords.latitude,
-                  lng: pinCoords.longitude,
-                  address: finalAddr,
-                  formattedAddress: finalAddr,
-                  city: pinCity,
-                  state: pinState,
-                  pincode: pinPincode,
-                };
-                setLocationInfo(nextLoc);
-                setHasUserLocation(true);
-                await setSavedLocation(nextLoc);
-                setShowPinModal(false);
-              }}
-            >
-              <Text style={{ color: '#FFFFFF', fontSize: 14, fontWeight: '900' }}>Save & Confirm Location</Text>
-            </TouchableOpacity>
-          </View>
-
-          <LocationDisclosureModal
-            visible={showPinDisclosure}
-            inlineOverlay={true}
-            onAccept={() => {
-              setShowPinDisclosure(false);
-              if (pinDisclosureResolveRef.current) {
-                pinDisclosureResolveRef.current(true);
-                pinDisclosureResolveRef.current = null;
-              }
-            }}
-            onDecline={() => {
-              setShowPinDisclosure(false);
-              if (pinDisclosureResolveRef.current) {
-                pinDisclosureResolveRef.current(false);
-                pinDisclosureResolveRef.current = null;
-              }
-            }}
           />
         </View>
       </Modal>

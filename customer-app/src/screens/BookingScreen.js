@@ -770,9 +770,9 @@ export default function BookingScreen({ initialServiceType = null, onClose, onBo
         </View>
       </Modal>
 
-      {/* Map Picker Modal */}
-      <Modal visible={mapPicker.visible} animationType="slide">
-        <View style={{ flex: 1, backgroundColor: '#FFFFFF' }}>
+      {/* Full-Screen Map Picker Overlay (Rendered directly without Modal to prevent Android MapView crash) */}
+      {mapPicker.visible && (
+        <View style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: '#FFFFFF', zIndex: 999 }}>
           <View style={styles.header}>
             <TouchableOpacity onPress={() => setMapPicker({ visible: false, target: 'pickup' })} style={styles.backBtn}>
               <Ionicons name="close" size={22} color="#0F172A" />
@@ -798,7 +798,11 @@ export default function BookingScreen({ initialServiceType = null, onClose, onBo
                     key={i}
                     style={styles.searchItem}
                     onPress={() => {
-                      setMapCoords({ latitude: item.lat, longitude: item.lng });
+                      const lat = Number(item.lat);
+                      const lng = Number(item.lng);
+                      if (Number.isFinite(lat) && Number.isFinite(lng)) {
+                        setMapCoords({ latitude: lat, longitude: lng });
+                      }
                       setMapAddr(item.text);
                       setSearchResults([]);
                       setSearchQuery(item.mainText || item.text);
@@ -813,26 +817,34 @@ export default function BookingScreen({ initialServiceType = null, onClose, onBo
           </View>
 
           <View style={{ flex: 1 }}>
-            {mapCoords && (
+            {mapCoords && Number.isFinite(Number(mapCoords.latitude)) && Number.isFinite(Number(mapCoords.longitude)) && (
               <MapView
                 style={{ flex: 1 }}
+                initialRegion={{
+                  latitude: Number(mapCoords.latitude),
+                  longitude: Number(mapCoords.longitude),
+                  latitudeDelta: 0.012,
+                  longitudeDelta: 0.012,
+                }}
                 region={{
-                  latitude: mapCoords.latitude,
-                  longitude: mapCoords.longitude,
+                  latitude: Number(mapCoords.latitude),
+                  longitude: Number(mapCoords.longitude),
                   latitudeDelta: 0.012,
                   longitudeDelta: 0.012,
                 }}
                 onPress={async (e) => {
-                  const { latitude, longitude } = e.nativeEvent.coordinate;
-                  setMapCoords({ latitude, longitude });
+                  const lat = Number(e?.nativeEvent?.coordinate?.latitude);
+                  const lng = Number(e?.nativeEvent?.coordinate?.longitude);
+                  if (!Number.isFinite(lat) || !Number.isFinite(lng)) return;
+                  setMapCoords({ latitude: lat, longitude: lng });
                   setResolvingAddr(true);
-                  const geo = await reverseGeocode(latitude, longitude);
+                  const geo = await reverseGeocode(lat, lng);
                   setMapAddr(geo.formattedAddress);
                   setMapPincode(geo.pincode || '500001');
                   setResolvingAddr(false);
                 }}
               >
-                <Marker coordinate={mapCoords} />
+                <Marker coordinate={{ latitude: Number(mapCoords.latitude), longitude: Number(mapCoords.longitude) }} />
               </MapView>
             )}
 
@@ -869,7 +881,7 @@ export default function BookingScreen({ initialServiceType = null, onClose, onBo
             }}
           />
         </View>
-      </Modal>
+      )}
     </View>
   );
 }
