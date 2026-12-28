@@ -500,18 +500,23 @@ export default function BookingFlow() {
   const [roadDistanceKm, setRoadDistanceKm] = useState(null);
   const [realNearbyCaptains, setRealNearbyCaptains] = useState([]);
 
-  // Fetch accurate road driving distance via OSRM whenever pickup/drop coordinates change
+  // Fetch accurate Google Maps road driving distance via backend Google Routes API
   useEffect(() => {
     if (!pickupCoords?.[0] || !pickupCoords?.[1] || !dropCoords?.[0] || !dropCoords?.[1]) return;
     let active = true;
-    const osrmUrl = `https://router.project-osrm.org/route/v1/driving/${pickupCoords[1]},${pickupCoords[0]};${dropCoords[1]},${dropCoords[0]}?overview=false`;
-    fetch(osrmUrl)
-      .then((r) => r.json())
-      .then((data) => {
+    api.get('/bookings/route-distance', {
+      params: {
+        originLat: pickupCoords[0],
+        originLng: pickupCoords[1],
+        destLat: dropCoords[0],
+        destLng: dropCoords[1]
+      }
+    })
+      .then((res) => {
         if (!active) return;
-        const meters = data?.routes?.[0]?.distance;
-        if (typeof meters === 'number' && meters > 0) {
-          setRoadDistanceKm(Math.max(1, Number((meters / 1000).toFixed(1))));
+        const km = res.data?.distanceKm;
+        if (typeof km === 'number' && km > 0) {
+          setRoadDistanceKm(Math.max(1, Number(km.toFixed(1))));
         } else {
           setRoadDistanceKm(null);
         }
@@ -3150,9 +3155,25 @@ export default function BookingFlow() {
                   {savedAddresses.map(addr => (
                     <div
                       key={addr._id}
-                      onClick={() => {
-                        setFormData(prev => ({ ...prev, [savedAddressModal.targetField]: `${addr.street}, ${addr.city}, ${addr.state} ${addr.pincode}` }));
+                      onClick={async () => {
+                        const target = savedAddressModal.targetField;
+                        const fullAddr = `${addr.street}, ${addr.city}, ${addr.state} ${addr.pincode}`;
+                        setFormData(prev => ({ ...prev, [target]: fullAddr }));
                         setSavedAddressModal({ show: false, targetField: '' });
+                        if (addr.lat && addr.lng) {
+                          const c = [Number(addr.lat), Number(addr.lng)];
+                          if (target === 'pickupAddress') setPickupCoords(c);
+                          else if (target === 'dropAddress') setDropCoords(c);
+                        } else {
+                          try {
+                            const geo = await forwardGeocode(fullAddr);
+                            if (geo?.lat && geo?.lng) {
+                              const c = [Number(geo.lat), Number(geo.lng)];
+                              if (target === 'pickupAddress') setPickupCoords(c);
+                              else if (target === 'dropAddress') setDropCoords(c);
+                            }
+                          } catch {}
+                        }
                       }}
                       className="flex items-center gap-4 p-4 border border-slate-100 rounded-2xl active:scale-[0.98] transition-transform bg-slate-50 cursor-pointer"
                     >

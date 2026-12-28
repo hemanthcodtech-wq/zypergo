@@ -458,30 +458,35 @@ export default function TrackingTimeline() {
 
     lastFetchedPosRef.current = { lat: start[1], lng: start[0], targetKey };
 
-    const osrmUrl = `https://router.project-osrm.org/route/v1/driving/${start[0]},${start[1]};${end[0]},${end[1]}?overview=full&geometries=geojson`;
-
-    fetch(osrmUrl)
-      .then(r => r.json())
-      .then(data => {
-        const route = data?.routes?.[0];
-        if (route?.geometry?.coordinates?.length) {
-          // OSRM coordinates are [lng, lat], Leaflet Polyline needs [lat, lng]
-          const latLngs = route.geometry.coordinates.map(([lng, lat]) => [lat, lng]);
-          setRouteCoordinates(latLngs);
-          if (typeof route.distance === 'number') {
-            setRouteRoadInfo({
-              distanceKm: route.distance / 1000,
-              durationMin: typeof route.duration === 'number' ? Math.max(1, Math.round(route.duration / 60)) : null,
-              targetKey
-            });
+    api.get('/bookings/route-distance', {
+      params: {
+        originLat: start[1],
+        originLng: start[0],
+        destLat: end[1],
+        destLng: end[0],
+        withPolyline: '1'
+      }
+    })
+      .then(res => {
+        const d = res.data;
+        if (d?.success && typeof d.distanceKm === 'number') {
+          if (Array.isArray(d.coordinates) && d.coordinates.length > 0) {
+            setRouteCoordinates(d.coordinates);
+          } else {
+            setRouteCoordinates([[start[1], start[0]], [end[1], end[0]]]);
           }
+          setRouteRoadInfo({
+            distanceKm: d.distanceKm,
+            durationMin: d.durationMin || null,
+            targetKey
+          });
         } else {
           setRouteCoordinates([[start[1], start[0]], [end[1], end[0]]]);
           setRouteRoadInfo(null);
         }
       })
       .catch(() => {
-        // Fallback straight line if OSRM is unreachable
+        // Fallback straight line if route API is unreachable
         setRouteCoordinates([[start[1], start[0]], [end[1], end[0]]]);
         setRouteRoadInfo(null);
       });

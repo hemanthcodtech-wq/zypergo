@@ -700,3 +700,124 @@ exports.resolveMapLink = async (req, res) => {
     res.status(500).json({ success: false, error: 'Failed to resolve map link' });
   }
 };
+
+function decodeGooglePolyline(encoded = '') {
+  const coords = [];
+  let index = 0;
+  let lat = 0;
+  let lng = 0;
+  while (index < encoded.length) {
+    let shift = 0;
+    let result = 0;
+    let b;
+    do {
+      b = encoded.charCodeAt(index++) - 63;
+      result |= (b & 0x1f) << shift;
+      shift += 5;
+    } while (b >= 0x20);
+    const dlat = (result & 1) ? ~(result >> 1) : (result >> 1);
+    lat += dlat;
+
+    shift = 0;
+    result = 0;
+    do {
+      b = encoded.charCodeAt(index++) - 63;
+      result |= (b & 0x1f) << shift;
+      shift += 5;
+    } while (b >= 0x20);
+    const dlng = (result & 1) ? ~(result >> 1) : (result >> 1);
+    lng += dlng;
+
+    coords.push([lat / 1e5, lng / 1e5]);
+  }
+  return coords;
+}
+
+exports.getRouteDistance = async (req, res) => {
+  try {
+    const oLat = Number(req.query.originLat);
+    const oLng = Number(req.query.originLng);
+    const dLat = Number(req.query.destLat);
+    const dLng = Number(req.query.destLng);
+    const withPolyline = req.query.withPolyline === '1' || req.query.withPolyline === 'true';
+
+    if ([oLat, oLng, dLat, dLng].some((v) => !Number.isFinite(v))) {
+      return res.status(400).json({ success: false, error: 'Valid originLat, originLng, destLat, destLng are required' });
+    }
+
+    const apiKey = process.env.GOOGLE_MAPS_API_KEY;
+    if (apiKey) {
+      try {
+        const fieldMask = withPolyline
+          ? 'routes.duration,routes.distanceMeters,routes.polyline.encodedPolyline'
+          : 'routes.duration,routes.distanceMeters';
+
+        const gRes = await fetch('https://routes.googleapis.com/directions/v2:computeRoutes', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'X-Goog-Api-Key': apiKey,
+            'X-Goog-FieldMask': fieldMask
+          },
+          body: JSON.stringify({
+            origin: { location: { latLng: { latitude: oLat, longitude: oLng } } },
+            destination: { location: { latLng: { latitude: dLat, longitude: dLng } } },
+            travelMode: 'DRIVE',
+            routingPreference: 'TRAFFIC_AWARE'
+          })
+        });
+
+        if (gRes.ok) {
+          const gData = await gRes.json();
+          const route = gData?.routes?.[0];
+          if (route && typeof route.distanceMeters === 'number') {
+            const durationSec = route.duration ? parseInt(String(route.duration).replace('s', ''), 10) : null;
+            const coordinates = (withPolyline && route.polyline?.encodedPolyline)
+              ? decodeGooglePolyline(route.polyline.encodedPolyline)
+              : undefined;
+
+            return res.status(200).json({
+              success: true,
+              source: 'google_routes',
+              distanceMeters: route.distanceMeters,
+              distanceKm: Number((route.distanceMeters / 1000).toFixed(2)),
+              durationSec: Number.isFinite(durationSec) ? durationSec : null,
+              durationMin: Number.isFinite(durationSec) ? Math.max(1, Math.round(durationSec / 60)) : null,
+              ...(coordinates ? { coordinates } : {})
+            });
+          }
+        }
+      } catch (gErr) {
+        console.warn('Google Routes API fallback to OSRM:', gErr.message);
+      }
+    }
+
+    // Fallback to OSRM if Google Routes API is unavailable
+    const overview = withPolyline ? 'full' : 'false';
+    const osrmUrl = `https://router.project-osrm.org/route/v1/driving/${oLng},${oLat};${dLng},${dLat}?overview=${overview}&geometries=geojson`;
+    const oRes = await fetch(osrmUrl);
+    const oData = await oRes.json();
+    const oRoute = oData?.routes?.[0];
+
+    if (oRoute && typeof oRoute.distance === 'number') {
+      const coordinates = (withPolyline && oRoute.geometry?.coordinates?.length)
+        ? oRoute.geometry.coordinates.map(([lng, lat]) => [lat, lng])
+        : undefined;
+
+      return res.status(200).json({
+        success: true,
+        source: 'osrm',
+        distanceMeters: Math.round(oRoute.distance),
+        distanceKm: Number((oRoute.distance / 1000).toFixed(2)),
+        durationSec: typeof oRoute.duration === 'number' ? Math.round(oRoute.duration) : null,
+        durationMin: typeof oRoute.duration === 'number' ? Math.max(1, Math.round(oRoute.duration / 60)) : null,
+        ...(coordinates ? { coordinates } : {})
+      });
+    }
+
+    return res.status(404).json({ success: false, error: 'Route not found' });
+  } catch (err) {
+    console.error('getRouteDistance error:', err.message);
+    res.status(500).json({ success: false, error: 'Failed to calculate route distance' });
+  }
+};
