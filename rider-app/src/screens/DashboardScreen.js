@@ -217,6 +217,15 @@ export default function DashboardScreen({ onRequestBackgroundDisclosure }) {
     };
   }, [riderUid, isOnline]);
 
+  // Automatically sync active order ID with native background GPS tracking (broadcasts live Socket.IO updates)
+  useEffect(() => {
+    if (isOnline && activeJob?._id) {
+      startBackgroundLocationTracking([activeJob._id]);
+    } else if (!activeJob?._id) {
+      stopBackgroundLocationTracking();
+    }
+  }, [isOnline, activeJob?._id]);
+
   const handleToggleOnline = async (nextVal) => {
     if (nextVal) {
       const allowed = await onRequestBackgroundDisclosure?.();
