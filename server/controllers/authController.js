@@ -708,6 +708,19 @@ exports.riderApply = async (req, res) => {
         await user.populate('riderDetails.assignedCaptain', 'name phone photoUrl');
       }
 
+      // Notify Admin via Email (zypergo2026@gmail.com)
+      NotificationService.notifyAdminNewApproval({
+        subject: `New Helper Registration: ${user.name}`,
+        title: 'New Helper Registered',
+        message: `A new Loader / Unloader (Helper) has registered on ZyperGo.<br/><br/>
+          <strong>Name:</strong> ${user.name}<br/>
+          <strong>Mobile:</strong> ${user.phone || 'N/A'}<br/>
+          <strong>Email:</strong> ${user.email || 'Not provided'}<br/>
+          <strong>Work Type:</strong> ${user.riderDetails?.helperWorkType || 'Load & Unload'}`,
+        ctaText: 'View in Admin Panel',
+        ctaUrl: 'https://zypergo.com/admin/rider-management'
+      });
+
       const token = jwt.sign(
         { id: user._id, role: user.role },
         process.env.JWT_SECRET || 'fallback_secret',
@@ -817,6 +830,19 @@ exports.riderApply = async (req, res) => {
     }
 
     await user.save();
+
+    // Notify Admin via Email (zypergo2026@gmail.com)
+    NotificationService.notifyAdminNewApproval({
+      subject: `New Captain Approval Request: ${user.name}`,
+      title: 'New Captain Registration Request',
+      message: `A new Captain has registered and is waiting for Admin approval.<br/><br/>
+        <strong>Name:</strong> ${user.name}<br/>
+        <strong>Mobile:</strong> ${user.phone || 'N/A'}<br/>
+        <strong>Email:</strong> ${user.email || 'Not provided'}<br/>
+        <strong>Vehicle:</strong> ${vehType}${vehReg ? ` (${vehReg})` : ''}`,
+      ctaText: 'Review Captain Approvals',
+      ctaUrl: 'https://zypergo.com/admin/rider-approvals'
+    });
 
     // Register any Helpers added by Captain under him
     const createdHelpers = [];

@@ -97,6 +97,20 @@ exports.onboardHub = async (req, res) => {
     manager.assignedHubForStaff = hub._id;
     await manager.save();
 
+    // Notify Admin via Email (zypergo2026@gmail.com)
+    NotificationService.notifyAdminNewApproval({
+      subject: `New Hub Approval Request: ${hub.name}`,
+      title: 'New Hub Registration Request',
+      message: `A new Hub onboarding application has been submitted and is waiting for Admin approval.<br/><br/>
+        <strong>Hub Name:</strong> ${hub.name}<br/>
+        <strong>Location:</strong> ${[address?.line1, address?.city, address?.state, address?.pincode].filter(Boolean).join(', ') || 'N/A'}<br/>
+        <strong>Manager Name:</strong> ${contactDetails.managerName.trim()}<br/>
+        <strong>Mobile:</strong> ${cleanPhone}<br/>
+        <strong>Email:</strong> ${cleanEmail || 'Not provided'}`,
+      ctaText: 'Review Hub Requests',
+      ctaUrl: 'https://zypergo.com/admin/hub-approvals'
+    });
+
     res.status(201).json({
       success: true,
       message: 'Hub onboarding application submitted! Please wait for Admin approval before logging in.',

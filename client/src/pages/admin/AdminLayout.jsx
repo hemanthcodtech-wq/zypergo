@@ -1,10 +1,12 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { Outlet, Link, useLocation, useNavigate } from 'react-router-dom';
 import { Map, Users, Menu, X, Home, Package, Truck, Network, FileText, Settings, DollarSign, LifeBuoy, Bell, Search, Megaphone, Scan, ShieldBan, RotateCcw, AlertCircle, Banknote, ChevronDown, User as UserIcon } from 'lucide-react';
+import api from '../../api';
 
 export default function AdminLayout() {
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [profileDropdownOpen, setProfileDropdownOpen] = useState(false);
+  const [pendingCounts, setPendingCounts] = useState({ hubApprovals: 0, riderApprovals: 0 });
   const dropdownRef = useRef(null);
   const location = useLocation();
   const [user, setUser] = useState({ name: 'Admin', role: 'SuperAdmin' });
@@ -27,6 +29,30 @@ export default function AdminLayout() {
     }
   }, []);
 
+  useEffect(() => {
+    let active = true;
+    const fetchPendingCounts = () => {
+      api.get('/admin/pending-counts')
+        .then((res) => {
+          if (active && res.data?.success && res.data?.data) {
+            setPendingCounts({
+              hubApprovals: Number(res.data.data.hubApprovals) || 0,
+              riderApprovals: Number(res.data.data.riderApprovals) || 0
+            });
+          }
+        })
+        .catch(() => {});
+    };
+    fetchPendingCounts();
+    const timer = setInterval(fetchPendingCounts, 15000);
+    window.addEventListener('zypergo_admin_counts_changed', fetchPendingCounts);
+    return () => {
+      active = false;
+      clearInterval(timer);
+      window.removeEventListener('zypergo_admin_counts_changed', fetchPendingCounts);
+    };
+  }, [location.pathname]);
+
   const navigate = useNavigate();
   const isPrefix = location.pathname.startsWith('/admin');
   const base = isPrefix ? '/admin' : '';
@@ -43,11 +69,11 @@ export default function AdminLayout() {
     { name: 'Control Tower', path: '/', icon: <Home size={18} />, roles: ['SuperAdmin', 'OperationsAdmin', 'OperationsStaff', 'HubManager', 'DispatchManager', 'FinanceManager'] },
     { name: 'Bookings', path: '/bookings', icon: <Package size={18} />, roles: ['SuperAdmin', 'OperationsAdmin', 'OperationsStaff', 'HubManager', 'HubOperator', 'DispatchManager', 'SupportExecutive', 'Auditor'] },
     { name: 'User Management', path: '/users', icon: <Users size={18} />, roles: ['SuperAdmin', 'OperationsAdmin', 'OperationsStaff', 'SupportExecutive'] },
-    { name: 'Hub Approval Requests', path: '/hub-approvals', icon: <Network size={18} />, roles: ['SuperAdmin', 'OperationsAdmin'] },
+    { name: 'Hub Approval Requests', path: '/hub-approvals', icon: <Network size={18} />, badge: pendingCounts.hubApprovals, roles: ['SuperAdmin', 'OperationsAdmin'] },
     { name: 'Hub Management', path: '/hubs', icon: <Network size={18} />, roles: ['SuperAdmin', 'OperationsAdmin', 'HubManager'] },
     { name: 'Scanning & Manifests', path: '/scanning', icon: <Scan size={18} />, roles: ['SuperAdmin', 'OperationsAdmin', 'OperationsStaff', 'HubManager', 'HubOperator', 'DispatchManager', 'Auditor'] },
     { name: 'Dispatch & Routing', path: '/dispatch', icon: <Truck size={18} />, roles: ['SuperAdmin', 'OperationsAdmin', 'OperationsStaff', 'DispatchManager'] },
-    { name: 'Captain Approval Requests', path: '/rider-approvals', icon: <Users size={18} />, roles: ['SuperAdmin', 'OperationsAdmin', 'OperationsStaff'] },
+    { name: 'Captain Approval Requests', path: '/rider-approvals', icon: <Users size={18} />, badge: pendingCounts.riderApprovals, roles: ['SuperAdmin', 'OperationsAdmin', 'OperationsStaff'] },
     { name: 'Captain Management', path: '/rider-management', icon: <Users size={18} />, roles: ['SuperAdmin', 'OperationsAdmin', 'OperationsStaff', 'HubManager', 'DispatchManager'] },
     { name: 'Payment Withdrawal Requests', path: '/withdrawal-requests', icon: <Banknote size={18} />, roles: ['SuperAdmin', 'OperationsAdmin', 'FinanceManager'] },
     { name: 'Live Map', path: '/live-map', icon: <Map size={18} />, roles: ['SuperAdmin', 'OperationsAdmin', 'OperationsStaff', 'HubManager', 'DispatchManager'] },
@@ -99,13 +125,21 @@ export default function AdminLayout() {
                   key={item.name} 
                   to={fullPath} 
                   onClick={() => setSidebarOpen(false)}
-                  className={`flex items-center gap-3 px-3 py-2.5 rounded-lg font-bold text-sm transition-all ${
+                  className={`flex items-center justify-between gap-2 px-3 py-2.5 rounded-lg font-bold text-sm transition-all ${
                     isActive 
                       ? 'bg-[#006D77]/10 text-[#006D77] border-l-4 border-[#006D77]' 
                       : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
                   }`}
                 >
-                  {item.icon} {item.name}
+                  <span className="flex items-center gap-3 min-w-0">
+                    {item.icon}
+                    <span className="truncate">{item.name}</span>
+                  </span>
+                  {item.badge > 0 && (
+                    <span className="min-w-[20px] h-5 px-1.5 bg-red-500 text-white text-[11px] font-black rounded-full flex items-center justify-center shrink-0 shadow-xs">
+                      {item.badge > 99 ? '99+' : item.badge}
+                    </span>
+                  )}
                 </Link>
               )
             })}

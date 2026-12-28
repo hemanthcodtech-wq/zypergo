@@ -336,6 +336,22 @@ class NotificationService {
   static notifyException(booking, adminPhone) {
     this.sendSMS(adminPhone, `ALERT: Exception reported on shipment ${booking.trackingId}. Check Admin Panel immediately.`, 'Alert');
   }
+
+  static async notifyAdminNewApproval({ subject, title, message, ctaText = 'Open Admin Panel', ctaUrl = 'https://zypergo.com/admin' }) {
+    const adminEmail = process.env.ADMIN_ALERT_EMAIL || 'zypergo2026@gmail.com';
+    try {
+      const htmlBody = this.generateEmailTemplate({
+        title,
+        message,
+        buttonText: ctaText,
+        buttonUrl: ctaUrl,
+        footerNote: 'ZyperGo Admin Notification • Automated Alert'
+      });
+      await this.sendEmail(adminEmail, subject, htmlBody);
+    } catch (err) {
+      console.error(`[Admin Email Alert Error] ${err.message}`);
+    }
+  }
 }
 
 module.exports = NotificationService;

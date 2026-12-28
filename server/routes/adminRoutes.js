@@ -9,6 +9,7 @@ router.use(protect);
 
 // Dashboard - Broad access
 router.get('/dashboard-stats', authorize('SuperAdmin', 'OperationsAdmin', 'OperationsStaff', 'FinanceManager', 'HubManager', 'DispatchManager'), adminController.getDashboardStats);
+router.get('/pending-counts', authorize('SuperAdmin', 'OperationsAdmin', 'OperationsStaff'), adminController.getPendingApprovalCounts);
 
 // Bookings
 router.get('/bookings', authorize('SuperAdmin', 'OperationsAdmin', 'OperationsStaff', 'HubManager', 'HubOperator', 'DispatchManager', 'SupportExecutive', 'Auditor', 'Rider'), adminController.getAllBookings);

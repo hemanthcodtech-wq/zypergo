@@ -1,6 +1,7 @@
 const Booking = require('../models/Booking');
 const Partner = require('../models/Partner');
 const User = require('../models/User');
+const Hub = require('../models/Hub');
 const NotificationService = require('../services/notificationService');
 
 // --- Dashboard KPIs ---
@@ -662,5 +663,24 @@ exports.rejectWithdrawalRequest = async (req, res) => {
   } catch (error) {
     console.error('rejectWithdrawalRequest error:', error);
     res.status(500).json({ success: false, error: 'Failed to reject withdrawal request' });
+  }
+};
+
+exports.getPendingApprovalCounts = async (req, res) => {
+  try {
+    const [hubApprovals, riderApprovals] = await Promise.all([
+      Hub.countDocuments({ approvalStatus: 'Pending' }),
+      User.countDocuments({ role: 'Rider', 'riderDetails.approvalStatus': 'Pending' })
+    ]);
+    res.status(200).json({
+      success: true,
+      data: {
+        hubApprovals,
+        riderApprovals
+      }
+    });
+  } catch (error) {
+    console.error('getPendingApprovalCounts error:', error);
+    res.status(500).json({ success: false, error: 'Failed to fetch pending approval counts' });
   }
 };
