@@ -334,27 +334,27 @@ export default function LoginScreen({ onSwitchToSignup }) {
             <Text style={styles.footerText}>Privacy Policy</Text>
           </View>
         </View>
-
-        {/* Bottom Skyline & Curved Wave Accent */}
-        <View style={styles.bottomWaveWrap}>
-          <Image
-            source={{ uri: `${SERVER_ORIGIN}/images/customer_footer_skyline.jpg` }}
-            style={styles.skylineImg}
-            resizeMode="cover"
-          />
-          <View style={styles.waveOrange} />
-          <View style={styles.waveBlue} />
-        </View>
       </ScrollView>
+
+      {/* Bottom Skyline & Curved Wave Accent (Always visible at bottom without scrolling) */}
+      <View style={styles.bottomWaveWrap} pointerEvents="none">
+        <Image
+          source={{ uri: `${SERVER_ORIGIN}/images/customer_footer_skyline.jpg` }}
+          style={styles.skylineImg}
+          resizeMode="cover"
+        />
+        <View style={styles.waveOrange} />
+        <View style={styles.waveBlue} />
+      </View>
     </KeyboardAvoidingView>
   );
 }
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: '#F4F7FB' },
-  scroll: { flexGrow: 1, paddingHorizontal: 14, paddingTop: 14, paddingBottom: 0 },
-  topHeader: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', marginBottom: 8 },
-  logo: { width: 162, height: 50 },
+  scroll: { flexGrow: 1, paddingHorizontal: 14, paddingTop: 10, paddingBottom: 8 },
+  topHeader: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', marginBottom: 6 },
+  logo: { width: 155, height: 46 },
   tagline: { fontSize: 10, fontWeight: '600', color: '#64748B', marginTop: 1, marginLeft: 4 },
   helpBtn: {
     flexDirection: 'row',
@@ -369,37 +369,37 @@ const styles = StyleSheet.create({
     marginTop: 4,
   },
   helpText: { fontSize: 11.5, fontWeight: '800', color: '#0F172A' },
-  heroWrap: { flexDirection: 'row', alignItems: 'center', marginBottom: 12, gap: 6 },
+  heroWrap: { flexDirection: 'row', alignItems: 'center', marginBottom: 8, gap: 6 },
   heroLeft: { flex: 1.05, paddingRight: 4 },
-  heroTitle: { fontSize: 23, fontWeight: '900', color: '#0B2447', lineHeight: 27 },
-  heroUnderline: { width: 80, height: 3, backgroundColor: '#FF7A00', borderRadius: 99, marginVertical: 6 },
-  heroSub: { fontSize: 11, fontWeight: '600', color: '#334155', lineHeight: 16 },
-  heroImg: { width: 165, height: 150, borderRadius: 16 },
+  heroTitle: { fontSize: 21, fontWeight: '900', color: '#0B2447', lineHeight: 25 },
+  heroUnderline: { width: 76, height: 3, backgroundColor: '#FF7A00', borderRadius: 99, marginVertical: 5 },
+  heroSub: { fontSize: 10.5, fontWeight: '600', color: '#334155', lineHeight: 15 },
+  heroImg: { width: 155, height: 132, borderRadius: 16 },
   featureStrip: {
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: '#FFFFFF',
     borderRadius: 16,
-    paddingVertical: 10,
+    paddingVertical: 8,
     paddingHorizontal: 6,
-    marginBottom: 14,
+    marginBottom: 10,
     borderWidth: 1,
     borderColor: '#E2E8F0',
     elevation: 1,
   },
-  featureItem: { flex: 1, alignItems: 'center', gap: 4 },
+  featureItem: { flex: 1, alignItems: 'center', gap: 3 },
   featureLabel: { fontSize: 9.5, fontWeight: '700', color: '#1E293B', textAlign: 'center', lineHeight: 12 },
-  featureDivider: { width: 1, height: 28, backgroundColor: '#E2E8F0' },
+  featureDivider: { width: 1, height: 26, backgroundColor: '#E2E8F0' },
   card: {
     backgroundColor: '#FFFFFF',
     borderRadius: 20,
-    padding: 16,
+    padding: 14,
     borderWidth: 1,
     borderColor: '#E2E8F0',
     elevation: 2,
   },
-  cardTitle: { fontSize: 18, fontWeight: '900', color: '#0F172A' },
-  cardSub: { fontSize: 11.5, fontWeight: '600', color: '#64748B', marginTop: 2, marginBottom: 14 },
+  cardTitle: { fontSize: 17, fontWeight: '900', color: '#0F172A' },
+  cardSub: { fontSize: 11, fontWeight: '600', color: '#64748B', marginTop: 2, marginBottom: 10 },
   errorBox: {
     backgroundColor: '#FEF2F2',
     borderWidth: 1,
@@ -477,16 +477,17 @@ const styles = StyleSheet.create({
   },
   newAccPrompt: { fontSize: 11, fontWeight: '600', color: '#475569' },
   newAccLink: { fontSize: 13.5, fontWeight: '900', color: '#C2410C', marginTop: 1 },
-  footerRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10, marginTop: 14, marginBottom: 6 },
+  footerRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10, marginTop: 10, marginBottom: 2 },
   footerItem: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   footerText: { fontSize: 11, fontWeight: '700', color: '#334155' },
   footerSep: { color: '#CBD5E1' },
   bottomWaveWrap: {
-    marginHorizontal: -14,
-    height: 54,
+    width: '100%',
+    height: 44,
     position: 'relative',
     overflow: 'hidden',
     justifyContent: 'flex-end',
+    backgroundColor: '#F4F7FB',
   },
   skylineImg: {
     width: '100%',

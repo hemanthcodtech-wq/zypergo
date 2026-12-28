@@ -177,15 +177,6 @@ export default function LoginScreen({ onSwitchToSignup }) {
             resizeMode="cover"
           />
           <View style={styles.heroTopBar}>
-            <View style={styles.heroBrandRow}>
-              <View style={styles.logoBg}>
-                <Image source={{ uri: `${SERVER_ORIGIN}/images/logo.png` }} style={styles.heroLogo} resizeMode="contain" />
-              </View>
-              <View style={styles.riderPill}>
-                <Ionicons name="bicycle" size={13} color="#FFFFFF" />
-                <Text style={styles.riderPillText}>Rider</Text>
-              </View>
-            </View>
             <TouchableOpacity style={styles.helpBtn} onPress={openHelp}>
               <Ionicons name="headset-outline" size={14} color="#0F172A" />
               <Text style={styles.helpText}>Help</Text>
@@ -420,26 +411,12 @@ const styles = StyleSheet.create({
   heroImg: { width: '100%', height: '100%' },
   heroTopBar: {
     position: 'absolute',
-    top: 14,
-    left: 14,
-    right: 14,
+    top: 12,
+    right: 12,
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
+    justifyContent: 'flex-end',
   },
-  heroBrandRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  logoBg: { backgroundColor: 'rgba(255,255,255,0.94)', paddingHorizontal: 8, paddingVertical: 4, borderRadius: 10 },
-  heroLogo: { width: 84, height: 24 },
-  riderPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-    backgroundColor: '#0047BA',
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: 99,
-  },
-  riderPillText: { color: '#FFFFFF', fontSize: 11.5, fontWeight: '800' },
   helpBtn: {
     flexDirection: 'row',
     alignItems: 'center',
