@@ -413,25 +413,6 @@ export default function PlatformConfig() {
           </div>
         </div>
 
-        {/* Postcode Allowlists */}
-        <div className="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden md:col-span-2">
-          <div className="bg-slate-50 border-b border-slate-200 p-4 font-bold text-slate-700 flex items-center gap-2">
-            <MapPin size={18} className="text-[#006D77]"/> Postcode Serviceability Rules
-          </div>
-          <div className="p-6">
-            <div className="bg-blue-50 border border-blue-200 p-4 rounded-lg flex items-start gap-3 mb-6">
-               <ShieldAlert className="text-blue-500 shrink-0 mt-0.5" size={20}/>
-               <div>
-                 <h4 className="font-bold text-blue-900">Super Admin Override Active</h4>
-                 <p className="text-sm text-blue-800">Currently, all source postcodes are globally allowed. To restrict operations to specific cities, upload a CSV allowlist.</p>
-               </div>
-            </div>
-            <button className="bg-white border border-slate-300 text-slate-700 font-bold px-4 py-2 rounded shadow-sm hover:bg-slate-50">
-              Upload Postcode Allowlist (CSV)
-            </button>
-          </div>
-        </div>
-        
         {/* Additional Services Pricing */}
         <div className="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden md:col-span-2">
           <div className="bg-slate-50 border-b border-slate-200 p-4 font-bold text-slate-700 flex items-center justify-between">
