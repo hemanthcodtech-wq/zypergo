@@ -16,7 +16,8 @@ import {
   ToastAndroid,
   Vibration,
   Platform,
-  PermissionsAndroid
+  PermissionsAndroid,
+  FlatList,
 } from 'react-native';
 import { WebView } from 'react-native-webview';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -56,6 +57,11 @@ export default function App() {
   const [showConfigModal, setShowConfigModal] = useState(false);
   const [customUrlInput, setCustomUrlInput] = useState('');
   const [showLocationDisclosure, setShowLocationDisclosure] = useState(false);
+
+  // Crash-proof in-app searchable Contacts Picker Modal state
+  const [showContactsModal, setShowContactsModal] = useState(false);
+  const [contactsList, setContactsList] = useState([]);
+  const [contactSearch, setContactSearch] = useState('');
 
   const sendLocationResultToWebView = (granted) => {
     if (!webViewRef.current) return;
@@ -326,34 +332,40 @@ export default function App() {
       if (data?.type === 'PICK_CONTACT') {
         (async () => {
           try {
-            let contact = null;
-            if (typeof Contacts.presentContactPickerAsync === 'function') {
-              contact = await Contacts.presentContactPickerAsync();
+            const perm = await Contacts.requestPermissionsAsync();
+            if (perm.status !== 'granted') {
+              Alert.alert(
+                'Contacts Permission',
+                'Allow contacts permission to pick a recipient, or enter the name and number manually.'
+              );
+              return;
             }
-            if (!contact) return;
-            const rawName = (contact.name || `${contact.firstName || ''} ${contact.lastName || ''}`).trim();
-            const phoneEntry = Array.isArray(contact.phoneNumbers) && contact.phoneNumbers.length > 0
-              ? contact.phoneNumbers[0]
-              : null;
-            const rawPhone = phoneEntry?.number || phoneEntry?.digits || '';
-            const cleanPhone = String(rawPhone).replace(/\D/g, '').slice(-10);
-            const payload = JSON.stringify({
-              type: 'CONTACT_PICKED',
-              name: rawName,
-              phone: cleanPhone,
+            const res = await Contacts.getContactsAsync({
+              fields: [Contacts.Fields.Name, Contacts.Fields.PhoneNumbers],
+              sort: Contacts.SortTypes.FirstName,
             });
-            webViewRef.current?.injectJavaScript(`
-              (function() {
-                try {
-                  if (typeof window.__onZypergoContactPicked === 'function') {
-                    window.__onZypergoContactPicked(${payload});
-                  }
-                } catch (e) {}
-              })();
-              true;
-            `);
+            const seen = new Set();
+            const items = [];
+            for (const c of res?.data || []) {
+              const name = (c.name || `${c.firstName || ''} ${c.lastName || ''}`).trim();
+              const phones = Array.isArray(c.phoneNumbers) ? c.phoneNumbers : [];
+              for (const p of phones) {
+                const digits = String(p?.number || p?.digits || '').replace(/\D/g, '').slice(-10);
+                if (digits.length >= 10 && !seen.has(digits)) {
+                  seen.add(digits);
+                  items.push({ id: `${c.id}-${digits}`, name: name || digits, phone: digits });
+                }
+              }
+            }
+            if (items.length === 0) {
+              Alert.alert('No Contacts', 'No contacts with phone numbers found on this device.');
+              return;
+            }
+            setContactSearch('');
+            setContactsList(items);
+            setShowContactsModal(true);
           } catch (err) {
-            Alert.alert('Contacts', 'Could not open phonebook. You can type the name and number manually.');
+            Alert.alert('Contacts', 'Could not load contacts. You can type the name and number manually.');
           }
         })();
         return;
@@ -564,6 +576,100 @@ export default function App() {
         onAccept={handleAcceptCustomerLocation}
         onDecline={handleDeclineCustomerLocation}
       />
+
+      {/* Crash-Proof In-App Contacts Picker Modal */}
+      <Modal
+        visible={showContactsModal}
+        animationType="slide"
+        transparent={true}
+        onRequestClose={() => setShowContactsModal(false)}
+      >
+        <View style={{ flex: 1, backgroundColor: 'rgba(15,23,42,0.55)', justifyContent: 'flex-end' }}>
+          <View style={{ backgroundColor: '#FFFFFF', borderTopLeftRadius: 24, borderTopRightRadius: 24, maxHeight: '82%', padding: 16 }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 }}>
+              <Text style={{ fontSize: 17, fontWeight: '900', color: '#0F172A' }}>Select Recipient Contact</Text>
+              <TouchableOpacity
+                onPress={() => setShowContactsModal(false)}
+                style={{ paddingHorizontal: 12, paddingVertical: 6, backgroundColor: '#F1F5F9', borderRadius: 99 }}
+              >
+                <Text style={{ fontSize: 12, fontWeight: '800', color: '#475569' }}>Close</Text>
+              </TouchableOpacity>
+            </View>
+            <TextInput
+              value={contactSearch}
+              onChangeText={setContactSearch}
+              placeholder="Search name or mobile number..."
+              placeholderTextColor="#94A3B8"
+              style={{
+                backgroundColor: '#F8FAFC',
+                borderWidth: 1,
+                borderColor: '#CBD5E1',
+                borderRadius: 12,
+                paddingHorizontal: 12,
+                paddingVertical: 10,
+                fontSize: 14,
+                fontWeight: '700',
+                color: '#0F172A',
+                marginBottom: 10,
+              }}
+            />
+            <FlatList
+              data={contactsList.filter((c) => {
+                const q = contactSearch.trim().toLowerCase();
+                if (!q) return true;
+                return c.name.toLowerCase().includes(q) || c.phone.includes(q);
+              })}
+              keyExtractor={(item) => item.id}
+              keyboardShouldPersistTaps="handled"
+              renderItem={({ item }) => (
+                <TouchableOpacity
+                  onPress={() => {
+                    setShowContactsModal(false);
+                    const payload = JSON.stringify({
+                      type: 'CONTACT_PICKED',
+                      name: item.name,
+                      phone: item.phone,
+                    });
+                    webViewRef.current?.injectJavaScript(`
+                      (function() {
+                        try {
+                          if (typeof window.__onZypergoContactPicked === 'function') {
+                            window.__onZypergoContactPicked(${payload});
+                          }
+                        } catch (e) {}
+                      })();
+                      true;
+                    `);
+                  }}
+                  style={{
+                    paddingVertical: 12,
+                    borderBottomWidth: 1,
+                    borderBottomColor: '#F1F5F9',
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                  }}
+                >
+                  <View style={{ flex: 1, marginRight: 10 }}>
+                    <Text style={{ fontSize: 14, fontWeight: '800', color: '#0F172A' }} numberOfLines={1}>
+                      {item.name}
+                    </Text>
+                    <Text style={{ fontSize: 12.5, fontWeight: '600', color: '#64748B', marginTop: 2 }}>
+                      {item.phone}
+                    </Text>
+                  </View>
+                  <Text style={{ fontSize: 12, fontWeight: '900', color: '#0052CC' }}>Select</Text>
+                </TouchableOpacity>
+              )}
+              ListEmptyComponent={
+                <Text style={{ textAlign: 'center', color: '#94A3B8', fontWeight: '700', paddingVertical: 28 }}>
+                  No matching contacts found.
+                </Text>
+              }
+            />
+          </View>
+        </View>
+      </Modal>
 
       {/* Dev IP Config Modal */}
       <Modal visible={showConfigModal} transparent={true} animationType="fade">
