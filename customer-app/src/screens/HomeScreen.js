@@ -10,8 +10,10 @@ import {
   RefreshControl,
   Modal,
   FlatList,
+  TextInput,
 } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import LocationDisclosureModal from '../components/LocationDisclosureModal';
 import MapView, { Marker } from 'react-native-maps';
 import { Ionicons } from '@expo/vector-icons';
 import * as Location from 'expo-location';
@@ -29,6 +31,7 @@ import {
   checkForegroundLocationGranted,
   getCurrentGpsCoords,
   reverseGeocode,
+  searchPlaces,
 } from '../services/locationService';
 
 const { width: SCREEN_W } = Dimensions.get('window');
@@ -51,6 +54,17 @@ export default function HomeScreen({ onNavigateTab, onOpenBooking, onOpenOrder, 
   const [refreshing, setRefreshing] = useState(false);
   const [showNotifs, setShowNotifs] = useState(false);
   const [notifications, setNotifications] = useState([]);
+  const [showPinModal, setShowPinModal] = useState(false);
+  const [pinCoords, setPinCoords] = useState({ latitude: 17.385, longitude: 78.4867 });
+  const [pinAddress, setPinAddress] = useState('');
+  const [pinCity, setPinCity] = useState('');
+  const [pinState, setPinState] = useState('');
+  const [pinPincode, setPinPincode] = useState('');
+  const [pinSearch, setPinSearch] = useState('');
+  const [pinResults, setPinResults] = useState([]);
+  const [pinResolving, setPinResolving] = useState(false);
+  const [showPinDisclosure, setShowPinDisclosure] = useState(false);
+  const pinDisclosureResolveRef = React.useRef(null);
 
   useEffect(() => {
     AsyncStorage.getItem('@zypergo_customer_notifications')
@@ -60,7 +74,7 @@ export default function HomeScreen({ onNavigateTab, onOpenBooking, onOpenOrder, 
           if (Array.isArray(parsed)) setNotifications(parsed);
         }
       })
-      .catch(() => {});
+      .catch(() => { });
   }, []);
 
   const loadData = async () => {
@@ -76,7 +90,7 @@ export default function HomeScreen({ onNavigateTab, onOpenBooking, onOpenOrder, 
     if (cachedBanners?.homeBanners) {
       cachedBanners.homeBanners.forEach((b) => {
         const u = getImageUrl(b?.imageUrl);
-        if (u) Image.prefetch(u).catch(() => {});
+        if (u) Image.prefetch(u).catch(() => { });
       });
       setBanners(cachedBanners.homeBanners);
       if (cachedBanners.homeIntervalMs) setBannerIntervalMs(cachedBanners.homeIntervalMs);
@@ -84,6 +98,10 @@ export default function HomeScreen({ onNavigateTab, onOpenBooking, onOpenOrder, 
     if (savedLoc?.lat && savedLoc?.lng) {
       setLocationInfo(savedLoc);
       setHasUserLocation(true);
+      setPinCoords({ latitude: Number(savedLoc.lat), longitude: Number(savedLoc.lng) });
+      setPinAddress(savedLoc.formattedAddress || savedLoc.address || '');
+    } else {
+      setShowPinModal(true);
     }
 
     // Silent background refresh
@@ -94,7 +112,7 @@ export default function HomeScreen({ onNavigateTab, onOpenBooking, onOpenOrder, 
           setRecentOrders(res.data.data.slice(0, 5));
         }
       })
-      .catch(() => {});
+      .catch(() => { });
 
     api.get('/support/banners')
       .then((res) => {
@@ -104,13 +122,13 @@ export default function HomeScreen({ onNavigateTab, onOpenBooking, onOpenOrder, 
         const interval = Math.max(500, Number(d.homeIntervalMs) || 1000);
         activeHome.forEach((b) => {
           const u = getImageUrl(b?.imageUrl);
-          if (u) Image.prefetch(u).catch(() => {});
+          if (u) Image.prefetch(u).catch(() => { });
         });
         setBanners(activeHome);
         setBannerIntervalMs(interval);
         setCachedBanners({ homeBanners: activeHome, storyAds: activeAds, homeIntervalMs: interval });
       })
-      .catch(() => {});
+      .catch(() => { });
   };
 
   useEffect(() => {
@@ -135,7 +153,7 @@ export default function HomeScreen({ onNavigateTab, onOpenBooking, onOpenOrder, 
             setNearbyCaptains(res.data.data);
           }
         })
-        .catch(() => {});
+        .catch(() => { });
     };
     fetchCaptains();
     const timer = setInterval(fetchCaptains, 12000);
@@ -185,7 +203,7 @@ export default function HomeScreen({ onNavigateTab, onOpenBooking, onOpenOrder, 
   const markAllNotifsRead = async () => {
     const next = notifications.map((n) => ({ ...n, unread: false }));
     setNotifications(next);
-    await AsyncStorage.setItem('@zypergo_customer_notifications', JSON.stringify(next)).catch(() => {});
+    await AsyncStorage.setItem('@zypergo_customer_notifications', JSON.stringify(next)).catch(() => { });
   };
 
   return (
@@ -195,167 +213,167 @@ export default function HomeScreen({ onNavigateTab, onOpenBooking, onOpenOrder, 
         contentContainerStyle={[styles.content, { paddingBottom: 90 }]}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor="#0052CC" />}
       >
-      {/* Top Location Header */}
-      <View style={styles.headerRow}>
-        <TouchableOpacity style={styles.locPill} onPress={handleLocateMe}>
-          <Ionicons name="location" size={16} color="#0052CC" />
-          <Text style={styles.locText} numberOfLines={1}>
-            {locationInfo.address?.split(',')[0] || 'Locate Me'}
-          </Text>
-          <Ionicons name="chevron-down" size={14} color="#64748B" />
-        </TouchableOpacity>
-        <TouchableOpacity style={styles.bookHeaderBtn} onPress={() => onOpenBooking?.()}>
-          <Ionicons name="add" size={16} color="#FFFFFF" />
-          <Text style={styles.bookHeaderText}>Book Now</Text>
-        </TouchableOpacity>
-      </View>
-
-      {/* Auto-Cycling Home Banners (All pre-mounted & prefetched for 0ms instant switch) */}
-      {banners.length > 0 && (
-        <View style={styles.bannerBox}>
-          {banners.map((b, idx) => (
-            <Image
-              key={b._id || b.imageUrl || idx}
-              source={{ uri: getImageUrl(b.imageUrl) }}
-              style={[
-                styles.bannerImg,
-                {
-                  position: 'absolute',
-                  top: 0,
-                  left: 0,
-                  right: 0,
-                  bottom: 0,
-                  opacity: idx === activeBannerIdx ? 1 : 0,
-                  zIndex: idx === activeBannerIdx ? 2 : 1,
-                },
-              ]}
-              resizeMode="cover"
-              fadeDuration={0}
-            />
-          ))}
-        </View>
-      )}
-
-      {/* Quick Actions */}
-      <Text style={styles.sectionTitle}>Quick Actions</Text>
-      <View style={styles.actionsRow}>
-        <TouchableOpacity style={styles.actionCard} onPress={() => onOpenBooking?.('Intracity')}>
-          <View style={[styles.actionIcon, { backgroundColor: '#EFF6FF' }]}>
-            <Ionicons name="cube" size={22} color="#0052CC" />
-          </View>
-          <Text style={styles.actionLabel}>Local Parcel</Text>
-        </TouchableOpacity>
-        <TouchableOpacity style={styles.actionCard} onPress={() => onOpenBooking?.('Outstation')}>
-          <View style={[styles.actionIcon, { backgroundColor: '#FFF7ED' }]}>
-            <Ionicons name="bus" size={22} color="#EA580C" />
-          </View>
-          <Text style={styles.actionLabel}>Outstation</Text>
-        </TouchableOpacity>
-        <TouchableOpacity style={styles.actionCard} onPress={() => onNavigateTab?.('track')}>
-          <View style={[styles.actionIcon, { backgroundColor: '#ECFDF5' }]}>
-            <Ionicons name="navigate" size={22} color="#059669" />
-          </View>
-          <Text style={styles.actionLabel}>Track Order</Text>
-        </TouchableOpacity>
-        <TouchableOpacity style={styles.actionCard} onPress={() => onNavigateTab?.('orders')}>
-          <View style={[styles.actionIcon, { backgroundColor: '#F5F3FF' }]}>
-            <Ionicons name="receipt" size={22} color="#7C3AED" />
-          </View>
-          <Text style={styles.actionLabel}>My Orders</Text>
-        </TouchableOpacity>
-      </View>
-
-      {/* Native Map Preview */}
-      <View style={styles.mapCard}>
-        <MapView
-          style={styles.map}
-          region={{
-            latitude: locationInfo.lat,
-            longitude: locationInfo.lng,
-            latitudeDelta: 0.03,
-            longitudeDelta: 0.03,
-          }}
-        >
-          {hasUserLocation && (
-            <Marker
-              coordinate={{ latitude: locationInfo.lat, longitude: locationInfo.lng }}
-              title="Your Location"
-              pinColor="#0052CC"
-            />
-          )}
-          {nearbyCaptains.map((c, idx) =>
-            c.lat && c.lng ? (
-              <Marker
-                key={c._id || idx}
-                coordinate={{ latitude: Number(c.lat), longitude: Number(c.lng) }}
-                title={c.name || 'ZyperGo Captain'}
-                description={`${c.vehicleType || 'Captain'} • ${c.distanceKm ? `${c.distanceKm} km away` : 'Online'}`}
-              >
-                <View style={styles.captainPin}>
-                  <Text style={styles.captainEmoji}>
-                    {(c.vehicleType || '').toLowerCase().includes('truck') || (c.vehicleType || '').toLowerCase().includes('ace') || (c.vehicleType || '').includes('ft')
-                      ? '🚚'
-                      : (c.vehicleType || '').toLowerCase().includes('3') || (c.vehicleType || '').toLowerCase().includes('auto')
-                        ? '🛺'
-                        : '🛵'}
-                  </Text>
-                </View>
-              </Marker>
-            ) : null
-          )}
-        </MapView>
-        <View style={styles.nearbyBadge}>
-          <View style={[styles.nearbyDot, { backgroundColor: nearbyCaptains.length > 0 ? '#16A34A' : '#F59E0B' }]} />
-          <Text style={styles.nearbyText}>
-            {nearbyCaptains.length > 0 ? `${nearbyCaptains.length} Nearby Vehicles Online` : 'Scanning nearby vehicles...'}
-          </Text>
-        </View>
-        <TouchableOpacity style={styles.locateFab} onPress={handleLocateMe}>
-          <Ionicons name="locate" size={18} color="#0052CC" />
-        </TouchableOpacity>
-        <TouchableOpacity style={styles.mapBookBar} onPress={() => onOpenBooking?.()}>
-          <Text style={styles.mapBookText}>Send a Parcel Now</Text>
-          <Ionicons name="arrow-forward" size={16} color="#FFFFFF" />
-        </TouchableOpacity>
-      </View>
-
-      {/* Recent Orders */}
-      <View style={styles.ordersHeader}>
-        <Text style={styles.sectionTitle}>Recent Orders</Text>
-        <TouchableOpacity onPress={() => onNavigateTab?.('orders')}>
-          <Text style={styles.viewAllText}>View All</Text>
-        </TouchableOpacity>
-      </View>
-
-      {recentOrders.length === 0 ? (
-        <View style={styles.emptyCard}>
-          <Ionicons name="cube-outline" size={32} color="#94A3B8" />
-          <Text style={styles.emptyTitle}>No orders yet</Text>
-          <Text style={styles.emptySub}>Book your first parcel delivery in seconds.</Text>
-        </View>
-      ) : (
-        recentOrders.map((ord) => (
-          <TouchableOpacity
-            key={ord._id || ord.trackingId}
-            style={styles.orderCard}
-            onPress={() => onOpenOrder?.(ord)}
-          >
-            <View style={styles.orderTop}>
-              <Text style={styles.trackingId}>#{ord.trackingId}</Text>
-              <View style={styles.statusBadge}>
-                <Text style={styles.statusText}>{ord.status}</Text>
-              </View>
-            </View>
-            <Text style={styles.orderRoute} numberOfLines={1}>
-              {ord.pickupLocation?.address?.split(',')[0] || 'Pickup'} → {ord.dropLocation?.address?.split(',')[0] || 'Drop'}
+        {/* Top Location Header */}
+        <View style={styles.headerRow}>
+          <TouchableOpacity style={styles.locPill} onPress={() => setShowPinModal(true)}>
+            <Ionicons name="location" size={16} color="#0052CC" />
+            <Text style={styles.locText} numberOfLines={1}>
+              {locationInfo.address?.split(',')[0] || 'Pin Location'}
             </Text>
-            <View style={styles.orderFooter}>
-              <Text style={styles.orderDate}>{new Date(ord.createdAt).toLocaleDateString()}</Text>
-              <Text style={styles.orderAmount}>₹{ord.pricing?.total || ord.pricing?.totalAmount || 0}</Text>
-            </View>
+            <Ionicons name="chevron-down" size={14} color="#64748B" />
           </TouchableOpacity>
-        ))
-      )}
+          <TouchableOpacity style={styles.bookHeaderBtn} onPress={() => onOpenBooking?.()}>
+            <Ionicons name="add" size={16} color="#FFFFFF" />
+            <Text style={styles.bookHeaderText}>Book Now</Text>
+          </TouchableOpacity>
+        </View>
+
+        {/* Auto-Cycling Home Banners (All pre-mounted & prefetched for 0ms instant switch) */}
+        {banners.length > 0 && (
+          <View style={styles.bannerBox}>
+            {banners.map((b, idx) => (
+              <Image
+                key={b._id || b.imageUrl || idx}
+                source={{ uri: getImageUrl(b.imageUrl) }}
+                style={[
+                  styles.bannerImg,
+                  {
+                    position: 'absolute',
+                    top: 0,
+                    left: 0,
+                    right: 0,
+                    bottom: 0,
+                    opacity: idx === activeBannerIdx ? 1 : 0,
+                    zIndex: idx === activeBannerIdx ? 2 : 1,
+                  },
+                ]}
+                resizeMode="cover"
+                fadeDuration={0}
+              />
+            ))}
+          </View>
+        )}
+
+        {/* Quick Actions */}
+        <Text style={styles.sectionTitle}>Quick Actions</Text>
+        <View style={styles.actionsRow}>
+          <TouchableOpacity style={styles.actionCard} onPress={() => onOpenBooking?.('Intracity')}>
+            <View style={[styles.actionIcon, { backgroundColor: '#EFF6FF' }]}>
+              <Ionicons name="cube" size={22} color="#0052CC" />
+            </View>
+            <Text style={styles.actionLabel}>Local Parcel</Text>
+          </TouchableOpacity>
+          <TouchableOpacity style={styles.actionCard} onPress={() => onOpenBooking?.('Outstation')}>
+            <View style={[styles.actionIcon, { backgroundColor: '#FFF7ED' }]}>
+              <Ionicons name="bus" size={22} color="#EA580C" />
+            </View>
+            <Text style={styles.actionLabel}>Outstation</Text>
+          </TouchableOpacity>
+          <TouchableOpacity style={styles.actionCard} onPress={() => onNavigateTab?.('track')}>
+            <View style={[styles.actionIcon, { backgroundColor: '#ECFDF5' }]}>
+              <Ionicons name="navigate" size={22} color="#059669" />
+            </View>
+            <Text style={styles.actionLabel}>Track Order</Text>
+          </TouchableOpacity>
+          <TouchableOpacity style={styles.actionCard} onPress={() => onNavigateTab?.('orders')}>
+            <View style={[styles.actionIcon, { backgroundColor: '#F5F3FF' }]}>
+              <Ionicons name="receipt" size={22} color="#7C3AED" />
+            </View>
+            <Text style={styles.actionLabel}>My Orders</Text>
+          </TouchableOpacity>
+        </View>
+
+        {/* Native Map Preview */}
+        <View style={styles.mapCard}>
+          <MapView
+            style={styles.map}
+            region={{
+              latitude: locationInfo.lat,
+              longitude: locationInfo.lng,
+              latitudeDelta: 0.03,
+              longitudeDelta: 0.03,
+            }}
+          >
+            {hasUserLocation && (
+              <Marker
+                coordinate={{ latitude: locationInfo.lat, longitude: locationInfo.lng }}
+                title="Your Location"
+                pinColor="#0052CC"
+              />
+            )}
+            {nearbyCaptains.map((c, idx) =>
+              c.lat && c.lng ? (
+                <Marker
+                  key={c._id || idx}
+                  coordinate={{ latitude: Number(c.lat), longitude: Number(c.lng) }}
+                  title={c.name || 'ZyperGo Captain'}
+                  description={`${c.vehicleType || 'Captain'} • ${c.distanceKm ? `${c.distanceKm} km away` : 'Online'}`}
+                >
+                  <View style={styles.captainPin}>
+                    <Text style={styles.captainEmoji}>
+                      {(c.vehicleType || '').toLowerCase().includes('truck') || (c.vehicleType || '').toLowerCase().includes('ace') || (c.vehicleType || '').includes('ft')
+                        ? '🚚'
+                        : (c.vehicleType || '').toLowerCase().includes('3') || (c.vehicleType || '').toLowerCase().includes('auto')
+                          ? '🛺'
+                          : '🛵'}
+                    </Text>
+                  </View>
+                </Marker>
+              ) : null
+            )}
+          </MapView>
+          <View style={styles.nearbyBadge}>
+            <View style={[styles.nearbyDot, { backgroundColor: nearbyCaptains.length > 0 ? '#16A34A' : '#F59E0B' }]} />
+            <Text style={styles.nearbyText}>
+              {nearbyCaptains.length > 0 ? `${nearbyCaptains.length} Nearby Vehicles Online` : 'Scanning nearby vehicles...'}
+            </Text>
+          </View>
+          <TouchableOpacity style={styles.locateFab} onPress={handleLocateMe}>
+            <Ionicons name="locate" size={18} color="#0052CC" />
+          </TouchableOpacity>
+          <TouchableOpacity style={styles.mapBookBar} onPress={() => onOpenBooking?.()}>
+            <Text style={styles.mapBookText}>Send a Parcel Now</Text>
+            <Ionicons name="arrow-forward" size={16} color="#FFFFFF" />
+          </TouchableOpacity>
+        </View>
+
+        {/* Recent Orders */}
+        <View style={styles.ordersHeader}>
+          <Text style={styles.sectionTitle}>Recent Orders</Text>
+          <TouchableOpacity onPress={() => onNavigateTab?.('orders')}>
+            <Text style={styles.viewAllText}>View All</Text>
+          </TouchableOpacity>
+        </View>
+
+        {recentOrders.length === 0 ? (
+          <View style={styles.emptyCard}>
+            <Ionicons name="cube-outline" size={32} color="#94A3B8" />
+            <Text style={styles.emptyTitle}>No orders yet</Text>
+            <Text style={styles.emptySub}>Book your first parcel delivery in seconds.</Text>
+          </View>
+        ) : (
+          recentOrders.map((ord) => (
+            <TouchableOpacity
+              key={ord._id || ord.trackingId}
+              style={styles.orderCard}
+              onPress={() => onOpenOrder?.(ord)}
+            >
+              <View style={styles.orderTop}>
+                <Text style={styles.trackingId}>#{ord.trackingId}</Text>
+                <View style={styles.statusBadge}>
+                  <Text style={styles.statusText}>{ord.status}</Text>
+                </View>
+              </View>
+              <Text style={styles.orderRoute} numberOfLines={1}>
+                {ord.pickupLocation?.address?.split(',')[0] || 'Pickup'} → {ord.dropLocation?.address?.split(',')[0] || 'Drop'}
+              </Text>
+              <View style={styles.orderFooter}>
+                <Text style={styles.orderDate}>{new Date(ord.createdAt).toLocaleDateString()}</Text>
+                <Text style={styles.orderAmount}>₹{ord.pricing?.total || ord.pricing?.totalAmount || 0}</Text>
+              </View>
+            </TouchableOpacity>
+          ))
+        )}
       </ScrollView>
 
       {/* Blue Floating Notification Bell (Home Page Only, Above Bottom Nav) */}
@@ -409,6 +427,180 @@ export default function HomeScreen({ onNavigateTab, onOpenBooking, onOpenOrder, 
                 )}
               </View>
             )}
+          />
+        </View>
+      </Modal>
+
+      {/* Pin / Locate Me Modal (Auto-opens for new user, or when tapping Location Pill) */}
+      <Modal visible={showPinModal} animationType="slide">
+        <View style={{ flex: 1, backgroundColor: '#FFFFFF' }}>
+          <View style={styles.notifHeader}>
+            <TouchableOpacity onPress={() => setShowPinModal(false)} style={{ padding: 4 }}>
+              <Ionicons name="close" size={22} color="#0F172A" />
+            </TouchableOpacity>
+            <Text style={styles.notifHeaderTitle}>Set Your Location</Text>
+            <View style={{ width: 28 }} />
+          </View>
+
+          <View style={{ padding: 12, backgroundColor: '#F8FAFC', borderBottomWidth: 1, borderBottomColor: '#E2E8F0' }}>
+            <TextInput
+              style={{
+                backgroundColor: '#FFFFFF',
+                borderWidth: 1,
+                borderColor: '#CBD5E1',
+                borderRadius: 12,
+                paddingHorizontal: 12,
+                paddingVertical: 10,
+                fontSize: 13,
+                fontWeight: '700',
+                color: '#0F172A',
+              }}
+              placeholder="Search area, street, or colony..."
+              placeholderTextColor="#94A3B8"
+              value={pinSearch}
+              onChangeText={async (txt) => {
+                setPinSearch(txt);
+                if (txt.trim().length < 2) {
+                  setPinResults([]);
+                  return;
+                }
+                const list = await searchPlaces(txt);
+                setPinResults(list);
+              }}
+            />
+            {pinResults.length > 0 && (
+              <ScrollView style={{ maxHeight: 160, backgroundColor: '#FFFFFF', marginTop: 6, borderRadius: 12, borderWidth: 1, borderColor: '#E2E8F0' }} keyboardShouldPersistTaps="handled">
+                {pinResults.map((item, i) => (
+                  <TouchableOpacity
+                    key={i}
+                    style={{ padding: 12, borderBottomWidth: 1, borderBottomColor: '#F1F5F9' }}
+                    onPress={() => {
+                      setPinCoords({ latitude: item.lat, longitude: item.lng });
+                      setPinAddress(item.text);
+                      setPinResults([]);
+                      setPinSearch(item.mainText || item.text);
+                    }}
+                  >
+                    <Text style={{ fontSize: 13, fontWeight: '800', color: '#0F172A' }}>{item.mainText}</Text>
+                    {!!item.secondaryText && <Text style={{ fontSize: 11, color: '#64748B' }}>{item.secondaryText}</Text>}
+                  </TouchableOpacity>
+                ))}
+              </ScrollView>
+            )}
+          </View>
+
+          <View style={{ flex: 1 }}>
+            <MapView
+              style={{ flex: 1 }}
+              region={{
+                latitude: pinCoords.latitude,
+                longitude: pinCoords.longitude,
+                latitudeDelta: 0.012,
+                longitudeDelta: 0.012,
+              }}
+              onPress={async (e) => {
+                const { latitude, longitude } = e.nativeEvent.coordinate;
+                setPinCoords({ latitude, longitude });
+                setPinResolving(true);
+                const geo = await reverseGeocode(latitude, longitude);
+                setPinAddress(geo.formattedAddress);
+                setPinCity(geo.city || '');
+                setPinState(geo.state || '');
+                setPinPincode(geo.pincode || '');
+                setPinResolving(false);
+              }}
+            >
+              <Marker coordinate={pinCoords} pinColor="#0052CC" />
+            </MapView>
+
+            <TouchableOpacity
+              style={{
+                position: 'absolute',
+                right: 16,
+                bottom: 16,
+                flexDirection: 'row',
+                alignItems: 'center',
+                gap: 6,
+                backgroundColor: '#FFFFFF',
+                paddingHorizontal: 14,
+                paddingVertical: 10,
+                borderRadius: 99,
+                elevation: 5,
+              }}
+              onPress={async () => {
+                let granted = await checkForegroundLocationGranted();
+                if (!granted) {
+                  const accepted = await new Promise((resolve) => {
+                    pinDisclosureResolveRef.current = resolve;
+                    setShowPinDisclosure(true);
+                  });
+                  if (!accepted) return;
+                  const res = await Location.requestForegroundPermissionsAsync();
+                  granted = res.status === 'granted';
+                }
+                if (!granted) return;
+                setPinResolving(true);
+                const gps = await getCurrentGpsCoords();
+                if (gps) {
+                  setPinCoords({ latitude: gps.lat, longitude: gps.lng });
+                  const geo = await reverseGeocode(gps.lat, gps.lng);
+                  setPinAddress(geo.formattedAddress);
+                  setPinCity(geo.city || '');
+                  setPinState(geo.state || '');
+                  setPinPincode(geo.pincode || '');
+                }
+                setPinResolving(false);
+              }}
+            >
+              <Ionicons name="locate" size={18} color="#0052CC" />
+              <Text style={{ fontSize: 12, fontWeight: '900', color: '#0052CC' }}>Locate Me</Text>
+            </TouchableOpacity>
+          </View>
+
+          <View style={{ padding: 16, backgroundColor: '#FFFFFF', borderTopWidth: 1, borderTopColor: '#E2E8F0' }}>
+            <Text style={{ fontSize: 13, fontWeight: '700', color: '#0F172A', marginBottom: 10 }} numberOfLines={2}>
+              {pinResolving ? 'Detecting your exact address...' : pinAddress || 'Tap Locate Me or tap anywhere on the map'}
+            </Text>
+            <TouchableOpacity
+              style={{ backgroundColor: '#0052CC', borderRadius: 14, paddingVertical: 14, alignItems: 'center' }}
+              onPress={async () => {
+                const finalAddr = pinAddress || `${pinCoords.latitude.toFixed(5)}, ${pinCoords.longitude.toFixed(5)}`;
+                const nextLoc = {
+                  lat: pinCoords.latitude,
+                  lng: pinCoords.longitude,
+                  address: finalAddr,
+                  formattedAddress: finalAddr,
+                  city: pinCity,
+                  state: pinState,
+                  pincode: pinPincode,
+                };
+                setLocationInfo(nextLoc);
+                setHasUserLocation(true);
+                await setSavedLocation(nextLoc);
+                setShowPinModal(false);
+              }}
+            >
+              <Text style={{ color: '#FFFFFF', fontSize: 14, fontWeight: '900' }}>Save & Confirm Location</Text>
+            </TouchableOpacity>
+          </View>
+
+          <LocationDisclosureModal
+            visible={showPinDisclosure}
+            inlineOverlay={true}
+            onAccept={() => {
+              setShowPinDisclosure(false);
+              if (pinDisclosureResolveRef.current) {
+                pinDisclosureResolveRef.current(true);
+                pinDisclosureResolveRef.current = null;
+              }
+            }}
+            onDecline={() => {
+              setShowPinDisclosure(false);
+              if (pinDisclosureResolveRef.current) {
+                pinDisclosureResolveRef.current(false);
+                pinDisclosureResolveRef.current = null;
+              }
+            }}
           />
         </View>
       </Modal>
