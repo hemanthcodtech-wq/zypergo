@@ -83,14 +83,14 @@ export default function AdminDashboard() {
         ))}
       </div>
       
-      {/* Middle Section: Financials & Quick Actions */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+      {/* Middle Section: Financials */}
+      <div className="grid grid-cols-1 gap-4">
         
         {/* Financial Overview */}
-        <div className="bg-gradient-to-br from-[#006D77] to-[#004a51] rounded-xl shadow-sm p-5 text-white flex flex-col justify-between relative overflow-hidden">
+        <div className="bg-gradient-to-br from-[#006D77] to-[#004a51] rounded-xl shadow-sm p-5 text-white flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 relative overflow-hidden">
           <div className="relative z-10">
             <h3 className="font-bold text-white/80 text-[10px] uppercase tracking-wider mb-3">Financial Overview</h3>
-            <div className="space-y-3">
+            <div className="flex flex-wrap gap-8">
               <div>
                 <p className="text-[11px] font-medium text-white/70">Total Revenue</p>
                 <p className="text-2xl font-bold tracking-tight flex items-center mt-0.5"><IndianRupee size={20} className="mr-0.5 opacity-80"/> {stats.revenue.toLocaleString()}</p>
@@ -101,34 +101,9 @@ export default function AdminDashboard() {
               </div>
             </div>
           </div>
-          <div className="mt-4 relative z-10">
-            <Link to="/finance" className="block text-center bg-white/15 hover:bg-white/25 font-bold py-2 rounded-lg transition-all text-xs">
+          <div className="relative z-10 sm:w-56">
+            <Link to="/finance" className="block text-center bg-white/15 hover:bg-white/25 font-bold py-2.5 px-4 rounded-lg transition-all text-xs">
               View Detailed Financials
-            </Link>
-          </div>
-        </div>
-
-        {/* Quick Actions */}
-        <div className="lg:col-span-2 bg-white rounded-xl shadow-xs border border-slate-200/80 p-4">
-          <h3 className="font-bold text-slate-900 text-sm mb-3 tracking-tight">Quick Actions</h3>
-          <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-            <Link to="/bookings" className="bg-gradient-to-br from-[#006D77] to-[#00585f] hover:from-[#00585f] hover:to-[#004a51] text-white p-3 rounded-xl text-xs font-bold shadow-xs transition-all flex flex-col items-center justify-center gap-2 text-center h-20 cursor-pointer group">
-              <Package size={18} className="group-hover:scale-110 transition-transform" /> Manual Booking
-            </Link>
-            <Link to="/rider-management" className="bg-slate-50 hover:bg-slate-100 text-[#006D77] p-3 rounded-xl text-xs font-bold transition-all border border-slate-200/80 flex flex-col items-center justify-center gap-2 text-center h-20 cursor-pointer group">
-              <div className="w-8 h-8 rounded-full bg-[#006D77]/10 flex items-center justify-center"><Users size={16} /></div> Assign Rider
-            </Link>
-            <Link to="/hubs" className="bg-slate-50 hover:bg-slate-100 text-[#006D77] p-3 rounded-xl text-xs font-bold transition-all border border-slate-200/80 flex flex-col items-center justify-center gap-2 text-center h-20 cursor-pointer group">
-              <div className="w-8 h-8 rounded-full bg-[#006D77]/10 flex items-center justify-center"><Network size={16} /></div> Assign Partner
-            </Link>
-            <Link to="/scanning" className="bg-slate-50 hover:bg-slate-100 text-indigo-600 p-3 rounded-xl text-xs font-bold transition-all border border-slate-200/80 flex flex-col items-center justify-center gap-2 text-center h-20 cursor-pointer group">
-              <div className="w-8 h-8 rounded-full bg-indigo-100 flex items-center justify-center"><Truck size={16} /></div> Create Manifest
-            </Link>
-            <Link to="/finance" className="bg-slate-50 hover:bg-slate-100 text-emerald-600 p-3 rounded-xl text-xs font-bold transition-all border border-slate-200/80 flex flex-col items-center justify-center gap-2 text-center h-20 cursor-pointer group">
-              <div className="w-8 h-8 rounded-full bg-emerald-100 flex items-center justify-center"><IndianRupee size={16} /></div> Process Refund
-            </Link>
-            <Link to="/support" className="bg-red-50/70 hover:bg-red-100/70 text-red-600 p-3 rounded-xl text-xs font-bold transition-all border border-red-100 flex flex-col items-center justify-center gap-2 text-center h-20 cursor-pointer group">
-              <div className="w-8 h-8 rounded-full bg-red-100 flex items-center justify-center"><AlertCircle size={16} /></div> Raise Escalation
             </Link>
           </div>
         </div>
