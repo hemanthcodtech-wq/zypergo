@@ -925,7 +925,7 @@ export default function BookingFlow() {
         },
         metadata: {
           vehicleType: formData.vehicle,
-          hubCollectionOnly: Boolean(formData.serviceType === 'Outstation' && hubCollectionOnly),
+          hubCollectionOnly: false,
           deliveryType: formData.serviceType === 'Outstation'
             ? ((formData.outstationDeliveryMode || (['Pickup 8ft', 'Pickup 9ft', '14ft', '17ft'].includes(formData.vehicle) ? 'DIRECT_OUTSTATION' : 'HUB_RELAY')) === 'DIRECT_OUTSTATION'
               ? 'Direct Outstation Truck'
@@ -969,7 +969,7 @@ export default function BookingFlow() {
           }
           const pCharge = intercityQuote?.pickupCharge ?? Math.max(totalBookingAmount >= 100 ? 40 : 0, Math.round(totalBookingAmount * 0.25));
           const rawLm = intercityQuote?.lastMileCharge ?? Math.max(totalBookingAmount >= 100 ? 40 : 0, Math.round(totalBookingAmount * 0.20));
-          const lmCharge = hubCollectionOnly ? 0 : rawLm;
+          const lmCharge = rawLm;
           const sCharge = intercityQuote?.shipmentCharge ?? Math.max(0, totalBookingAmount - pCharge - rawLm);
           return { payment_mode: flowMode, pickup_charge: pCharge, shipment_charge: sCharge, last_mile_charge: lmCharge };
         })()
@@ -2671,35 +2671,6 @@ export default function BookingFlow() {
                           </div>
                         )}
 
-                        {isOutstation && (() => {
-                          const lmEstimate = intercityQuote?.lastMileCharge ?? Math.max(totalBookingAmount >= 100 ? 40 : 0, Math.round(totalBookingAmount * 0.20));
-                          return (
-                            <div className="p-3 rounded-xl bg-blue-50/70 border border-blue-200 space-y-2">
-                              <span className="text-[10px] font-black text-[#0052CC] uppercase tracking-wider block">Delivery Choice</span>
-                              <div className="grid grid-cols-2 gap-2">
-                                <button
-                                  type="button"
-                                  onClick={() => setHubCollectionOnly(false)}
-                                  className={`p-2 rounded-xl border text-left transition cursor-pointer ${!hubCollectionOnly ? 'bg-white border-[#0052CC] text-[#0052CC] shadow-2xs' : 'bg-white/60 border-slate-200 text-slate-600'
-                                    }`}
-                                >
-                                  <p className="text-[11px] font-black">Option A: Doorstep</p>
-                                  <p className="text-[10px] font-semibold">Full ₹{totalBookingAmount}</p>
-                                </button>
-                                <button
-                                  type="button"
-                                  onClick={() => setHubCollectionOnly(true)}
-                                  className={`p-2 rounded-xl border text-left transition cursor-pointer ${hubCollectionOnly ? 'bg-white border-emerald-600 text-emerald-700 shadow-2xs' : 'bg-white/60 border-slate-200 text-slate-600'
-                                    }`}
-                                >
-                                  <p className="text-[11px] font-black">Option B: Hub Collect</p>
-                                  <p className="text-[10px] font-semibold">Save ₹{lmEstimate} (₹{Math.max(0, totalBookingAmount - lmEstimate)})</p>
-                                </button>
-                              </div>
-                            </div>
-                          );
-                        })()}
-
                         {walletInfo.balance > 0 && (() => {
                           const discount = Math.min(walletInfo.balance, walletInfo.maxPerOrder, totalBookingAmount);
                           return (
@@ -3315,7 +3286,7 @@ export default function BookingFlow() {
                     : 0;
                   const pCharge = intercityQuote?.pickupCharge ?? Math.max(estimatedFare >= 100 ? 40 : 0, Math.round(estimatedFare * 0.25));
                   const rawLm = intercityQuote?.lastMileCharge ?? Math.max(estimatedFare >= 100 ? 40 : 0, Math.round(estimatedFare * 0.20));
-                  const lmCharge = hubCollectionOnly ? 0 : rawLm;
+                  const lmCharge = rawLm;
                   const sCharge = intercityQuote?.shipmentCharge ?? Math.max(0, estimatedFare - pCharge - rawLm);
                   const isToPay = formData.paymentFlowMode === 'TO_PAY';
                   const senderPays = isToPay
