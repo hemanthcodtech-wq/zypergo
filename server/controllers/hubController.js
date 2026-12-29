@@ -682,27 +682,29 @@ exports.dispatchToHub = async (req, res) => {
       });
     }
 
-    // Credit Origin Hub share & deduct Admin Commission
+    // Credit Origin Hub wallet (Origin Hub Share + Linehaul Share from post-commission Partner Pool — NO double commission)
     try {
       const originHubId = booking.metadata?.sourceHub || sourceHubId;
       if (originHubId) {
         const { ensureCommissionConfig } = require('../models/CommissionConfig');
         const commCfg = await ensureCommissionConfig();
         const shipmentGross = Number(booking.paymentFlow?.shipment_charge) || Math.round((booking.pricing?.total || 300) * 0.60);
-        const originGross = Math.round(shipmentGross * ((Number(commCfg.originHubSharePercent) || 25) / 100));
-        const adminComm = Math.round(originGross * ((Number(commCfg.hubCommissionPercent) || 15) / 100));
-        const originNet = Math.max(0, originGross - adminComm);
+        const adminPct = Number(commCfg.riderCommissionPercent ?? 20);
+        const singleAdminComm = Math.round(shipmentGross * (adminPct / 100));
+        const partnerPool = Math.max(0, shipmentGross - singleAdminComm);
+        const originSharePct = (Number(commCfg.originHubSharePercent) || 25) + (Number(commCfg.linehaulSharePercent) || 50);
+        const originNet = Math.round(partnerPool * (originSharePct / 100));
 
         const originHub = await Hub.findById(originHubId);
         if (originHub) {
           if (!originHub.wallet) originHub.wallet = { balance: 0, totalEarned: 0, adminCommissionDeducted: 0, transactions: [] };
           originHub.wallet.balance = (Number(originHub.wallet.balance) || 0) + originNet;
           originHub.wallet.totalEarned = (Number(originHub.wallet.totalEarned) || 0) + originNet;
-          originHub.wallet.adminCommissionDeducted = (Number(originHub.wallet.adminCommissionDeducted) || 0) + adminComm;
+          originHub.wallet.adminCommissionDeducted = (Number(originHub.wallet.adminCommissionDeducted) || 0) + singleAdminComm;
           originHub.wallet.transactions.push({
-            title: `Origin Hub Dispatch #${booking.trackingId}`,
-            grossAmount: originGross,
-            commissionAmount: adminComm,
+            title: `Origin Hub + Linehaul Dispatch #${booking.trackingId}`,
+            grossAmount: shipmentGross,
+            commissionAmount: singleAdminComm,
             netAmount: originNet,
             type: 'credit',
             bookingId: booking._id,
@@ -712,8 +714,8 @@ exports.dispatchToHub = async (req, res) => {
         }
         if (!booking.commissionSplit) booking.commissionSplit = {};
         booking.commissionSplit.originHubNet = originNet;
-        booking.commissionSplit.hubCommission = (Number(booking.commissionSplit.hubCommission) || 0) + adminComm;
-        booking.commissionSplit.totalAdminCommission = (Number(booking.commissionSplit.totalAdminCommission) || 0) + adminComm;
+        booking.commissionSplit.hubCommission = 0;
+        booking.commissionSplit.totalAdminCommission = (Number(booking.commissionSplit.totalAdminCommission) || 0) + singleAdminComm;
       }
     } catch (e) {}
 
@@ -769,24 +771,25 @@ exports.arriveAtDestinationHub = async (req, res) => {
       timestamp: new Date()
     });
 
-    // Credit Destination Hub share & deduct Admin Commission
+    // Credit Destination Hub wallet share from post-commission Partner Pool (NO double commission)
     if (hub) {
       try {
         const { ensureCommissionConfig } = require('../models/CommissionConfig');
         const commCfg = await ensureCommissionConfig();
         const shipmentGross = Number(booking.paymentFlow?.shipment_charge) || Math.round((booking.pricing?.total || 300) * 0.60);
-        const destGross = Math.round(shipmentGross * ((Number(commCfg.destHubSharePercent) || 25) / 100));
-        const adminComm = Math.round(destGross * ((Number(commCfg.hubCommissionPercent) || 15) / 100));
-        const destNet = Math.max(0, destGross - adminComm);
+        const adminPct = Number(commCfg.riderCommissionPercent ?? 20);
+        const singleAdminComm = Math.round(shipmentGross * (adminPct / 100));
+        const partnerPool = Math.max(0, shipmentGross - singleAdminComm);
+        const destSharePct = Number(commCfg.destHubSharePercent) || 25;
+        const destNet = Math.round(partnerPool * (destSharePct / 100));
 
         if (!hub.wallet) hub.wallet = { balance: 0, totalEarned: 0, adminCommissionDeducted: 0, transactions: [] };
         hub.wallet.balance = (Number(hub.wallet.balance) || 0) + destNet;
         hub.wallet.totalEarned = (Number(hub.wallet.totalEarned) || 0) + destNet;
-        hub.wallet.adminCommissionDeducted = (Number(hub.wallet.adminCommissionDeducted) || 0) + adminComm;
         hub.wallet.transactions.push({
           title: `Destination Hub Receive #${booking.trackingId}`,
-          grossAmount: destGross,
-          commissionAmount: adminComm,
+          grossAmount: destNet,
+          commissionAmount: 0,
           netAmount: destNet,
           type: 'credit',
           bookingId: booking._id,
@@ -796,8 +799,7 @@ exports.arriveAtDestinationHub = async (req, res) => {
 
         if (!booking.commissionSplit) booking.commissionSplit = {};
         booking.commissionSplit.destHubNet = destNet;
-        booking.commissionSplit.hubCommission = (Number(booking.commissionSplit.hubCommission) || 0) + adminComm;
-        booking.commissionSplit.totalAdminCommission = (Number(booking.commissionSplit.totalAdminCommission) || 0) + adminComm;
+        booking.commissionSplit.hubCommission = 0;
       } catch (e) {}
     }
 

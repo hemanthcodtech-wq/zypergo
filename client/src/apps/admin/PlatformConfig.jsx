@@ -580,7 +580,7 @@ export default function PlatformConfig() {
           </div>
           <div className="p-6">
             <p className="text-sm text-slate-500 mb-4">
-              Configure the Admin platform commission deducted from Rider payouts and Hub earnings, plus how Intercity Shipment charges split across Origin Hub, Linehaul, and Destination Hub.
+              Single platform commission is deducted <strong>once</strong> from each order. For Hub-Relay orders, the remaining partner pool splits across Origin Hub (including RTC/Train/Bus Linehaul cost) and Destination Hub with <strong>no extra hub commission cut</strong>.
             </p>
             {commMsg && (
               <div className="p-3 rounded-lg mb-4 text-xs font-bold bg-emerald-50 text-emerald-800 border border-emerald-200 flex items-center gap-2">
@@ -588,28 +588,18 @@ export default function PlatformConfig() {
                 <span>{commMsg}</span>
               </div>
             )}
-            <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
-              <div className="p-3 rounded-xl border border-slate-200 bg-slate-50/70">
-                <label className="block text-[11px] font-bold text-slate-600 mb-1">Rider Commission %</label>
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+              <div className="p-3 rounded-xl border border-teal-200 bg-teal-50/50">
+                <label className="block text-[11px] font-bold text-teal-900 mb-1">Admin Commission %</label>
                 <input
                   type="number"
                   min="0"
                   max="80"
                   value={commissionConfig.riderCommissionPercent}
-                  onChange={(e) => setCommissionConfig(p => ({ ...p, riderCommissionPercent: Number(e.target.value) || 0 }))}
-                  className="w-full px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg text-sm font-black outline-none focus:border-[#006D77]"
+                  onChange={(e) => setCommissionConfig(p => ({ ...p, riderCommissionPercent: Number(e.target.value) || 0, hubCommissionPercent: 0 }))}
+                  className="w-full px-2.5 py-1.5 bg-white border border-teal-300 rounded-lg text-sm font-black outline-none focus:border-[#006D77]"
                 />
-              </div>
-              <div className="p-3 rounded-xl border border-slate-200 bg-slate-50/70">
-                <label className="block text-[11px] font-bold text-slate-600 mb-1">Hub Commission %</label>
-                <input
-                  type="number"
-                  min="0"
-                  max="80"
-                  value={commissionConfig.hubCommissionPercent}
-                  onChange={(e) => setCommissionConfig(p => ({ ...p, hubCommissionPercent: Number(e.target.value) || 0 }))}
-                  className="w-full px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg text-sm font-black outline-none focus:border-[#006D77]"
-                />
+                <span className="text-[10px] text-teal-700 font-medium block mt-1">Cut once per order</span>
               </div>
               <div className="p-3 rounded-xl border border-slate-200 bg-slate-50/70">
                 <label className="block text-[11px] font-bold text-slate-600 mb-1">Origin Hub Share %</label>
@@ -618,20 +608,22 @@ export default function PlatformConfig() {
                   min="0"
                   max="100"
                   value={commissionConfig.originHubSharePercent}
-                  onChange={(e) => setCommissionConfig(p => ({ ...p, originHubSharePercent: Number(e.target.value) || 0 }))}
+                  onChange={(e) => setCommissionConfig(p => ({ ...p, originHubSharePercent: Number(e.target.value) || 0, hubCommissionPercent: 0 }))}
                   className="w-full px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg text-sm font-black outline-none focus:border-[#006D77]"
                 />
+                <span className="text-[10px] text-slate-500 font-medium block mt-1">Of partner pool</span>
               </div>
               <div className="p-3 rounded-xl border border-slate-200 bg-slate-50/70">
-                <label className="block text-[11px] font-bold text-slate-600 mb-1">Linehaul Share %</label>
+                <label className="block text-[11px] font-bold text-slate-600 mb-1">Linehaul (RTC/Train) %</label>
                 <input
                   type="number"
                   min="0"
                   max="100"
                   value={commissionConfig.linehaulSharePercent}
-                  onChange={(e) => setCommissionConfig(p => ({ ...p, linehaulSharePercent: Number(e.target.value) || 0 }))}
+                  onChange={(e) => setCommissionConfig(p => ({ ...p, linehaulSharePercent: Number(e.target.value) || 0, hubCommissionPercent: 0 }))}
                   className="w-full px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg text-sm font-black outline-none focus:border-[#006D77]"
                 />
+                <span className="text-[10px] text-slate-500 font-medium block mt-1">Added to Origin Hub wallet</span>
               </div>
               <div className="p-3 rounded-xl border border-slate-200 bg-slate-50/70">
                 <label className="block text-[11px] font-bold text-slate-600 mb-1">Dest Hub Share %</label>
@@ -640,11 +632,34 @@ export default function PlatformConfig() {
                   min="0"
                   max="100"
                   value={commissionConfig.destHubSharePercent}
-                  onChange={(e) => setCommissionConfig(p => ({ ...p, destHubSharePercent: Number(e.target.value) || 0 }))}
+                  onChange={(e) => setCommissionConfig(p => ({ ...p, destHubSharePercent: Number(e.target.value) || 0, hubCommissionPercent: 0 }))}
                   className="w-full px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg text-sm font-black outline-none focus:border-[#006D77]"
                 />
+                <span className="text-[10px] text-slate-500 font-medium block mt-1">Of partner pool</span>
               </div>
             </div>
+
+            {(() => {
+              const adminPct = Number(commissionConfig.riderCommissionPercent) || 0;
+              const adminRs = Math.round(1000 * (adminPct / 100));
+              const poolRs = Math.max(0, 1000 - adminRs);
+              const oPct = Number(commissionConfig.originHubSharePercent) || 0;
+              const lPct = Number(commissionConfig.linehaulSharePercent) || 0;
+              const dPct = Number(commissionConfig.destHubSharePercent) || 0;
+              const totalPoolPct = oPct + lPct + dPct;
+              const originTotalRs = Math.round(poolRs * ((oPct + lPct) / 100));
+              const destRs = Math.round(poolRs * (dPct / 100));
+              return (
+                <div className={`mt-4 p-3.5 rounded-xl border text-xs flex flex-wrap items-center justify-between gap-2 ${totalPoolPct === 100 ? 'bg-emerald-50/70 border-emerald-200 text-emerald-900' : 'bg-amber-50 border-amber-300 text-amber-900'}`}>
+                  <div className="font-bold">
+                    ₹1,000 Order Preview → Admin: <strong>₹{adminRs}</strong> | Origin Hub Wallet (incl. Linehaul): <strong>₹{originTotalRs}</strong> | Dest Hub Wallet: <strong>₹{destRs}</strong> | Local Rider: <strong>₹{poolRs}</strong>
+                  </div>
+                  <span className={`px-2.5 py-0.5 rounded-full font-black text-[11px] ${totalPoolPct === 100 ? 'bg-emerald-200 text-emerald-900' : 'bg-amber-200 text-amber-900'}`}>
+                    Pool Split: {totalPoolPct}% {totalPoolPct === 100 ? '✓' : '(Should be 100%)'}
+                  </span>
+                </div>
+              );
+            })()}
           </div>
         </div>
 
