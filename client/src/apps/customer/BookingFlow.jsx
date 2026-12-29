@@ -1701,19 +1701,59 @@ export default function BookingFlow() {
               </div>
             </div>
 
-            <div className="p-4 border-t border-slate-100 bg-white mt-auto">
-              <button
-                type="button"
-                onClick={() => {
-                  const recommended = getRecommendedVehicle(formData.weight);
-                  setFormData((prev) => ({ ...prev, vehicle: recommended.id }));
-                  setStep(2);
-                }}
-                disabled={!formData.dropAddress || !formData.receiverName || formData.receiverPhone.length !== 10 || !formData.weight || !formData.parcelType}
-                className="w-full bg-[#0052CC] text-white font-black py-4 rounded-xl shadow-[0_8px_20px_-6px_rgba(0,82,204,0.5)] disabled:opacity-50 transition-all hover:bg-blue-700 active:scale-[0.98] cursor-pointer"
-              >
-                Continue
-              </button>
+            <div className="p-4 border-t border-slate-100 bg-white">
+              {(() => {
+                const MAX_INTRACITY_KM = 60;
+                const hasBothCoords =
+                  Array.isArray(pickupCoords) && pickupCoords[0] &&
+                  Array.isArray(dropCoords) && dropCoords[0];
+                const routeKm = hasBothCoords ? (roadDistanceKm || calcDistanceKm(pickupCoords, dropCoords)) : 0;
+                const isOutsideCity = formData.serviceType !== 'Outstation' && hasBothCoords && routeKm > MAX_INTRACITY_KM;
+
+                return (
+                  <>
+                    {isOutsideCity && (
+                      <div className="mb-3 p-3 rounded-xl bg-red-50 border border-red-200 flex items-start justify-between gap-3">
+                        <div className="flex items-start gap-2">
+                          <AlertCircle size={18} className="text-red-600 shrink-0 mt-0.5" />
+                          <div>
+                            <p className="text-xs font-black text-red-800">Not Within City ({routeKm} km)</p>
+                            <p className="text-[11px] font-semibold text-red-700 mt-0.5">
+                              This route doesn't come under Within City delivery (max {MAX_INTRACITY_KM} km). Please use Outstation.
+                            </p>
+                          </div>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setFormData((prev) => ({ ...prev, serviceType: 'Outstation' }));
+                            setError('');
+                          }}
+                          className="shrink-0 px-3 py-1.5 rounded-lg bg-red-600 hover:bg-red-700 text-white text-[11px] font-black cursor-pointer"
+                        >
+                          Switch to Outstation
+                        </button>
+                      </div>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (isOutsideCity) {
+                          setError(`This route (${routeKm} km) doesn't come under Within City delivery (max ${MAX_INTRACITY_KM} km). Please switch to Outstation.`);
+                          return;
+                        }
+                        const recommended = getRecommendedVehicle(formData.weight);
+                        setFormData((prev) => ({ ...prev, vehicle: recommended.id }));
+                        setStep(2);
+                      }}
+                      disabled={isOutsideCity || !formData.dropAddress || !formData.receiverName || formData.receiverPhone.length !== 10 || !formData.weight || !formData.parcelType}
+                      className="w-full bg-[#0052CC] text-white font-black py-4 rounded-xl shadow-[0_8px_20px_-6px_rgba(0,82,204,0.5)] disabled:opacity-50 transition-all hover:bg-blue-700 active:scale-[0.98] cursor-pointer"
+                    >
+                      {isOutsideCity ? 'Outside City Limit — Switch to Outstation' : 'Continue'}
+                    </button>
+                  </>
+                );
+              })()}
             </div>
           </div>
         )}
