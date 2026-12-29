@@ -74,7 +74,6 @@ export default function AdminLayout() {
     { name: 'Captain Approval Requests', path: '/rider-approvals', icon: <Users size={18} />, badge: pendingCounts.riderApprovals, roles: ['SuperAdmin', 'OperationsAdmin', 'OperationsStaff'] },
     { name: 'Captain Management', path: '/rider-management', icon: <Users size={18} />, roles: ['SuperAdmin', 'OperationsAdmin', 'OperationsStaff', 'HubManager', 'DispatchManager'] },
     { name: 'Payment Withdrawal Requests', path: '/withdrawal-requests', icon: <Banknote size={18} />, roles: ['SuperAdmin', 'OperationsAdmin', 'FinanceManager'] },
-    { name: 'Live Map', path: '/live-map', icon: <Map size={18} />, roles: ['SuperAdmin', 'OperationsAdmin', 'OperationsStaff', 'HubManager', 'DispatchManager'] },
     { name: 'Finance & Pricing', path: '/finance', icon: <DollarSign size={18} />, roles: ['SuperAdmin', 'FinanceManager', 'Auditor'] },
     { name: 'Ledgers & Settlements', path: '/settlements', icon: <Banknote size={18} />, roles: ['SuperAdmin', 'FinanceManager', 'HubManager', 'Auditor'] },
     { name: 'Reports', path: '/reports', icon: <FileText size={18} />, roles: ['SuperAdmin', 'OperationsAdmin', 'OperationsStaff', 'FinanceManager', 'HubManager', 'Auditor'] },
