@@ -1953,7 +1953,12 @@ export default function BookingFlow() {
                   {availableVehicles.filter(veh => veh.isActive !== false).map((veh) => {
                     const isSelected = selectedVehicle.id === veh.id;
                     const isRecommended = recommendedVehicle.id === veh.id;
-                    const price = getVehicleEstimatedPrice(veh, distanceKm);
+                    const basePrice = getVehicleEstimatedPrice(veh, distanceKm);
+                    const isHubModeCard =
+                      formData.serviceType === 'Outstation' &&
+                      formData.outstationDeliveryMode === 'HUB_RELAY' &&
+                      ['Pickup 8ft', 'Pickup 9ft', '14ft', '17ft'].includes(veh.id);
+                    const price = basePrice + (isHubModeCard ? (Number(veh.helperFee) || 350) : 0);
 
                     return (
                       <VehicleOption
@@ -1964,7 +1969,7 @@ export default function BookingFlow() {
                         selected={isSelected}
                         onClick={() => {
                           setFormData((prev) => ({ ...prev, vehicle: veh.id }));
-                          setEstimatedFare(price);
+                          setEstimatedFare(basePrice);
                         }}
                         onViewDetails={(e) => {
                           e.stopPropagation();
