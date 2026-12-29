@@ -1709,6 +1709,7 @@ export default function BookingFlow() {
                   Array.isArray(dropCoords) && dropCoords[0];
                 const routeKm = hasBothCoords ? (roadDistanceKm || calcDistanceKm(pickupCoords, dropCoords)) : 0;
                 const isOutsideCity = formData.serviceType !== 'Outstation' && hasBothCoords && routeKm > MAX_INTRACITY_KM;
+                const isInsideCityForOutstation = formData.serviceType === 'Outstation' && hasBothCoords && routeKm > 0 && routeKm <= MAX_INTRACITY_KM;
 
                 return (
                   <>
@@ -1735,6 +1736,29 @@ export default function BookingFlow() {
                         </button>
                       </div>
                     )}
+                    {isInsideCityForOutstation && (
+                      <div className="mb-3 p-3 rounded-xl bg-amber-50 border border-amber-300 flex items-start justify-between gap-3">
+                        <div className="flex items-start gap-2">
+                          <AlertCircle size={18} className="text-amber-600 shrink-0 mt-0.5" />
+                          <div>
+                            <p className="text-xs font-black text-amber-900">Not Outstation ({routeKm} km)</p>
+                            <p className="text-[11px] font-semibold text-amber-800 mt-0.5">
+                              This route doesn't come under Outstation (≤ {MAX_INTRACITY_KM} km). Please switch to Within City.
+                            </p>
+                          </div>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setFormData((prev) => ({ ...prev, serviceType: 'Intracity', outstationDeliveryMode: '' }));
+                            setError('');
+                          }}
+                          className="shrink-0 px-3 py-1.5 rounded-lg bg-[#0052CC] hover:bg-blue-700 text-white text-[11px] font-black cursor-pointer"
+                        >
+                          Switch to Within City
+                        </button>
+                      </div>
+                    )}
                     <button
                       type="button"
                       onClick={() => {
@@ -1742,14 +1766,22 @@ export default function BookingFlow() {
                           setError(`This route (${routeKm} km) doesn't come under Within City delivery (max ${MAX_INTRACITY_KM} km). Please switch to Outstation.`);
                           return;
                         }
+                        if (isInsideCityForOutstation) {
+                          setError(`This route (${routeKm} km) doesn't come under Outstation (≤ ${MAX_INTRACITY_KM} km). Please switch to Within City.`);
+                          return;
+                        }
                         const recommended = getRecommendedVehicle(formData.weight);
                         setFormData((prev) => ({ ...prev, vehicle: recommended.id }));
                         setStep(2);
                       }}
-                      disabled={isOutsideCity || !formData.dropAddress || !formData.receiverName || formData.receiverPhone.length !== 10 || !formData.weight || !formData.parcelType}
+                      disabled={isOutsideCity || isInsideCityForOutstation || !formData.dropAddress || !formData.receiverName || formData.receiverPhone.length !== 10 || !formData.weight || !formData.parcelType}
                       className="w-full bg-[#0052CC] text-white font-black py-4 rounded-xl shadow-[0_8px_20px_-6px_rgba(0,82,204,0.5)] disabled:opacity-50 transition-all hover:bg-blue-700 active:scale-[0.98] cursor-pointer"
                     >
-                      {isOutsideCity ? 'Outside City Limit — Switch to Outstation' : 'Continue'}
+                      {isOutsideCity
+                        ? 'Outside City Limit — Switch to Outstation'
+                        : isInsideCityForOutstation
+                        ? 'Within City Route — Switch to Within City'
+                        : 'Continue'}
                     </button>
                   </>
                 );
