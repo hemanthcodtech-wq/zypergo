@@ -76,7 +76,7 @@ export default function AdminLayout() {
     { name: 'Payment Withdrawal Requests', path: '/withdrawal-requests', icon: <Banknote size={18} />, roles: ['SuperAdmin', 'OperationsAdmin', 'FinanceManager'] },
     { name: 'Finance & Pricing', path: '/finance', icon: <DollarSign size={18} />, roles: ['SuperAdmin', 'FinanceManager', 'Auditor'] },
     { name: 'Ledgers & Settlements', path: '/settlements', icon: <Banknote size={18} />, roles: ['SuperAdmin', 'FinanceManager', 'HubManager', 'Auditor'] },
-    { name: 'Reports', path: '/reports', icon: <FileText size={18} />, roles: ['SuperAdmin', 'OperationsAdmin', 'OperationsStaff', 'FinanceManager', 'HubManager', 'Auditor'] },
+    { name: 'Platform Bookings', path: '/reports', icon: <FileText size={18} />, roles: ['SuperAdmin', 'OperationsAdmin', 'OperationsStaff', 'FinanceManager', 'HubManager', 'Auditor'] },
     { name: 'Team Management', path: '/team', icon: <Users size={18} />, roles: ['SuperAdmin', 'OperationsAdmin'] },
     { name: 'Settings', path: '/settings', icon: <Settings size={18} />, roles: ['SuperAdmin'] }
   ];
