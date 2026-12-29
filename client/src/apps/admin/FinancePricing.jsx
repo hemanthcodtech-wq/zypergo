@@ -9,11 +9,7 @@ import api from '../../api';
 
 const TABS = [
   { id: 'vehicles', label: 'Vehicle Per-Km Pricing', icon: Truck },
-  { id: 'intercity-matrix', label: 'Intercity Rate Matrix', icon: Map },
-  { id: 'additional-services', label: 'Additional Services', icon: Package },
-  { id: 'rules', label: 'Pricing Rules', icon: Settings },
-  { id: 'simulator', label: 'Price Simulator', icon: Calculator },
-  { id: 'partner-costs', label: 'Partner Costs', icon: DollarSign }
+  { id: 'additional-services', label: 'Additional Services', icon: Package }
 ];
 
 export default function FinancePricing() {
