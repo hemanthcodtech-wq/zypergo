@@ -1827,6 +1827,9 @@ export default function BookingFlow() {
                 {/* Outstation Heavy Truck Mode Selector: Direct Point-to-Point vs Hub Relay */}
                 {formData.serviceType === 'Outstation' && ['Pickup 8ft', 'Pickup 9ft', '14ft', '17ft'].includes(selectedVehicle?.id) && (() => {
                   const activeMode = formData.outstationDeliveryMode || 'DIRECT_OUTSTATION';
+                  const handlingFee = Number(selectedVehicle?.helperFee) || 350;
+                  const directTotal = selectedPrice;
+                  const hubRelayTotal = selectedPrice + handlingFee;
                   return (
                     <div className="bg-white rounded-2xl border border-blue-200/80 p-3 shadow-2xs space-y-2">
                       <div className="flex items-center justify-between">
@@ -1844,8 +1847,11 @@ export default function BookingFlow() {
                               : 'bg-slate-50 border-slate-200 text-slate-600 hover:bg-slate-100'
                             }`}
                         >
-                          <p className="text-xs font-black">Direct Truck</p>
-                          <p className="text-[10px] font-medium opacity-80">No hub stops • Pickup to Drop</p>
+                          <div className="flex items-center justify-between gap-1">
+                            <p className="text-xs font-black">Direct Truck</p>
+                            <p className="text-xs font-black">₹{directTotal.toLocaleString('en-IN')}</p>
+                          </div>
+                          <p className="text-[10px] font-medium opacity-80 mt-0.5">No hub stops • Pickup to Drop</p>
                         </button>
                         <button
                           type="button"
@@ -1855,8 +1861,11 @@ export default function BookingFlow() {
                               : 'bg-slate-50 border-slate-200 text-slate-600 hover:bg-slate-100'
                             }`}
                         >
-                          <p className="text-xs font-black">Hub-to-Hub Relay</p>
-                          <p className="text-[10px] font-medium opacity-80">Drop at Hub • Linehaul cargo</p>
+                          <div className="flex items-center justify-between gap-1">
+                            <p className="text-xs font-black">Hub-to-Hub Relay</p>
+                            <p className="text-xs font-black">₹{hubRelayTotal.toLocaleString('en-IN')}</p>
+                          </div>
+                          <p className="text-[10px] font-medium opacity-80 mt-0.5">+₹{handlingFee} Hub Loading/Unloading</p>
                         </button>
                       </div>
                     </div>
@@ -2082,7 +2091,13 @@ export default function BookingFlow() {
                       {formData.helpersNeeded ? ` • ${formData.helperCount} Helper(s)` : ''}
                       {' • '}
                       <span className="font-black text-slate-900">
-                        ₹{(selectedPrice + (formData.helpersNeeded ? ((formData.helperWorkType === 'Both Load & Unload' ? 350 : 200) * (formData.helperCount || 1)) : 0)).toLocaleString('en-IN')}
+                        ₹{(
+                          selectedPrice +
+                          (formData.serviceType === 'Outstation' && ['Pickup 8ft', 'Pickup 9ft', '14ft', '17ft'].includes(selectedVehicle?.id) && formData.outstationDeliveryMode === 'HUB_RELAY'
+                            ? (Number(selectedVehicle?.helperFee) || 350)
+                            : 0) +
+                          (formData.helpersNeeded ? ((formData.helperWorkType === 'Both Load & Unload' ? 350 : 200) * (formData.helperCount || 1)) : 0)
+                        ).toLocaleString('en-IN')}
                       </span>
                     </p>
                   </div>
@@ -2590,7 +2605,10 @@ export default function BookingFlow() {
                   const calculatedHelperFee = formData.helpersNeeded ? (Number(formData.helperCount) || 1) * helperRate : 0;
                   const calculatedFragileFee = (formData.fragile && serviceFees.fragileEnabled) ? serviceFees.fragileFee : 0;
                   const calculatedPackagingFee = (formData.securePackaging && serviceFees.packagingEnabled) ? serviceFees.securePackagingFee : 0;
-                  const totalBookingAmount = estimatedFare + calculatedHelperFee + calculatedFragileFee + calculatedPackagingFee;
+                  const isHeavyOutstationHub = isOutstation && ['Pickup 8ft', 'Pickup 9ft', '14ft', '17ft'].includes(formData.vehicle) && formData.outstationDeliveryMode === 'HUB_RELAY';
+                  const selVehObj = availableVehicles.find((v) => v.id === formData.vehicle);
+                  const hubHandlingFee = isHeavyOutstationHub ? (Number(selVehObj?.helperFee) || 350) : 0;
+                  const totalBookingAmount = estimatedFare + hubHandlingFee + calculatedHelperFee + calculatedFragileFee + calculatedPackagingFee;
                   const displayDistKm = roadDistanceKm || calcDistanceKm(pickupCoords, dropCoords);
 
                   return (
@@ -2601,7 +2619,7 @@ export default function BookingFlow() {
                             ? 'bg-blue-100 text-[#0052CC]'
                             : (isOutstation ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-200 text-slate-700')
                           }`}>
-                          {isOutstation ? '🏢 Hub Relay Delivery' : '⚡ Intracity Express'}
+                          {isOutstation ? (formData.outstationDeliveryMode === 'DIRECT_OUTSTATION' ? '🚛 Direct Truck' : '🏢 Hub Relay Delivery') : '⚡ Intracity Express'}
                         </span>
                       </div>
 
@@ -2616,6 +2634,15 @@ export default function BookingFlow() {
                           <span className="font-medium">Vehicle ({formData.vehicle || 'Standard'}):</span>
                           <span className="font-bold text-slate-900">₹{estimatedFare}</span>
                         </div>
+
+                        {hubHandlingFee > 0 && (
+                          <div className="flex justify-between items-center text-blue-900 bg-blue-50/70 p-2 rounded-xl border border-blue-200/60">
+                            <span className="font-semibold text-[11px]">
+                              Hub Loading / Unloading Charge:
+                            </span>
+                            <span className="font-black text-blue-800">+₹{hubHandlingFee}</span>
+                          </div>
+                        )}
 
                         {formData.helpersNeeded && (
                           <div className="flex justify-between items-center text-amber-900 bg-amber-50/70 p-2 rounded-xl border border-amber-200/60">
@@ -2740,7 +2767,10 @@ export default function BookingFlow() {
                 const calculatedHelperFee = formData.helpersNeeded ? (Number(formData.helperCount) || 1) * helperRate : 0;
                 const calculatedFragileFee = (formData.fragile && serviceFees.fragileEnabled) ? serviceFees.fragileFee : 0;
                 const calculatedPackagingFee = (formData.securePackaging && serviceFees.packagingEnabled) ? serviceFees.securePackagingFee : 0;
-                const totalBookingAmount = estimatedFare + calculatedHelperFee + calculatedFragileFee + calculatedPackagingFee;
+                const isHeavyOutHubFooter = formData.serviceType === 'Outstation' && ['Pickup 8ft', 'Pickup 9ft', '14ft', '17ft'].includes(formData.vehicle) && formData.outstationDeliveryMode === 'HUB_RELAY';
+                const selVehFooter = availableVehicles.find((v) => v.id === formData.vehicle);
+                const hubHandlingFooter = isHeavyOutHubFooter ? (Number(selVehFooter?.helperFee) || 350) : 0;
+                const totalBookingAmount = estimatedFare + hubHandlingFooter + calculatedHelperFee + calculatedFragileFee + calculatedPackagingFee;
                 const walletDiscount = (useWallet && walletInfo.balance > 0)
                   ? Math.min(walletInfo.balance, walletInfo.maxPerOrder, totalBookingAmount)
                   : 0;
