@@ -71,7 +71,6 @@ export default function AdminLayout() {
     { name: 'User Management', path: '/users', icon: <Users size={18} />, roles: ['SuperAdmin', 'OperationsAdmin', 'OperationsStaff', 'SupportExecutive'] },
     { name: 'Hub Approval Requests', path: '/hub-approvals', icon: <Network size={18} />, badge: pendingCounts.hubApprovals, roles: ['SuperAdmin', 'OperationsAdmin'] },
     { name: 'Hub Management', path: '/hubs', icon: <Network size={18} />, roles: ['SuperAdmin', 'OperationsAdmin', 'HubManager'] },
-    { name: 'Dispatch & Routing', path: '/dispatch', icon: <Truck size={18} />, roles: ['SuperAdmin', 'OperationsAdmin', 'OperationsStaff', 'DispatchManager'] },
     { name: 'Captain Approval Requests', path: '/rider-approvals', icon: <Users size={18} />, badge: pendingCounts.riderApprovals, roles: ['SuperAdmin', 'OperationsAdmin', 'OperationsStaff'] },
     { name: 'Captain Management', path: '/rider-management', icon: <Users size={18} />, roles: ['SuperAdmin', 'OperationsAdmin', 'OperationsStaff', 'HubManager', 'DispatchManager'] },
     { name: 'Payment Withdrawal Requests', path: '/withdrawal-requests', icon: <Banknote size={18} />, roles: ['SuperAdmin', 'OperationsAdmin', 'FinanceManager'] },
