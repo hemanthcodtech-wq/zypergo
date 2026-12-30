@@ -596,13 +596,20 @@ export default function RiderHistory({ user }) {
                         B
                       </div>
                       <div className="flex-1 min-w-0">
-                        <div className="flex items-center justify-between">
+                        <div className="flex items-center justify-between gap-2 flex-wrap">
                           <p className="text-[10px] font-bold text-slate-400 uppercase">Drop Location</p>
-                          {ride.dropLocation?.phone && (
-                            <a href={`tel:${ride.dropLocation.phone}`} className="text-emerald-600 font-bold text-[10px] flex items-center gap-0.5">
-                              <Phone size={10} /> Call Receiver
-                            </a>
-                          )}
+                          <div className="flex items-center gap-2">
+                            {(ride.receiver?.phone || ride.dropLocation?.phone) && (
+                              <a href={`tel:${ride.receiver?.phone || ride.dropLocation?.phone}`} className="text-emerald-600 font-bold text-[10px] flex items-center gap-0.5">
+                                <Phone size={10} /> Call 1
+                              </a>
+                            )}
+                            {ride.receiver?.alternatePhone && (
+                              <a href={`tel:${ride.receiver.alternatePhone}`} className="text-blue-600 font-bold text-[10px] flex items-center gap-0.5">
+                                <Phone size={10} /> Call 2
+                              </a>
+                            )}
+                          </div>
                         </div>
                         <p className="font-bold text-slate-800 text-[11px] line-clamp-2 mt-0.5">
                           {ride.dropLocation?.address || 'Drop Address'}

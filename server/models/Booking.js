@@ -28,6 +28,7 @@ const bookingSchema = new mongoose.Schema({
   receiver: {
     name: { type: String, required: true },
     phone: { type: String, required: true },
+    alternatePhone: { type: String },
     email: { type: String }
   },
   packageDetails: {

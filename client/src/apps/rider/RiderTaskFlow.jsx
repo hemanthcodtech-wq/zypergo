@@ -400,7 +400,33 @@ export default function RiderTaskFlow({ activeJob, onCompleteJob }) {
                   {isHubDrop && activeJob.dropLocation?.address && (
                     <p className="text-[11px] font-semibold text-amber-700 mt-0.5">Final Dest (via Hub): {activeJob.dropLocation.address}</p>
                   )}
-                  <p className="text-slate-500 flex items-center gap-1 mt-1"><Phone size={14}/> {isHubDrop ? (sourceHubPhone || 'Hub Manager') : activeJob.receiver?.phone}</p>
+                  {isHubDrop ? (
+                    <p className="text-slate-500 flex items-center gap-1 mt-1"><Phone size={14}/> {sourceHubPhone || 'Hub Manager'}</p>
+                  ) : (
+                    <div className="mt-1.5 space-y-1.5">
+                      {activeJob.receiver?.name && (
+                        <p className="text-xs font-bold text-slate-600">Receiver: {activeJob.receiver.name}</p>
+                      )}
+                      <div className="flex flex-wrap gap-2">
+                        {activeJob.receiver?.phone && (
+                          <a
+                            href={`tel:${activeJob.receiver.phone}`}
+                            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-emerald-700 text-xs font-black transition-colors"
+                          >
+                            <Phone size={13} /> Call 1: {activeJob.receiver.phone}
+                          </a>
+                        )}
+                        {activeJob.receiver?.alternatePhone && (
+                          <a
+                            href={`tel:${activeJob.receiver.alternatePhone}`}
+                            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-blue-50 hover:bg-blue-100 border border-blue-200 text-[#0052CC] text-xs font-black transition-colors"
+                          >
+                            <Phone size={13} /> Call 2: {activeJob.receiver.alternatePhone}
+                          </a>
+                        )}
+                      </div>
+                    </div>
+                  )}
                   <p className="text-slate-500 flex items-center gap-1 mt-1 mb-2 text-xs font-bold"><CreditCard size={14}/> Pay Mode: {pf?.payment_mode || activeJob.payment?.mode}</p>
                   {pf && (pf.pickup_charge > 0 || pf.last_mile_charge > 0 || pf.shipment_charge > 0) && (
                     <div className="mb-3 p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs space-y-2">

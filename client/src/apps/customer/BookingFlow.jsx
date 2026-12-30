@@ -576,6 +576,7 @@ export default function BookingFlow() {
     dropAddress: '',
     receiverName: '',
     receiverPhone: '',
+    receiverAltPhone: '',
     weight: '',
     lengthCm: '',
     widthCm: '',
@@ -676,7 +677,7 @@ export default function BookingFlow() {
 
   const handleChange = (e) => {
     const { name, value, type, checked } = e.target;
-    const nextValue = name === 'receiverPhone' ? sanitizeDigits(value, 10) : value;
+    const nextValue = (name === 'receiverPhone' || name === 'receiverAltPhone') ? sanitizeDigits(value, 10) : value;
     setFormData(prev => ({
       ...prev,
       [name]: type === 'checkbox' ? checked : nextValue
@@ -892,7 +893,8 @@ export default function BookingFlow() {
         },
         receiver: {
           name: formData.receiverName,
-          phone: formData.receiverPhone
+          phone: formData.receiverPhone,
+          ...(formData.receiverAltPhone ? { alternatePhone: formData.receiverAltPhone } : {})
         },
         packageDetails: {
           category: formData.parcelType || 'General Parcel',
@@ -1552,7 +1554,7 @@ export default function BookingFlow() {
                     <span>Phonebook</span>
                   </button>
                 </div>
-                <div className="flex gap-4 mb-6">
+                <div className="flex gap-4 mb-3">
                   <div className="flex-1">
                     <input
                       type="text"
@@ -1580,6 +1582,26 @@ export default function BookingFlow() {
                       <p className="text-[10px] font-bold text-amber-600 mt-1">Enter 10 digits ({formData.receiverPhone.length}/10)</p>
                     )}
                   </div>
+                </div>
+                <div className="mb-6">
+                  <label className="block text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-1">
+                    Alternate Mobile Number (Optional)
+                  </label>
+                  <input
+                    type="tel"
+                    inputMode="numeric"
+                    pattern="[0-9]{10}"
+                    maxLength={10}
+                    name="receiverAltPhone"
+                    value={formData.receiverAltPhone}
+                    onChange={handleChange}
+                    onKeyDown={(e) => handleNumericKeyDown(e, formData.receiverAltPhone, 10)}
+                    placeholder="2nd Mobile Number (if 1st doesn't answer)"
+                    className="w-full border border-slate-200 rounded-xl px-4 py-3 shadow-sm bg-slate-50 font-bold text-sm outline-none focus:border-[#0052CC]"
+                  />
+                  {formData.receiverAltPhone.length > 0 && formData.receiverAltPhone.length < 10 && (
+                    <p className="text-[10px] font-bold text-amber-600 mt-1">Enter 10 digits ({formData.receiverAltPhone.length}/10)</p>
+                  )}
                 </div>
 
                 {/* Parcel Details */}
@@ -1774,7 +1796,7 @@ export default function BookingFlow() {
                         setFormData((prev) => ({ ...prev, vehicle: recommended.id }));
                         setStep(2);
                       }}
-                      disabled={isOutsideCity || isInsideCityForOutstation || !formData.dropAddress || !formData.receiverName || formData.receiverPhone.length !== 10 || !formData.weight || !formData.parcelType}
+                      disabled={isOutsideCity || isInsideCityForOutstation || !formData.dropAddress || !formData.receiverName || formData.receiverPhone.length !== 10 || (formData.receiverAltPhone.length > 0 && formData.receiverAltPhone.length !== 10) || !formData.weight || !formData.parcelType}
                       className="w-full bg-[#0052CC] text-white font-black py-4 rounded-xl shadow-[0_8px_20px_-6px_rgba(0,82,204,0.5)] disabled:opacity-50 transition-all hover:bg-blue-700 active:scale-[0.98] cursor-pointer"
                     >
                       {isOutsideCity
