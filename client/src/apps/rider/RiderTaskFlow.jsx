@@ -296,10 +296,18 @@ export default function RiderTaskFlow({ activeJob, onCompleteJob }) {
   );
   const isHubDrop = !isLastMileDelivery && (activeJob.deliveryMode === 'HUB_RELAY' || (activeJob.metadata?.deliveryType === 'Intercity Hub-and-Spoke' && !isSameRegion));
   const sHub = activeJob.metadata?.sourceHub;
-  const sourceHubLat = sHub?.address?.lat ?? sHub?.lat;
-  const sourceHubLng = sHub?.address?.lng ?? sHub?.lng;
+  const rawHubLat = sHub?.address?.lat ?? sHub?.lat;
+  const rawHubLng = sHub?.address?.lng ?? sHub?.lng;
+  const sourceHubLat = (rawHubLat !== undefined && rawHubLat !== null && !isNaN(Number(rawHubLat)) && Number(rawHubLat) !== 0) ? Number(rawHubLat) : null;
+  const sourceHubLng = (rawHubLng !== undefined && rawHubLng !== null && !isNaN(Number(rawHubLng)) && Number(rawHubLng) !== 0) ? Number(rawHubLng) : null;
   const sourceHubCity = sHub?.address?.city ?? sHub?.city;
-  const sourceHubAddr = sHub?.address?.line1 || sHub?.addressLine1 || sHub?.name || 'ZyperGo Hub';
+  const sourceHubAddr = [
+    sHub?.name,
+    sHub?.address?.line1 || sHub?.addressLine1,
+    sourceHubCity,
+    sHub?.address?.state,
+    sHub?.address?.pincode
+  ].filter(Boolean).join(', ') || 'ZyperGo Hub';
   const sourceHubPhone = sHub?.contactDetails?.phone ?? sHub?.managerPhone;
 
   // Hub Handoff QR + Manual Code (ONLY for Hub Drop orders, never for within-city direct deliveries)
@@ -755,18 +763,24 @@ export default function RiderTaskFlow({ activeJob, onCompleteJob }) {
                       address: isHubDrop ? sourceHubAddr : (activeJob.dropLocation?.address || ''),
                       orderId: activeJob._id,
                       orderNumber: activeJob.trackingId || activeJob._id?.slice(-6)?.toUpperCase(),
-                      customerName: activeJob.receiver?.name || activeJob.customerName || 'Customer',
+                      customerName: isHubDrop ? (sHub?.name || 'ZyperGo Source Hub') : (activeJob.receiver?.name || activeJob.customerName || 'Customer'),
                       status: 'In Transit'
                     });
                   }}
                   className="w-full bg-blue-600 hover:bg-blue-700 text-white font-black py-4 rounded-2xl text-sm sm:text-base flex justify-center items-center gap-2 mb-3 shadow-md transition-all active:scale-[0.98] cursor-pointer"
                 >
                   <Navigation size={18} />
-                  <span>START TO DELIVERY LOCATION</span>
+                  <span>{isHubDrop ? 'START TO NEAREST HUB' : 'START TO DELIVERY LOCATION'}</span>
                 </button>
 
                 <button 
-                  onClick={() => updateStatus('Out for Delivery')} 
+                  onClick={() => {
+                    if (isHubDrop) {
+                      setTaskStep(5);
+                    } else {
+                      updateStatus('Out for Delivery');
+                    }
+                  }} 
                   disabled={loading}
                   className="w-full bg-gradient-to-r from-[#0F172A] to-slate-800 text-white font-black py-4 rounded-2xl text-sm sm:text-base flex justify-center items-center gap-2 mb-4 shadow-[0_8px_20px_-6px_rgba(15,23,42,0.5)] hover:shadow-[0_12px_25px_-6px_rgba(15,23,42,0.6)] hover:-translate-y-0.5 transition-all disabled:opacity-50 cursor-pointer"
                 >
