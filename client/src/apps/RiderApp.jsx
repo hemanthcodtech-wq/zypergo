@@ -725,42 +725,7 @@ export default function RiderApp() {
         </div>
       )}
 
-      {/* 3. Rapido-Style Floating PiP Navigation Overlay Card */}
-      {floatingNavOrder && (
-        <FloatingPipNavigationCard
-          order={floatingNavOrder}
-          currentCoords={currentGpsCoords}
-          onArrived={(order) => {
-            if (order.id) {
-              api.post(`/rider/jobs/${order.id}/update-status`, {
-                status: 'Arrived at Pickup',
-                reason: 'Captain arrived at pickup location.',
-                userId: user?._id || user?.id
-              }).catch(() => {});
-              window.dispatchEvent(new CustomEvent('rider_pip_arrived', { detail: { orderId: order.id } }));
-            }
-          }}
-          onReached={(order) => {
-            setFloatingNavOrder(null);
-            navigate(location.pathname.startsWith('/rider') ? '/rider/history' : '/history', { state: { activeTab: 'ongoing' } });
-          }}
-          onClose={() => setFloatingNavOrder(null)}
-          onOpenMaps={(order) => {
-            openTurnByTurnNavigation({
-              lat: order.latitude,
-              lng: order.longitude,
-              address: order.address,
-              orderId: order.id,
-              orderNumber: order.orderNumber,
-              customerName: order.name,
-              status: order.status
-            });
-          }}
-          onCardPress={() => {
-            navigate(location.pathname.startsWith('/rider') ? '/rider/history' : '/history', { state: { activeTab: 'ongoing' } });
-          }}
-        />
-      )}
+      {/* Floating PiP Navigation Overlay Card removed per user preference */}
 
       {routesContent}
     </>

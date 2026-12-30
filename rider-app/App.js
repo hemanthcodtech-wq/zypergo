@@ -154,10 +154,8 @@ export default function App() {
   useEffect(() => {
     const subscription = AppState.addEventListener('change', async (nextAppState) => {
       if (nextAppState === 'background' || nextAppState === 'inactive') {
-        // Show native floating overlay card on top of Google Maps / Home screen if active delivery
-        if (activeDeliveryOrderRef.current) {
-          floatingOverlayService.show(activeDeliveryOrderRef.current);
-        }
+        // Floating overlay disabled per user preference — keep Google Maps / screen clean
+        floatingOverlayService.hide();
 
         if (gpsBackgroundRef.current) {
           try {
@@ -606,34 +604,8 @@ export default function App() {
           }
         };
 
-        // Check Native Android Overlay Permission (SYSTEM_ALERT_WINDOW) FIRST before opening Google Maps
-        let hasPerm = true;
-        try {
-          hasPerm = await floatingOverlayService.hasPermission();
-        } catch (e) {
-          hasPerm = true;
-        }
-
-        if (!hasPerm) {
-          Alert.alert(
-            'Allow "Display over other apps"',
-            'Please turn ON "Display over other apps" permission for ZyperGo Captain so the floating order bubble appears on top of Google Maps.\n\n(Note: On Android 13+, if toggle is greyed out: App Info ➔ ⋮ ➔ Allow restricted settings)',
-            [
-              {
-                text: 'Open Maps Anyway',
-                style: 'cancel',
-                onPress: launchGoogleMaps
-              },
-              {
-                text: 'Allow Now',
-                onPress: () => floatingOverlayService.requestPermission()
-              }
-            ]
-          );
-          return;
-        }
-
-        floatingOverlayService.show(orderPayload);
+        // Floating overlay & "Display over other apps" prompt disabled — launch Google Maps directly!
+        floatingOverlayService.hide();
         launchGoogleMaps();
         return;
       }
