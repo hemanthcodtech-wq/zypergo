@@ -529,6 +529,22 @@ exports.updateJobStatus = async (req, res) => {
           booking: updatedBooking
         });
       }
+
+      if (status === 'Arrived at Origin Hub') {
+        const originHubName = updatedBooking?.metadata?.sourceHub?.name || 'Origin Hub';
+        io.to(`track_${booking.trackingId}`).emit('hub_arrived', {
+          trackingId: booking.trackingId,
+          status: 'Arrived at Origin Hub',
+          title: '🏢 Parcel Arrived at Origin Hub!',
+          message: `Your parcel #${booking.trackingId} has reached the Origin Hub (${originHubName}).`,
+          booking: updatedBooking
+        });
+        io.to(`order_${booking._id}`).emit('order_status_update', {
+          trackingId: booking.trackingId,
+          status: 'Arrived at Origin Hub',
+          booking: updatedBooking
+        });
+      }
     } catch (sockErr) {
       console.warn('Socket broadcast error on updateJobStatus:', sockErr.message);
     }
@@ -541,6 +557,15 @@ exports.updateJobStatus = async (req, res) => {
       try {
         if (status === 'Picked Up') NotificationService.notifyPickedUp(booking, customerPhone, receiverPhone);
         if (status === 'In Transit') NotificationService.notifyInTransit(booking, receiverPhone);
+        if (status === 'Arrived at Origin Hub') {
+          const originHubName = booking?.metadata?.sourceHub?.name || 'Origin Hub';
+          const msg = `Your ZyperGo parcel (#${booking.trackingId}) has arrived at the Origin Hub (${originHubName}). It will be dispatched shortly to the destination hub.`;
+          NotificationService.sendSMS(customerPhone, msg);
+          NotificationService.sendWhatsApp(customerPhone, msg);
+          if (receiverPhone && receiverPhone !== customerPhone) {
+            NotificationService.sendWhatsApp(receiverPhone, msg);
+          }
+        }
         if (status === 'Delivered') NotificationService.notifyDelivered(booking, customerPhone, receiverPhone);
         if (status === 'Failed' || status === 'Cancelled') NotificationService.notifyException(booking, '7777777777');
       } catch (notifErr) {
@@ -624,6 +649,22 @@ exports.handleTranshipment = async (req, res) => {
           booking: updatedBooking
         });
       }
+
+      if (status === 'Arrived at Origin Hub') {
+        const originHubName = updatedBooking?.metadata?.sourceHub?.name || 'Origin Hub';
+        io.to(`track_${booking.trackingId}`).emit('hub_arrived', {
+          trackingId: booking.trackingId,
+          status: 'Arrived at Origin Hub',
+          title: '🏢 Parcel Arrived at Origin Hub!',
+          message: `Your parcel #${booking.trackingId} has reached the Origin Hub (${originHubName}).`,
+          booking: updatedBooking
+        });
+        io.to(`order_${booking._id}`).emit('order_status_update', {
+          trackingId: booking.trackingId,
+          status: 'Arrived at Origin Hub',
+          booking: updatedBooking
+        });
+      }
     } catch (sockErr) {
       console.warn('Socket broadcast error on updateJobStatus:', sockErr.message);
     }
@@ -698,6 +739,22 @@ exports.acceptHandover = async (req, res) => {
           status: 'Arrived at Pickup',
           title: '🔔 Captain is waiting for you!',
           message: 'Your ZyperGo Captain has arrived at your pickup location.',
+          booking: updatedBooking
+        });
+      }
+
+      if (status === 'Arrived at Origin Hub') {
+        const originHubName = updatedBooking?.metadata?.sourceHub?.name || 'Origin Hub';
+        io.to(`track_${booking.trackingId}`).emit('hub_arrived', {
+          trackingId: booking.trackingId,
+          status: 'Arrived at Origin Hub',
+          title: '🏢 Parcel Arrived at Origin Hub!',
+          message: `Your parcel #${booking.trackingId} has reached the Origin Hub (${originHubName}).`,
+          booking: updatedBooking
+        });
+        io.to(`order_${booking._id}`).emit('order_status_update', {
+          trackingId: booking.trackingId,
+          status: 'Arrived at Origin Hub',
           booking: updatedBooking
         });
       }

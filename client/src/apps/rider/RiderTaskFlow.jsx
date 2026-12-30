@@ -209,6 +209,7 @@ export default function RiderTaskFlow({ activeJob, onCompleteJob }) {
           // Progress task step based on standard flow
           if (status === 'Arrived at Pickup') setTaskStep(2);
           if (status === 'Picked Up') setTaskStep(4);
+          if (status === 'Arrived at Origin Hub') setTaskStep(5);
           if (status === 'Out for Delivery') setTaskStep(5);
           // Notify native Floating Overlay immediately so it stays 100% in sync
           try {
@@ -422,7 +423,7 @@ export default function RiderTaskFlow({ activeJob, onCompleteJob }) {
                   <p className="text-xs font-bold text-slate-400 uppercase">Pickup Location</p>
                   <p className="font-bold text-slate-800">{activeJob.pickupLocation?.address}</p>
                   <p className="text-slate-500 flex items-center gap-1 mt-1 mb-2"><Phone size={14}/> {activeJob.sender?.phone || 'Customer Phone'}</p>
-                  {taskStep <= 2 && (
+                  {taskStep < 2 && (
                     <button 
                       onClick={() => openTurnByTurnNavigation({
                         lat: activeJob.pickupLocation?.lat,
@@ -770,13 +771,13 @@ export default function RiderTaskFlow({ activeJob, onCompleteJob }) {
                   className="w-full bg-blue-600 hover:bg-blue-700 text-white font-black py-4 rounded-2xl text-sm sm:text-base flex justify-center items-center gap-2 mb-3 shadow-md transition-all active:scale-[0.98] cursor-pointer"
                 >
                   <Navigation size={18} />
-                  <span>{isHubDrop ? 'START TO NEAREST HUB' : 'START TO DELIVERY LOCATION'}</span>
+                  <span>{isHubDrop ? 'GO TO NEAREST HUB' : 'START TO DELIVERY LOCATION'}</span>
                 </button>
 
                 <button 
                   onClick={() => {
                     if (isHubDrop) {
-                      setTaskStep(5);
+                      updateStatus('Arrived at Origin Hub');
                     } else {
                       updateStatus('Out for Delivery');
                     }
@@ -785,7 +786,7 @@ export default function RiderTaskFlow({ activeJob, onCompleteJob }) {
                   className="w-full bg-gradient-to-r from-[#0F172A] to-slate-800 text-white font-black py-4 rounded-2xl text-sm sm:text-base flex justify-center items-center gap-2 mb-4 shadow-[0_8px_20px_-6px_rgba(15,23,42,0.5)] hover:shadow-[0_12px_25px_-6px_rgba(15,23,42,0.6)] hover:-translate-y-0.5 transition-all disabled:opacity-50 cursor-pointer"
                 >
                   {isHubDrop ? <QrCode size={18} /> : null}
-                  <span>{isHubDrop ? 'ARRIVED AT HUB — SHOW QR CODE' : 'REACHED DELIVERY LOCATION'}</span> <ArrowRight size={18}/>
+                  <span>{isHubDrop ? 'ARRIVED AT HUB' : 'REACHED DELIVERY LOCATION'}</span> <ArrowRight size={18}/>
                 </button>
                 
                 <button 
