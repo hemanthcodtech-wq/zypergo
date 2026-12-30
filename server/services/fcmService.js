@@ -37,20 +37,22 @@ async function sendOrderBuzzerNotification(tokens, order) {
     return { success: false, reason: 'No valid tokens' };
   }
 
-  const fareText = order.fare || order.totalFare || order.pricing?.totalPrice || order.estimatedFare || '50';
+  const fareText = order.fare || order.totalFare || order.pricing?.total || order.pricing?.totalPrice || order.estimatedFare || '50';
   const pickupText = order.pickupAddress || order.pickupLocation?.address || order.pickup?.address || 'Pickup location';
-  const dropText = order.deliveryAddress || order.deliveryLocation?.address || order.drop?.address || 'Drop location';
+  const dropText = order.deliveryAddress || order.dropLocation?.address || order.deliveryLocation?.address || order.drop?.address || 'Drop location';
+  const vehicleType = String(order.metadata?.vehicleType || order.vehicleType || '').trim();
   const orderId = String(order._id || order.id || order.bookingId || '');
 
   const payload = {
     tokens: validTokens,
     notification: {
-      title: '🚨 New Order Alert! (Tap to View)',
-      body: `₹${fareText} • ${pickupText.substring(0, 45)}...`
+      title: vehicleType ? `🚨 New ${vehicleType} Order! (Tap to View)` : '🚨 New Order Alert! (Tap to View)',
+      body: `₹${Math.round(Number(fareText) || 0)} • ${pickupText.substring(0, 45)}...`
     },
     data: {
       type: 'NEW_ORDER_ALERT',
       orderId,
+      vehicleType,
       fare: String(fareText),
       pickup: String(pickupText),
       drop: String(dropText),

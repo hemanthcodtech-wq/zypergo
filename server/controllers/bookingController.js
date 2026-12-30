@@ -412,38 +412,74 @@ exports.createBooking = async (req, res) => {
       console.error('Notification dispatch error:', notifErr.message);
     }
 
-    // Automatically Broadcast to nearby riders
+    // Automatically Broadcast to nearby riders (include vehicleType metadata so clients can filter cleanly)
     try {
       const socketService = require('../socket');
       const io = socketService.getIO();
-      // For simplicity in this demo, just emit to all in the available_riders room.
-      // In production, we'd do the distance calculation here or in a background job.
       io.to('available_riders').emit('new_booking_available', {
         bookingId: booking._id,
         pickupLocation: booking.pickupLocation,
         dropLocation: booking.dropLocation,
         packageDetails: booking.packageDetails,
-        pricing: booking.pricing
+        pricing: booking.pricing,
+        metadata: booking.metadata,
+        vehicleType: booking.metadata?.vehicleType || '',
+        deliveryMode: booking.deliveryMode
       });
-      console.log(`[Socket] Broadcasted new booking ${trackingId} to available riders.`);
+      console.log(`[Socket] Broadcasted new booking ${trackingId} (${booking.metadata?.vehicleType || 'N/A'}) to available riders.`);
     } catch (e) {
       console.log('[Socket] Not initialized or failed to broadcast.');
     }
 
-    // High-Priority FCM Push Notification with Buzzer Sound to all Captains
+    // High-Priority FCM Push Notification with Buzzer Sound ONLY to matching vehicle Captains
     try {
       const fcmService = require('../services/fcmService');
       const User = require('../models/User');
+
+      const normalizeVehicleBucket = (raw = '') => {
+        const s = String(raw || '').trim().toLowerCase();
+        if (!s) return '';
+        if (s.includes('bike') || s.includes('scooter') || s.includes('2-wheeler') || s.includes('2 wheeler') || s.includes('two wheeler') || s.includes('two-wheeler')) return '2w';
+        if (s.includes('3w') || s.includes('3 wheeler') || s.includes('3-wheeler') || s.includes('three wheeler') || s.includes('auto')) return '3w';
+        if (s.includes('tata ace') || s.includes('ace')) return 'tata_ace';
+        if (s.includes('8ft')) return 'pickup_8ft';
+        if (s.includes('9ft')) return 'pickup_9ft';
+        if (s.includes('14ft')) return 'truck_14ft';
+        if (s.includes('17ft')) return 'truck_17ft';
+        return s;
+      };
+
+      const bookingVehicleRaw = booking.metadata?.vehicleType || '';
+      const bookingVehicleBucket = normalizeVehicleBucket(bookingVehicleRaw);
+
       const activeCaptains = await User.find({
         role: 'Rider',
         isActive: true,
         fcmToken: { $exists: true, $ne: null }
-      }).select('fcmToken');
+      }).select('fcmToken riderDetails.vehicleType riderDetails.partnerMode riderDetails.localAndHubOnly');
 
-      const fcmTokens = activeCaptains.map(c => c.fcmToken).filter(Boolean);
+      const matchedCaptains = activeCaptains.filter((c) => {
+        const rd = c.riderDetails || {};
+        // Helper-only partners only receive alerts when helpers are requested
+        if (rd.partnerMode === 'Helper') {
+          return Boolean(booking.helpers?.needed);
+        }
+        // Respect "Local & Hub Trips Only" preference for long-distance Direct Outstation jobs
+        if (rd.localAndHubOnly && booking.deliveryMode === 'DIRECT_OUTSTATION') {
+          return false;
+        }
+        // Strict vehicle type matching so e.g. 14ft Truck orders never ring 2-Wheeler phones
+        const captainVehicleBucket = normalizeVehicleBucket(rd.vehicleType);
+        if (!bookingVehicleBucket || !captainVehicleBucket) return false;
+        return captainVehicleBucket === bookingVehicleBucket;
+      });
+
+      const fcmTokens = [...new Set(matchedCaptains.map(c => c.fcmToken).filter(Boolean))];
       if (fcmTokens.length > 0) {
         fcmService.sendOrderBuzzerNotification(fcmTokens, booking);
-        console.log(`[FCM] Dispatched order buzzer alert to ${fcmTokens.length} captain devices.`);
+        console.log(`[FCM] Dispatched ${bookingVehicleRaw} order buzzer alert to ${fcmTokens.length} matching captain device(s) (skipped ${activeCaptains.length - matchedCaptains.length} non-matching).`);
+      } else {
+        console.log(`[FCM] No matching ${bookingVehicleRaw} captain devices with FCM token found (checked ${activeCaptains.length} total).`);
       }
     } catch (fcmErr) {
       console.error('[FCM] Error dispatching FCM buzzer notification:', fcmErr.message);
