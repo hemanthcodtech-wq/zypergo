@@ -1122,8 +1122,12 @@ export default function RiderDashboard({ user, onLogout, onStatusChange }) {
                   </h3>
                 </div>
                 <div className="text-right">
-                  <span className="text-3xl font-black text-slate-900 drop-shadow-sm">₹{job.pricing?.total || job.estimatedPrice || 120}</span>
-                  <p className="text-[10px] text-slate-500 font-bold uppercase tracking-widest mt-1">Est. Payout</p>
+                  <span className="text-3xl font-black text-slate-900 drop-shadow-sm">
+                    ₹{job.pricing?.riderPayout || Math.round((job.pricing?.total || job.estimatedPrice || 120) * 0.80)}
+                  </span>
+                  <p className="text-[10px] text-slate-500 font-bold uppercase tracking-widest mt-1">
+                    {isHubDrop ? 'Hub Drop Payout' : 'Your Payout (80%)'}
+                  </p>
                 </div>
               </div>
 

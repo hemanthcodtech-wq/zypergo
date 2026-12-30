@@ -327,8 +327,12 @@ export default function RiderTaskFlow({ activeJob, onCompleteJob }) {
             Active Job
           </span>
           <div className="text-right">
-            <span className="text-2xl text-[#006D77] font-black tracking-tight">₹{Math.floor((activeJob.pricing?.total || 800) * 0.15)}</span>
-            <p className="text-[10px] text-slate-500 font-bold uppercase tracking-widest mt-0.5">Est. Payout</p>
+            <span className="text-2xl text-[#006D77] font-black tracking-tight">
+              ₹{activeJob.pricing?.riderPayout || Math.round((activeJob.pricing?.total || 800) * 0.80)}
+            </span>
+            <p className="text-[10px] text-slate-500 font-bold uppercase tracking-widest mt-0.5">
+              {isHubDrop ? 'Hub Drop Payout' : 'Your Payout'}
+            </p>
           </div>
         </div>
         <p className="text-[10px] text-slate-500 font-bold uppercase tracking-widest">ID: <span className="font-mono text-slate-700">{activeJob.trackingId}</span></p>

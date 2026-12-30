@@ -103,6 +103,7 @@ exports.createBooking = async (req, res) => {
 
     let sourceHubId = null;
     let destHubId = null;
+    let sourceHubDistKm = 0;
 
     if (deliveryMode === 'HUB_RELAY') {
       deliveryType = 'Intercity Hub-and-Spoke';
@@ -117,7 +118,7 @@ exports.createBooking = async (req, res) => {
           const a = Math.sin(dLat / 2) ** 2 + Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLon / 2) ** 2;
           return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
         };
-        const findNearest = (lat, lng) => {
+        const findNearestWithDist = (lat, lng) => {
           let best = hubs[0];
           let bestDist = Infinity;
           for (const h of hubs) {
@@ -127,14 +128,17 @@ exports.createBooking = async (req, res) => {
               best = h;
             }
           }
-          return best;
+          return { hub: best, distKm: Number.isFinite(bestDist) ? Number(bestDist.toFixed(1)) : 0 };
         };
         const pLat = Number(bookingData.pickupLocation?.lat);
         const pLng = Number(bookingData.pickupLocation?.lng);
         const dLat = Number(bookingData.dropLocation?.lat);
         const dLng = Number(bookingData.dropLocation?.lng);
-        sourceHubId = findNearest(isNaN(pLat) ? null : pLat, isNaN(pLng) ? null : pLng)?._id || hubs[0]._id;
-        destHubId = findNearest(isNaN(dLat) ? null : dLat, isNaN(dLng) ? null : dLng)?._id || (hubs.length > 1 ? hubs[1]._id : hubs[0]._id);
+        const nearestSource = findNearestWithDist(isNaN(pLat) ? null : pLat, isNaN(pLng) ? null : pLng);
+        const nearestDest = findNearestWithDist(isNaN(dLat) ? null : dLat, isNaN(dLng) ? null : dLng);
+        sourceHubId = nearestSource.hub?._id || hubs[0]._id;
+        sourceHubDistKm = nearestSource.distKm;
+        destHubId = nearestDest.hub?._id || (hubs.length > 1 ? hubs[1]._id : hubs[0]._id);
       }
     } else {
       deliveryType = 'Within City';
@@ -270,15 +274,36 @@ exports.createBooking = async (req, res) => {
     const calculatedTotal = Math.round(totalBeforeSpeed * speedModifier) + helperFee;
     const finalTotal = bookingData.pricing?.total ? Number(bookingData.pricing.total) : calculatedTotal;
 
+    // Single Admin Commission cut ALWAYS taken once from Total Customer Bill
+    const { ensureCommissionConfig } = require('../models/CommissionConfig');
+    const commCfg = await ensureCommissionConfig();
+    const adminPct = Number(commCfg?.riderCommissionPercent ?? 20);
+    const adminCommission = Math.round(finalTotal * (adminPct / 100));
+    const partnerPool = Math.max(0, finalTotal - adminCommission);
+
+    let computedRiderPayout = partnerPool; // Direct (Intracity / Outstation) gets full 80% Partner Pool
+    if (deliveryMode === 'HUB_RELAY') {
+      // Pickup Captain gets exact distance-based fare (Pickup -> Nearest Hub) with NO extra 20% cut
+      const firstMileExtraKm = Math.max(0, sourceHubDistKm - baseKm);
+      const firstMileFare = Math.round(baseCharge + (firstMileExtraKm * perKmRate));
+      computedRiderPayout = Math.min(partnerPool, firstMileFare);
+    }
+
     bookingData.pricing = {
       base: baseCharge,
       distance: distanceCharge,
       weight: weightCharge,
       volumetric: volumetricWeight,
       helperFee: helperFee,
-      riderPayout: Math.round(finalTotal * (deliveryMode === 'DIRECT_OUTSTATION' ? 0.80 : 0.70)),
+      riderPayout: computedRiderPayout,
       helperPayout: bookingData.helpers?.helperPayout || 0,
       total: finalTotal
+    };
+
+    bookingData.commissionSplit = {
+      ...(bookingData.commissionSplit || {}),
+      totalAdminCommission: adminCommission,
+      riderNet: computedRiderPayout
     };
 
     // Tracking & Confirmation Rules
