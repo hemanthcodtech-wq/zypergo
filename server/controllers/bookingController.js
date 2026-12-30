@@ -501,8 +501,34 @@ exports.createBooking = async (req, res) => {
 
       const fcmTokens = [...new Set(matchedCaptains.map(c => c.fcmToken).filter(Boolean))];
       if (fcmTokens.length > 0) {
+        // Immediate ring at t = 0s
         fcmService.sendOrderBuzzerNotification(fcmTokens, booking);
         console.log(`[FCM] Dispatched ${bookingVehicleRaw} order buzzer alert to ${fcmTokens.length} matching captain device(s) (skipped ${activeCaptains.length - matchedCaptains.length} non-matching).`);
+
+        // Continuous background buzzer loop: re-ring every 6s (up to 5 more times = 30s total)
+        // Automatically stops the instant ANY captain accepts or cancels the order
+        const bookingIdForLoop = booking._id;
+        let ringAttempt = 0;
+        const maxExtraRings = 5;
+        const repeatTimer = setInterval(async () => {
+          ringAttempt += 1;
+          try {
+            const latestBooking = await Booking.findById(bookingIdForLoop).select('status').lean();
+            if (!latestBooking || latestBooking.status !== 'Booking Confirmed') {
+              clearInterval(repeatTimer);
+              console.log(`[FCM] Stopped buzzer loop for ${bookingIdForLoop} (status: ${latestBooking?.status || 'deleted'}).`);
+              return;
+            }
+            await fcmService.sendOrderBuzzerNotification(fcmTokens, booking);
+            console.log(`[FCM] Repeat buzzer ring #${ringAttempt} sent for ${trackingId} (${bookingVehicleRaw}).`);
+          } catch (loopErr) {
+            console.warn('[FCM] Repeat buzzer check error:', loopErr.message);
+          }
+          if (ringAttempt >= maxExtraRings) {
+            clearInterval(repeatTimer);
+          }
+        }, 6000);
+        if (typeof repeatTimer.unref === 'function') repeatTimer.unref();
       } else {
         console.log(`[FCM] No matching ${bookingVehicleRaw} captain devices with FCM token found (checked ${activeCaptains.length} total).`);
       }

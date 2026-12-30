@@ -319,6 +319,19 @@ export default function RiderDashboard({ user, onLogout, onStatusChange }) {
     window.addEventListener('online', handleOnline);
     window.addEventListener('offline', handleOffline);
 
+    // Sync immediately when returning from background / tapping notification (0ms delay!)
+    const handleInstantSync = () => {
+      fetchJobs();
+    };
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === 'visible') {
+        fetchJobs();
+      }
+    };
+    window.__onSyncOrders = handleInstantSync;
+    window.addEventListener('zypergo_refresh_orders', handleInstantSync);
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+
     // Sync with 5-Second Real-Time GPS Polling Engine
     const handleGpsBroadcast = (e) => {
       if (e.detail?.lat && e.detail?.lng) {
@@ -383,6 +396,9 @@ export default function RiderDashboard({ user, onLogout, onStatusChange }) {
       window.removeEventListener('online', handleOnline);
       window.removeEventListener('offline', handleOffline);
       window.removeEventListener('zypergo_gps_update', handleGpsBroadcast);
+      window.removeEventListener('zypergo_refresh_orders', handleInstantSync);
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+      try { if (window.__onSyncOrders === handleInstantSync) delete window.__onSyncOrders; } catch (e) {}
     };
   }, [riderDetails.isOnline, riderDetails.isOnBreak]);
 

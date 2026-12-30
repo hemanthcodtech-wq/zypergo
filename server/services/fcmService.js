@@ -37,7 +37,7 @@ async function sendOrderBuzzerNotification(tokens, order) {
     return { success: false, reason: 'No valid tokens' };
   }
 
-  const fareText = order.fare || order.totalFare || order.pricing?.total || order.pricing?.totalPrice || order.estimatedFare || '50';
+  const fareText = order.pricing?.riderPayout || order.fare || order.totalFare || order.pricing?.total || order.estimatedFare || '50';
   const pickupText = order.pickupAddress || order.pickupLocation?.address || order.pickup?.address || 'Pickup location';
   const dropText = order.deliveryAddress || order.dropLocation?.address || order.deliveryLocation?.address || order.drop?.address || 'Drop location';
   const vehicleType = String(order.metadata?.vehicleType || order.vehicleType || '').trim();
@@ -47,7 +47,7 @@ async function sendOrderBuzzerNotification(tokens, order) {
     tokens: validTokens,
     notification: {
       title: vehicleType ? `🚨 New ${vehicleType} Order! (Tap to View)` : '🚨 New Order Alert! (Tap to View)',
-      body: `₹${Math.round(Number(fareText) || 0)} • ${pickupText.substring(0, 45)}...`
+      body: `Payout ₹${Math.round(Number(fareText) || 0)} • ${pickupText.substring(0, 45)}...`
     },
     data: {
       type: 'NEW_ORDER_ALERT',
@@ -68,6 +68,7 @@ async function sendOrderBuzzerNotification(tokens, order) {
         defaultSound: false,
         priority: 'max',
         visibility: 'public',
+        tag: `order_alert_${orderId}`,
         notificationCount: 1
       }
     }
