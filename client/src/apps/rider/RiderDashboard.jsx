@@ -701,18 +701,50 @@ export default function RiderDashboard({ user, onLogout, onStatusChange }) {
     }
   };
 
-  // State Machine Render Logic
+  // Compact Active Job Summary Card (tapping opens Orders -> Ongoing cleanly)
   const renderActiveJobState = () => {
     if (!activeJob) return null;
 
+    const isHubDrop =
+      activeJob.deliveryMode === 'HUB_RELAY' &&
+      !activeJob.metadata?.lastMileRequested &&
+      activeJob.status !== 'Out for Delivery';
+    const orderCode = activeJob.trackingId || `#${String(activeJob._id || '').slice(-6).toUpperCase()}`;
+    const payoutAmt = activeJob.pricing?.riderPayout || Math.round((activeJob.pricing?.total || activeJob.earnings || 0) * 0.80);
+    const dropLabel = isHubDrop
+      ? (activeJob.metadata?.sourceHub?.name || 'Nearest ZyperGo Hub')
+      : (activeJob.dropLocation?.address || 'Drop Location');
+
     return (
-      <RiderTaskFlow 
-        activeJob={activeJob} 
-        onCompleteJob={() => {
-          setActiveJob(null);
-          fetchJobs();
-        }} 
-      />
+      <button
+        type="button"
+        onClick={() => navigate(window.location.pathname.startsWith('/rider') ? '/rider/history' : '/history', { state: { activeTab: 'ongoing' } })}
+        className="w-full text-left bg-white rounded-2xl p-4 border border-slate-200 shadow-sm hover:border-[#006D77] hover:shadow-md transition-all active:scale-[0.99] cursor-pointer space-y-3"
+      >
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2 min-w-0">
+            <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-900 text-[10px] font-black uppercase tracking-wider shrink-0">
+              <span className="w-1.5 h-1.5 rounded-full bg-amber-500 animate-ping" />
+              Active Job
+            </span>
+            <span className="text-[11px] font-bold text-slate-500 truncate">{activeJob.status}</span>
+          </div>
+          <span className="text-sm font-black text-emerald-700 shrink-0">₹{payoutAmt}</span>
+        </div>
+
+        <div className="flex items-center justify-between gap-2 text-xs">
+          <div className="min-w-0">
+            <p className="font-mono font-black text-slate-900 text-xs">{orderCode}</p>
+            <p className="text-[11px] font-semibold text-slate-500 truncate mt-0.5">
+              {isHubDrop ? `Drop to Hub: ${dropLabel}` : dropLabel}
+            </p>
+          </div>
+          <span className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-slate-900 text-[#FFB703] text-[10px] font-black uppercase tracking-wider shrink-0">
+            <span>View Order</span>
+            <ArrowRight size={12} />
+          </span>
+        </div>
+      </button>
     );
   };
 
@@ -1033,7 +1065,7 @@ export default function RiderDashboard({ user, onLogout, onStatusChange }) {
         <div className="w-full flex-1 flex flex-col items-center justify-center relative z-10 px-4 py-2 overflow-hidden">
            
            {activeJob ? (
-             <div className="w-full max-w-lg h-full pb-20 overflow-y-auto">
+             <div className="w-full max-w-lg px-4 pt-3 pb-6">
                {renderActiveJobState()}
              </div>
            ) : (
