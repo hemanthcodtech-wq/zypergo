@@ -87,6 +87,8 @@ export async function openRazorpayCheckout({
       },
       notes: { purpose, ...notes },
       theme: { color: '#0052CC' },
+      remember_customer: false,
+      retry: { enabled: true, max_count: 3 },
       handler: async (response) => {
         try {
           const verifyRes = await api.post('/payments/verify', {

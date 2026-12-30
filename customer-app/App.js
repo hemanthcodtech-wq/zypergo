@@ -483,6 +483,7 @@ export default function App() {
           userAgent="Mozilla/5.0 (Linux; Android 14; Mobile) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Mobile Safari/537.36 ZyperGoCustomer/1.0"
           injectedJavaScriptBeforeContentLoaded={INJECTED_SUPPRESS_ALERTS}
           javaScriptEnabled={true}
+          javaScriptCanOpenWindowsAutomatically={true}
           domStorageEnabled={true}
           geolocationEnabled={true}
           allowFileAccess={true}
@@ -497,7 +498,8 @@ export default function App() {
           cacheMode="LOAD_DEFAULT"
           incognito={false}
           thirdPartyCookiesEnabled={true}
-          setSupportMultipleWindows={false}
+          sharedCookiesEnabled={true}
+          setSupportMultipleWindows={true}
           showsVerticalScrollIndicator={false}
           showsHorizontalScrollIndicator={false}
           overScrollMode="never"
