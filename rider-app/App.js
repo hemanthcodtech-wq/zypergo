@@ -300,17 +300,46 @@ export default function App() {
     }
   };
 
+  // Check for OTA Updates on launch & whenever returning to foreground (1-tap Update Now prompt)
+  const otaPromptedRef = useRef(false);
   useEffect(() => {
     if (__DEV__) return;
-    (async () => {
+    const checkOtaUpdate = async () => {
+      if (otaPromptedRef.current) return;
       try {
         const update = await Updates.checkForUpdateAsync();
         if (update.isAvailable) {
+          otaPromptedRef.current = true;
           await Updates.fetchUpdateAsync();
-          await Updates.reloadAsync();
+          Alert.alert(
+            'Update Available',
+            'A new version of ZyperGo Captain is ready! Tap "Update Now" to restart and apply the latest features & fixes.',
+            [
+              {
+                text: 'Later',
+                style: 'cancel',
+                onPress: () => { otaPromptedRef.current = false; }
+              },
+              {
+                text: 'Update Now',
+                onPress: () => {
+                  Updates.reloadAsync().catch(() => {});
+                }
+              }
+            ],
+            { cancelable: false }
+          );
         }
       } catch (e) {}
-    })();
+    };
+
+    checkOtaUpdate();
+    const appStateSub = AppState.addEventListener('change', (state) => {
+      if (state === 'active') {
+        checkOtaUpdate();
+      }
+    });
+    return () => appStateSub.remove();
   }, []);
 
   // 1. Splash screen animation with safety fallback timer (zero white screen)
