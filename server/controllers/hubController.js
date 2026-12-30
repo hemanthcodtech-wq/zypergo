@@ -37,9 +37,12 @@ exports.getDestinationHubs = async (req, res) => {
 // Public: Hub Manager Self-Onboarding Application (Pending Admin Approval)
 exports.onboardHub = async (req, res) => {
   try {
-    const { name, imageUrl, address, contactDetails, capacity } = req.body;
+    const { name, imageUrl, address, contactDetails, capacity, password } = req.body;
     if (!name?.trim() || !contactDetails?.managerName?.trim() || !contactDetails?.phone?.trim()) {
       return res.status(400).json({ success: false, error: 'Hub Name, Manager Name, and Mobile Number are required.' });
+    }
+    if (password !== undefined && String(password).length < 6) {
+      return res.status(400).json({ success: false, error: 'Password must be at least 6 characters.' });
     }
 
     const cleanPhone = String(contactDetails.phone).replace(/\D/g, '').slice(-10);
@@ -57,12 +60,14 @@ exports.onboardHub = async (req, res) => {
       return res.status(400).json({ success: false, error: 'A Hub Manager account with this phone or email already exists.' });
     }
 
-    const generatedPassword = `Hub-${Math.floor(100000 + Math.random() * 900000)}`;
+    const finalPassword = (password && String(password).length >= 6)
+      ? String(password)
+      : `Hub-${Math.floor(100000 + Math.random() * 900000)}`;
     const manager = new User({
       name: contactDetails.managerName.trim(),
       email: cleanEmail || undefined,
       phone: cleanPhone,
-      password: generatedPassword,
+      password: finalPassword,
       role: 'HubManager',
       isActive: false // Blocked until Admin approves
     });

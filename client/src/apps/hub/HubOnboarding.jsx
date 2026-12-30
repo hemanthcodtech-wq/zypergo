@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   ArrowLeft, Building2, Upload, Loader2, Navigation, Link2, MapPin,
-  User, Phone, Mail, CheckCircle2, Clock
+  User, Phone, Mail, CheckCircle2, Clock, Lock, Eye, EyeOff
 } from 'lucide-react';
 import api from '../../api';
 import { reverseGeocode as googleReverseGeocode } from '../../utils/locationService';
@@ -14,8 +14,12 @@ export default function HubOnboarding() {
     imageUrl: '',
     mapLink: '',
     address: { line1: '', city: '', state: '', pincode: '', lat: '', lng: '' },
-    contactDetails: { managerName: '', phone: '', email: '' }
+    contactDetails: { managerName: '', phone: '', email: '' },
+    password: '',
+    confirmPassword: ''
   });
+  const [showPassword, setShowPassword] = useState(false);
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [uploadingImage, setUploadingImage] = useState(false);
   const [locating, setLocating] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -155,13 +159,22 @@ export default function HubOnboarding() {
       setError('Please enter a valid 10-digit Manager Mobile Number.');
       return;
     }
+    if (!form.password || form.password.length < 6) {
+      setError('Please create a password with at least 6 characters.');
+      return;
+    }
+    if (form.password !== form.confirmPassword) {
+      setError('Passwords do not match. Please check Confirm Password.');
+      return;
+    }
     setSubmitting(true);
     try {
       const res = await api.post('/hub/onboard', {
         name: form.name,
         imageUrl: form.imageUrl,
         address: form.address,
-        contactDetails: { ...form.contactDetails, phone: cleanPhone }
+        contactDetails: { ...form.contactDetails, phone: cleanPhone },
+        password: form.password
       });
       if (res.data?.success) {
         setSubmitted(true);
@@ -387,6 +400,56 @@ export default function HubOnboarding() {
                   placeholder="email@example.com"
                   className="w-full px-3 py-2.5 border border-slate-200 rounded-xl font-semibold outline-none focus:border-[#006D77]"
                 />
+              </div>
+            </div>
+
+            <div className="pt-3 border-t border-slate-100 grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label className="block font-bold text-slate-600 uppercase tracking-wider mb-1">Create Password *</label>
+                <div className="relative">
+                  <Lock size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+                  <input
+                    type={showPassword ? 'text' : 'password'}
+                    required
+                    minLength={6}
+                    value={form.password}
+                    onChange={e => setForm(prev => ({ ...prev, password: e.target.value }))}
+                    placeholder="Min 6 characters"
+                    className="w-full pl-9 pr-9 py-2.5 border border-slate-200 rounded-xl font-semibold outline-none focus:border-[#006D77]"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword(p => !p)}
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 cursor-pointer"
+                  >
+                    {showPassword ? <EyeOff size={15} /> : <Eye size={15} />}
+                  </button>
+                </div>
+              </div>
+              <div>
+                <label className="block font-bold text-slate-600 uppercase tracking-wider mb-1">Confirm Password *</label>
+                <div className="relative">
+                  <Lock size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+                  <input
+                    type={showConfirmPassword ? 'text' : 'password'}
+                    required
+                    minLength={6}
+                    value={form.confirmPassword}
+                    onChange={e => setForm(prev => ({ ...prev, confirmPassword: e.target.value }))}
+                    placeholder="Re-enter password"
+                    className="w-full pl-9 pr-9 py-2.5 border border-slate-200 rounded-xl font-semibold outline-none focus:border-[#006D77]"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowConfirmPassword(p => !p)}
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 cursor-pointer"
+                  >
+                    {showConfirmPassword ? <EyeOff size={15} /> : <Eye size={15} />}
+                  </button>
+                </div>
+                {form.confirmPassword.length > 0 && form.password !== form.confirmPassword && (
+                  <p className="text-[10px] font-bold text-red-500 mt-1">Passwords do not match</p>
+                )}
               </div>
             </div>
 
