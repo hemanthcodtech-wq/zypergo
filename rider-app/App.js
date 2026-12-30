@@ -49,6 +49,7 @@ const STORAGE_KEY = '@zypergo_rider_url';
 export default function App() {
   const webViewRef = useRef(null);
   const [canGoBack, setCanGoBack] = useState(false);
+  const [webViewKey, setWebViewKey] = useState(0);
   const [currentUrl, setCurrentUrl] = useState(DEFAULT_URL);
   const [hasError, setHasError] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
@@ -707,6 +708,7 @@ export default function App() {
 
       <View style={styles.webViewContainer}>
         <WebView
+          key={webViewKey}
           ref={webViewRef}
           source={{ uri: currentUrl }}
           style={styles.webView}
@@ -725,10 +727,12 @@ export default function App() {
           mediaPlaybackRequiresUserAction={false}
           mixedContentMode="always"
           androidHardwareAccelerationDisabled={false}
+          androidLayerType="none"
           cacheEnabled={true}
-          cacheMode="LOAD_NO_CACHE"
+          cacheMode="LOAD_DEFAULT"
           incognito={false}
           thirdPartyCookiesEnabled={true}
+          sharedCookiesEnabled={true}
           setSupportMultipleWindows={false}
           showsVerticalScrollIndicator={false}
           showsHorizontalScrollIndicator={false}
@@ -781,10 +785,13 @@ export default function App() {
           }}
           onLoadEnd={handleWebViewLoadEnd}
           onRenderProcessGone={() => {
-            if (webViewRef.current) webViewRef.current.reload();
+            setHasError(false);
+            setWebViewKey((k) => k + 1);
+            return true;
           }}
           onContentProcessDidTerminate={() => {
-            if (webViewRef.current) webViewRef.current.reload();
+            setHasError(false);
+            setWebViewKey((k) => k + 1);
           }}
           onError={(syntheticEvent) => {
             const { nativeEvent } = syntheticEvent;
