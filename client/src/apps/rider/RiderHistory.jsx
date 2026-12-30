@@ -28,6 +28,7 @@ import { io } from 'socket.io-client';
 import api from '../../api';
 import { getImageUrl } from '../../utils/imageUrl';
 import { openTurnByTurnNavigation } from '../../utils/navigationHelper';
+import HubQrCode from '../../components/common/HubQrCode';
 
 export default function RiderHistory({ user }) {
   const navigate = useNavigate();
@@ -842,24 +843,48 @@ export default function RiderHistory({ user }) {
                       {/* Step C: Drop Stage -> Hub Relay vs Direct Drop */}
                       {isAtDropStage && (
                         <div className="space-y-2">
-                          <button 
-                            type="button"
-                            disabled={actionLoading}
-                            onClick={() => handleStartRideToDrop(ride)}
-                            className="w-full py-3 bg-blue-600 hover:bg-blue-500 text-white font-black text-xs uppercase tracking-wider rounded-xl flex items-center justify-center gap-2 shadow-md transition-all active:scale-[0.98] cursor-pointer"
-                          >
-                            <Navigation size={15} />
-                            <span>{isHubDrop ? 'GO TO NEAREST HUB (GOOGLE MAPS)' : 'START RIDE TO DROP (GOOGLE MAPS)'}</span>
-                            <ArrowRight size={14} />
-                          </button>
+                          {!(isHubDrop && ride.status === 'Arrived at Origin Hub') && (
+                            <button 
+                              type="button"
+                              disabled={actionLoading}
+                              onClick={() => handleStartRideToDrop(ride)}
+                              className="w-full py-3 bg-blue-600 hover:bg-blue-500 text-white font-black text-xs uppercase tracking-wider rounded-xl flex items-center justify-center gap-2 shadow-md transition-all active:scale-[0.98] cursor-pointer"
+                            >
+                              <Navigation size={15} />
+                              <span>{isHubDrop ? 'GO TO NEAREST HUB (GOOGLE MAPS)' : 'START RIDE TO DROP (GOOGLE MAPS)'}</span>
+                              <ArrowRight size={14} />
+                            </button>
+                          )}
 
                           {isHubDrop ? (
-                            ride.status === 'Arrived at Origin Hub' ? (
-                              <div className="w-full py-3 px-3 bg-amber-50 border border-amber-300 text-amber-900 font-black text-[11px] uppercase tracking-wider rounded-xl flex items-center justify-center gap-2 text-center">
-                                <CheckCircle2 size={15} className="text-amber-600 shrink-0" />
-                                <span>Arrived at {hubName} — Waiting for Hub Scan</span>
-                              </div>
-                            ) : (
+                            ride.status === 'Arrived at Origin Hub' ? (() => {
+                              const handoffCode = ride.hubHandoffCode || `HUB-${String(ride.trackingId || ride._id || '').slice(-6).toUpperCase()}`;
+                              const qrPayload = JSON.stringify({
+                                trackingId: ride.trackingId,
+                                bookingId: ride._id,
+                                handoffCode,
+                                type: 'ZYPERGO_HUB_HANDOFF'
+                              });
+                              return (
+                                <div className="w-full p-4 bg-teal-50/80 border-2 border-[#006D77]/30 rounded-2xl flex flex-col items-center text-center space-y-2.5">
+                                  <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-100 text-amber-900 text-[10px] font-black uppercase tracking-wider">
+                                    <CheckCircle2 size={13} className="text-amber-600 shrink-0" />
+                                    <span>Arrived at {hubName} — Waiting for Hub Scan</span>
+                                  </div>
+                                  <p className="text-[11px] font-medium text-slate-600">
+                                    Show this QR code to <span className="font-bold text-slate-800">{hubName}</span> staff to complete handoff:
+                                  </p>
+                                  <div className="p-2.5 bg-white rounded-2xl border border-slate-200 shadow-xs">
+                                    <HubQrCode value={qrPayload} size={180} />
+                                  </div>
+                                  <div className="bg-white border border-slate-200 rounded-xl px-4 py-1.5">
+                                    <p className="text-[9px] font-black text-slate-400 uppercase tracking-widest">Manual Handoff Code</p>
+                                    <p className="font-mono font-black text-sm text-[#006D77] tracking-wider">{handoffCode}</p>
+                                  </div>
+                                  <p className="text-[10px] font-mono font-bold text-slate-500">Order: {ride.trackingId}</p>
+                                </div>
+                              );
+                            })() : (
                               <button 
                                 type="button"
                                 disabled={actionLoading}
