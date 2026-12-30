@@ -713,72 +713,62 @@ export default function RiderProfile({ user: initialUser, onLogout, onStatusChan
     const cleanPhone = sanitizeDigits(editForm.phone, 10) || editForm.phone;
 
     try {
-      const updatedUser = {
-        ...user,
+      const res = await api.put('/users/profile', {
+        id: user._id || user.id,
         name: editForm.name,
         phone: cleanPhone,
         email: editForm.email,
-        riderDetails: {
-          ...(user.riderDetails || {}),
-          address: editForm.address,
-          ...(isHelper
-            ? {
-                partnerMode: 'Helper',
-                helperWorkType: editForm.helperWorkType || 'Load & Unload'
-              }
-            : {
-                vehicleType: resolvedVehicleType,
-                vehicleRegistration: resolvedVehicleNumber,
-                vehicleNumber: resolvedVehicleNumber,
-                vehicleImageUrl: editForm.vehicleImageUrl
-              }),
-          documents: {
-            ...(user.riderDetails?.documents || {}),
-            ...(user.photoUrl ? { profileImageUrl: user.photoUrl } : {}),
-            ...(!isHelper && editForm.vehicleImageUrl ? { vehiclePicUrl: editForm.vehicleImageUrl } : {})
+        address: editForm.address,
+        photoUrl: user.photoUrl,
+        ...(!isHelper
+          ? {
+              vehicleType: resolvedVehicleType,
+              vehicleNumber: resolvedVehicleNumber,
+              vehicleRegistration: resolvedVehicleNumber,
+              vehicleImageUrl: editForm.vehicleImageUrl
+            }
+          : {}),
+        riderDetails: isHelper
+          ? {
+              partnerMode: 'Helper',
+              helperWorkType: editForm.helperWorkType || 'Load & Unload',
+              address: editForm.address
+            }
+          : {
+              address: editForm.address,
+              vehicleType: resolvedVehicleType,
+              vehicleRegistration: resolvedVehicleNumber,
+              vehicleImageUrl: editForm.vehicleImageUrl
+            }
+      });
+
+      const serverUser = res?.data?.data;
+      const isPendingVehicle = Boolean(res?.data?.vehicleChangePending);
+
+      if (serverUser) {
+        const mergedUser = {
+          ...user,
+          ...serverUser,
+          riderDetails: {
+            ...(user.riderDetails || {}),
+            ...(serverUser.riderDetails || {})
           }
-        }
-      };
-
-      setUser(updatedUser);
-      localStorage.setItem('zypergo_user', JSON.stringify(updatedUser));
-
-      try {
-        await api.put('/users/profile', {
-          id: user._id || user.id,
-          name: editForm.name,
-          phone: cleanPhone,
-          email: editForm.email,
-          address: editForm.address,
-          photoUrl: user.photoUrl,
-          ...(!isHelper
-            ? {
-                vehicleType: resolvedVehicleType,
-                vehicleNumber: resolvedVehicleNumber,
-                vehicleRegistration: resolvedVehicleNumber,
-                vehicleImageUrl: editForm.vehicleImageUrl
-              }
-            : {}),
-          riderDetails: isHelper
-            ? {
-                partnerMode: 'Helper',
-                helperWorkType: editForm.helperWorkType || 'Load & Unload',
-                address: editForm.address
-              }
-            : {
-                address: editForm.address,
-                vehicleType: resolvedVehicleType,
-                vehicleRegistration: resolvedVehicleNumber,
-                vehicleImageUrl: editForm.vehicleImageUrl
-              }
-        });
-      } catch (e) {}
+        };
+        setUser(mergedUser);
+        localStorage.setItem('zypergo_user', JSON.stringify(mergedUser));
+      }
 
       setIsEditing(false);
-      setMessage(isHelper ? 'Helper profile updated successfully!' : 'Profile and vehicle details saved!');
-      setTimeout(() => setMessage(''), 3000);
+      if (isPendingVehicle) {
+        setMessage('Vehicle change request sent for Admin approval! Your current vehicle remains active until approved.');
+      } else {
+        setMessage(isHelper ? 'Helper profile updated successfully!' : 'Profile updated successfully!');
+      }
+      setTimeout(() => setMessage(''), 4500);
     } catch (err) {
       console.error('Failed to update rider profile:', err);
+      setMessage(err?.response?.data?.error || 'Failed to update profile.');
+      setTimeout(() => setMessage(''), 4000);
     } finally {
       setLoading(false);
     }
@@ -1524,6 +1514,26 @@ export default function RiderProfile({ user: initialUser, onLogout, onStatusChan
               </div>
             </div>
           </div>
+
+          {/* Pending / Rejected Vehicle Change Status Banner */}
+          {user?.riderDetails?.pendingVehicleChange?.status === 'Pending' && (
+            <div className="mt-3 p-2.5 rounded-xl bg-amber-50 border border-amber-300 text-amber-900 text-[11px] font-bold">
+              <p className="font-black uppercase tracking-wide text-[10px] text-amber-700">
+                Vehicle Change Pending Admin Approval
+              </p>
+              <p className="mt-0.5">
+                Requested: <span className="font-black">{user.riderDetails.pendingVehicleChange.vehicleType}</span>
+                {user.riderDetails.pendingVehicleChange.vehicleRegistration ? ` (${user.riderDetails.pendingVehicleChange.vehicleRegistration})` : ''}.
+                Your <span className="font-black">{currentVehicleType}</span> remains active until Admin approves.
+              </p>
+            </div>
+          )}
+          {user?.riderDetails?.pendingVehicleChange?.status === 'Rejected' && (
+            <div className="mt-3 p-2.5 rounded-xl bg-red-50 border border-red-200 text-red-700 text-[11px] font-bold">
+              <p className="font-black uppercase tracking-wide text-[10px]">Last Vehicle Change Rejected</p>
+              <p className="mt-0.5">{user.riderDetails.pendingVehicleChange.rejectionReason || 'Rejected by Admin.'} Active vehicle: {currentVehicleType}.</p>
+            </div>
+          )}
 
           {/* Hidden File Input for Direct Vehicle Photo Upload */}
           <input 

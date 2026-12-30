@@ -62,7 +62,38 @@ export default function RiderManagementPage({ defaultTab = 'Pending' }) {
     }
   };
 
-  const filteredRiders = riders.filter(r => r.riderDetails?.approvalStatus === activeTab && r.name.toLowerCase().includes(search.toLowerCase()));
+  const approveVehicleChange = async (id) => {
+    try {
+      const res = await api.put(`/admin/riders/${id}/vehicle-change/approve`);
+      if (res.data.success) {
+        setRiders(riders.map(r => r._id === id ? res.data.data : r));
+      }
+    } catch (err) {
+      alert(err.response?.data?.error || 'Failed to approve vehicle change');
+    }
+  };
+
+  const rejectVehicleChange = async (id) => {
+    const reason = window.prompt('Enter rejection reason for vehicle change (optional):', 'Vehicle documents not verified');
+    if (reason === null) return;
+    try {
+      const res = await api.put(`/admin/riders/${id}/vehicle-change/reject`, { reason });
+      if (res.data.success) {
+        setRiders(riders.map(r => r._id === id ? res.data.data : r));
+      }
+    } catch (err) {
+      alert(err.response?.data?.error || 'Failed to reject vehicle change');
+    }
+  };
+
+  const pendingVehicleCount = riders.filter(r => r.riderDetails?.pendingVehicleChange?.status === 'Pending').length;
+  const filteredRiders = riders.filter(r => {
+    const matchesSearch = (r.name || '').toLowerCase().includes(search.toLowerCase());
+    if (activeTab === 'VehicleChanges') {
+      return r.riderDetails?.pendingVehicleChange?.status === 'Pending' && matchesSearch;
+    }
+    return r.riderDetails?.approvalStatus === activeTab && matchesSearch;
+  });
 
   return (
     <div className="space-y-6 h-[calc(100vh-100px)] flex flex-col">
@@ -77,6 +108,12 @@ export default function RiderManagementPage({ defaultTab = 'Pending' }) {
         <div className="p-4 border-b border-slate-200 flex justify-between items-center bg-slate-50">
           <div className="flex space-x-4">
             <button onClick={() => setActiveTab('Pending')} className={`pb-2 px-2 font-bold text-sm border-b-2 transition cursor-pointer ${activeTab === 'Pending' ? 'border-[#006D77] text-[#006D77]' : 'border-transparent text-slate-500 hover:text-slate-800'}`}>Pending Approvals</button>
+            <button onClick={() => setActiveTab('VehicleChanges')} className={`pb-2 px-2 font-bold text-sm border-b-2 transition cursor-pointer flex items-center gap-1.5 ${activeTab === 'VehicleChanges' ? 'border-amber-500 text-amber-700' : 'border-transparent text-slate-500 hover:text-slate-800'}`}>
+              Vehicle Changes
+              {pendingVehicleCount > 0 && (
+                <span className="px-1.5 py-0.5 text-[10px] font-black rounded-full bg-amber-500 text-white">{pendingVehicleCount}</span>
+              )}
+            </button>
             <button onClick={() => setActiveTab('Approved')} className={`pb-2 px-2 font-bold text-sm border-b-2 transition cursor-pointer ${activeTab === 'Approved' ? 'border-[#006D77] text-[#006D77]' : 'border-transparent text-slate-500 hover:text-slate-800'}`}>Active Fleet</button>
             <button onClick={() => setActiveTab('Rejected')} className={`pb-2 px-2 font-bold text-sm border-b-2 transition cursor-pointer ${activeTab === 'Rejected' ? 'border-red-500 text-red-600' : 'border-transparent text-slate-500 hover:text-slate-800'}`}>Rejected</button>
           </div>
@@ -106,7 +143,38 @@ export default function RiderManagementPage({ defaultTab = 'Pending' }) {
                      </span>
                    </div>
                    
-                   {activeTab === 'Pending' ? (
+                   {activeTab === 'VehicleChanges' ? (
+                     <div className="mt-3 space-y-3">
+                       <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-xs space-y-1">
+                         <p className="font-black text-amber-800 uppercase text-[10px] tracking-wider">Requested Vehicle Change</p>
+                         <p className="font-bold text-slate-800">
+                           Current: <span className="text-slate-600">{rider.riderDetails?.vehicleType || 'N/A'}</span>
+                           {' → '}
+                           Requested: <span className="text-amber-700 font-black">{rider.riderDetails?.pendingVehicleChange?.vehicleType}</span>
+                         </p>
+                         {rider.riderDetails?.pendingVehicleChange?.vehicleRegistration && (
+                           <p className="text-[11px] font-bold text-slate-600">
+                             Reg No: <span className="font-mono uppercase text-slate-900">{rider.riderDetails.pendingVehicleChange.vehicleRegistration}</span>
+                           </p>
+                         )}
+                         {rider.riderDetails?.pendingVehicleChange?.vehicleImageUrl && (
+                           <img
+                             src={getImageUrl(rider.riderDetails.pendingVehicleChange.vehicleImageUrl)}
+                             alt="Requested Vehicle"
+                             className="mt-2 h-24 w-36 object-cover rounded-lg border border-amber-300"
+                           />
+                         )}
+                       </div>
+                       <div className="flex gap-2">
+                         <button onClick={(e) => { e.stopPropagation(); approveVehicleChange(rider._id); }} className="flex-1 bg-black hover:bg-slate-900 text-[#FFB703] font-black uppercase tracking-wider text-xs py-2.5 rounded-lg transition flex items-center justify-center gap-1.5 cursor-pointer">
+                           <CheckCircle2 size={15}/> Approve Change
+                         </button>
+                         <button onClick={(e) => { e.stopPropagation(); rejectVehicleChange(rider._id); }} className="flex-1 bg-red-50 hover:bg-red-100 text-red-600 border border-red-200 font-black uppercase tracking-wider text-xs py-2.5 rounded-lg transition flex items-center justify-center gap-1.5 cursor-pointer">
+                           <XCircle size={15}/> Reject
+                         </button>
+                       </div>
+                     </div>
+                   ) : activeTab === 'Pending' ? (
                      <div className="mt-4 pt-4 border-t border-slate-100 flex gap-2">
                        <button onClick={(e) => { e.stopPropagation(); approveRider(rider._id); }} className="flex-1 bg-black hover:bg-slate-900 text-[#FFB703] font-black uppercase tracking-wider text-xs py-2.5 rounded-lg transition flex items-center justify-center gap-1.5 cursor-pointer">
                          <CheckCircle2 size={15}/> Approve

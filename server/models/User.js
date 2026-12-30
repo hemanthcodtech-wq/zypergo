@@ -88,6 +88,18 @@ const userSchema = new mongoose.Schema({
       default: 'Pending'
     },
     rejectionReason: String,
+    pendingVehicleChange: {
+      vehicleType: String,
+      vehicleRegistration: String,
+      vehicleImageUrl: String,
+      status: {
+        type: String,
+        enum: ['Pending', 'Approved', 'Rejected'],
+        default: 'Pending'
+      },
+      requestedAt: Date,
+      rejectionReason: String
+    },
     localAndHubOnly: {
       type: Boolean,
       default: false

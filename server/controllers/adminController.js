@@ -424,6 +424,65 @@ exports.rejectRider = async (req, res) => {
   }
 };
 
+exports.approveVehicleChange = async (req, res) => {
+  try {
+    const { id } = req.params;
+    const user = await User.findById(id);
+    if (!user || user.role !== 'Rider') {
+      return res.status(404).json({ success: false, error: 'Rider not found' });
+    }
+    const pending = user.riderDetails?.pendingVehicleChange;
+    if (!pending || pending.status !== 'Pending') {
+      return res.status(400).json({ success: false, error: 'No pending vehicle change request found.' });
+    }
+
+    if (pending.vehicleType) user.riderDetails.vehicleType = pending.vehicleType;
+    if (pending.vehicleRegistration !== undefined) {
+      user.riderDetails.vehicleRegistration = pending.vehicleRegistration;
+      user.riderDetails.vehicleNumber = pending.vehicleRegistration;
+    }
+    if (pending.vehicleImageUrl) {
+      user.vehicleImageUrl = pending.vehicleImageUrl;
+      user.riderDetails.vehicleImageUrl = pending.vehicleImageUrl;
+      if (!user.riderDetails.documents) user.riderDetails.documents = {};
+      user.riderDetails.documents.vehiclePicUrl = pending.vehicleImageUrl;
+    }
+
+    user.riderDetails.pendingVehicleChange = undefined;
+    user.markModified('riderDetails');
+    await user.save();
+
+    res.status(200).json({ success: true, message: 'Vehicle change approved!', data: user });
+  } catch (error) {
+    console.error('Error approving vehicle change:', error);
+    res.status(500).json({ success: false, error: 'Failed to approve vehicle change' });
+  }
+};
+
+exports.rejectVehicleChange = async (req, res) => {
+  try {
+    const { id } = req.params;
+    const { reason } = req.body || {};
+    const user = await User.findById(id);
+    if (!user || user.role !== 'Rider') {
+      return res.status(404).json({ success: false, error: 'Rider not found' });
+    }
+    if (!user.riderDetails?.pendingVehicleChange) {
+      return res.status(400).json({ success: false, error: 'No pending vehicle change request found.' });
+    }
+
+    user.riderDetails.pendingVehicleChange.status = 'Rejected';
+    user.riderDetails.pendingVehicleChange.rejectionReason = reason || 'Vehicle change request rejected by Admin.';
+    user.markModified('riderDetails');
+    await user.save();
+
+    res.status(200).json({ success: true, message: 'Vehicle change rejected.', data: user });
+  } catch (error) {
+    console.error('Error rejecting vehicle change:', error);
+    res.status(500).json({ success: false, error: 'Failed to reject vehicle change' });
+  }
+};
+
 exports.getRiders = async (req, res) => {
   try {
     const riders = await User.find({ role: 'Rider' }).select('-password').sort({ createdAt: -1 });
@@ -668,15 +727,18 @@ exports.rejectWithdrawalRequest = async (req, res) => {
 
 exports.getPendingApprovalCounts = async (req, res) => {
   try {
-    const [hubApprovals, riderApprovals] = await Promise.all([
+    const [hubApprovals, riderApprovals, vehicleChangeApprovals] = await Promise.all([
       Hub.countDocuments({ approvalStatus: 'Pending' }),
-      User.countDocuments({ role: 'Rider', 'riderDetails.approvalStatus': 'Pending' })
+      User.countDocuments({ role: 'Rider', 'riderDetails.approvalStatus': 'Pending' }),
+      User.countDocuments({ role: 'Rider', 'riderDetails.pendingVehicleChange.status': 'Pending' })
     ]);
     res.status(200).json({
       success: true,
       data: {
         hubApprovals,
-        riderApprovals
+        riderApprovals: riderApprovals + vehicleChangeApprovals,
+        newRiderApprovals: riderApprovals,
+        vehicleChangeApprovals
       }
     });
   } catch (error) {
