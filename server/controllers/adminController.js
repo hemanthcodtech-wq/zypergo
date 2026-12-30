@@ -427,7 +427,7 @@ exports.rejectRider = async (req, res) => {
 exports.approveVehicleChange = async (req, res) => {
   try {
     const { id } = req.params;
-    const user = await User.findById(id);
+    const user = await User.findById(id).lean();
     if (!user || user.role !== 'Rider') {
       return res.status(404).json({ success: false, error: 'Rider not found' });
     }
@@ -436,23 +436,30 @@ exports.approveVehicleChange = async (req, res) => {
       return res.status(400).json({ success: false, error: 'No pending vehicle change request found.' });
     }
 
-    if (pending.vehicleType) user.riderDetails.vehicleType = pending.vehicleType;
-    if (pending.vehicleRegistration !== undefined) {
-      user.riderDetails.vehicleRegistration = pending.vehicleRegistration;
-      user.riderDetails.vehicleNumber = pending.vehicleRegistration;
+    const setFields = {};
+    if (pending.vehicleType) {
+      setFields['riderDetails.vehicleType'] = pending.vehicleType;
+    }
+    if (pending.vehicleRegistration !== undefined && pending.vehicleRegistration !== '') {
+      setFields['riderDetails.vehicleRegistration'] = pending.vehicleRegistration;
+      setFields['riderDetails.vehicleNumber'] = pending.vehicleRegistration;
     }
     if (pending.vehicleImageUrl) {
-      user.vehicleImageUrl = pending.vehicleImageUrl;
-      user.riderDetails.vehicleImageUrl = pending.vehicleImageUrl;
-      if (!user.riderDetails.documents) user.riderDetails.documents = {};
-      user.riderDetails.documents.vehiclePicUrl = pending.vehicleImageUrl;
+      setFields['vehicleImageUrl'] = pending.vehicleImageUrl;
+      setFields['riderDetails.vehicleImageUrl'] = pending.vehicleImageUrl;
+      setFields['riderDetails.documents.vehiclePicUrl'] = pending.vehicleImageUrl;
     }
 
-    user.riderDetails.pendingVehicleChange = undefined;
-    user.markModified('riderDetails');
-    await user.save();
+    const updated = await User.findByIdAndUpdate(
+      id,
+      {
+        $set: setFields,
+        $unset: { 'riderDetails.pendingVehicleChange': '' }
+      },
+      { returnDocument: 'after' }
+    ).select('-password');
 
-    res.status(200).json({ success: true, message: 'Vehicle change approved!', data: user });
+    res.status(200).json({ success: true, message: 'Vehicle change approved!', data: updated });
   } catch (error) {
     console.error('Error approving vehicle change:', error);
     res.status(500).json({ success: false, error: 'Failed to approve vehicle change' });
@@ -463,7 +470,7 @@ exports.rejectVehicleChange = async (req, res) => {
   try {
     const { id } = req.params;
     const { reason } = req.body || {};
-    const user = await User.findById(id);
+    const user = await User.findById(id).lean();
     if (!user || user.role !== 'Rider') {
       return res.status(404).json({ success: false, error: 'Rider not found' });
     }
@@ -471,12 +478,18 @@ exports.rejectVehicleChange = async (req, res) => {
       return res.status(400).json({ success: false, error: 'No pending vehicle change request found.' });
     }
 
-    user.riderDetails.pendingVehicleChange.status = 'Rejected';
-    user.riderDetails.pendingVehicleChange.rejectionReason = reason || 'Vehicle change request rejected by Admin.';
-    user.markModified('riderDetails');
-    await user.save();
+    const updated = await User.findByIdAndUpdate(
+      id,
+      {
+        $set: {
+          'riderDetails.pendingVehicleChange.status': 'Rejected',
+          'riderDetails.pendingVehicleChange.rejectionReason': reason || 'Vehicle change request rejected by Admin.'
+        }
+      },
+      { returnDocument: 'after' }
+    ).select('-password');
 
-    res.status(200).json({ success: true, message: 'Vehicle change rejected.', data: user });
+    res.status(200).json({ success: true, message: 'Vehicle change rejected.', data: updated });
   } catch (error) {
     console.error('Error rejecting vehicle change:', error);
     res.status(500).json({ success: false, error: 'Failed to reject vehicle change' });

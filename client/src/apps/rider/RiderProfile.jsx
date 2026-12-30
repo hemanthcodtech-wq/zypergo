@@ -751,7 +751,8 @@ export default function RiderProfile({ user: initialUser, onLogout, onStatusChan
           ...serverUser,
           riderDetails: {
             ...(user.riderDetails || {}),
-            ...(serverUser.riderDetails || {})
+            ...(serverUser.riderDetails || {}),
+            pendingVehicleChange: serverUser.riderDetails?.pendingVehicleChange || null
           }
         };
         setUser(mergedUser);

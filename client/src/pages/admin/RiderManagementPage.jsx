@@ -66,7 +66,8 @@ export default function RiderManagementPage({ defaultTab = 'Pending' }) {
     try {
       const res = await api.put(`/admin/riders/${id}/vehicle-change/approve`);
       if (res.data.success) {
-        setRiders(riders.map(r => r._id === id ? res.data.data : r));
+        setRiders(prev => prev.map(r => r._id === id ? res.data.data : r));
+        fetchRiders();
       }
     } catch (err) {
       alert(err.response?.data?.error || 'Failed to approve vehicle change');
@@ -79,7 +80,8 @@ export default function RiderManagementPage({ defaultTab = 'Pending' }) {
     try {
       const res = await api.put(`/admin/riders/${id}/vehicle-change/reject`, { reason });
       if (res.data.success) {
-        setRiders(riders.map(r => r._id === id ? res.data.data : r));
+        setRiders(prev => prev.map(r => r._id === id ? res.data.data : r));
+        fetchRiders();
       }
     } catch (err) {
       alert(err.response?.data?.error || 'Failed to reject vehicle change');
