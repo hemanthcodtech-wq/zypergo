@@ -5,6 +5,7 @@ const riderController = require('../controllers/riderController');
 router.get('/nearby', riderController.getNearbyCaptains);
 router.get('/jobs', riderController.getAvailableJobs);
 router.get('/scheduled-jobs', riderController.getScheduledJobs);
+router.get('/jobs/:id', riderController.getJobById);
 router.post('/jobs/:id/reserve-scheduled', riderController.reserveScheduledJob);
 router.post('/jobs/:id/accept', riderController.acceptJob);
 router.post('/jobs/:id/update-status', riderController.updateJobStatus);

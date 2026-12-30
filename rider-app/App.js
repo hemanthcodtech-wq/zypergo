@@ -610,6 +610,15 @@ export default function App() {
         }
         return;
       }
+      if (data?.type === 'ORDER_STATUS_SYNC') {
+        if (activeDeliveryOrderRef.current && (!data.orderId || String(activeDeliveryOrderRef.current.orderId) === String(data.orderId))) {
+          activeDeliveryOrderRef.current = {
+            ...activeDeliveryOrderRef.current,
+            status: data.status || activeDeliveryOrderRef.current.status
+          };
+        }
+        return;
+      }
       if (data?.type === 'ORDER_COMPLETED' || data?.type === 'DELIVERY_COMPLETED') {
         activeDeliveryOrderRef.current = null;
         floatingOverlayService.hide();

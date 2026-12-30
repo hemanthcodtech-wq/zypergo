@@ -1076,6 +1076,20 @@ exports.getNearbyCaptains = async (req, res) => {
   }
 };
 
+exports.getJobById = async (req, res) => {
+  try {
+    const job = await Booking.findById(req.params.id)
+      .populate('metadata.sourceHub', 'name address contactDetails phone managerPhone')
+      .populate('metadata.destinationHub', 'name address contactDetails phone managerPhone');
+    if (!job) {
+      return res.status(404).json({ success: false, error: 'Job not found' });
+    }
+    res.status(200).json({ success: true, data: job });
+  } catch (error) {
+    res.status(500).json({ success: false, error: 'Failed to fetch job' });
+  }
+};
+
 exports.updateFcmToken = async (req, res) => {
   try {
     const { userId, fcmToken } = req.body;

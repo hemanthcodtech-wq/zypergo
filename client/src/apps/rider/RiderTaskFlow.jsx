@@ -38,6 +38,37 @@ export default function RiderTaskFlow({ activeJob, onCompleteJob }) {
 
   const pf = paymentFlowState || activeJob?.paymentFlow;
 
+  // Sync taskStep whenever activeJob.status updates from parent (e.g. after returning from Floating Overlay)
+  useEffect(() => {
+    const st = activeJob?.status;
+    if (!st) return;
+    if (st === 'Arrived at Pickup') setTaskStep((prev) => (prev < 2 ? 2 : prev));
+    else if (['Picked Up', 'In Transit'].includes(st)) setTaskStep((prev) => (prev < 4 ? 4 : prev));
+    else if (st === 'Out for Delivery') setTaskStep((prev) => (prev < 5 ? 5 : prev));
+  }, [activeJob?.status]);
+
+  // Listen for foreground sync event dispatched by native Floating Overlay / App.js
+  useEffect(() => {
+    if (!activeJob?._id) return;
+    const syncJobStatus = async () => {
+      try {
+        const res = await api.get(`/rider/jobs/${activeJob._id}`);
+        const latest = res?.data?.data || res?.data;
+        const st = latest?.status;
+        if (!st) return;
+        if (latest?.paymentFlow) setPaymentFlowState(latest.paymentFlow);
+        if (st === 'Arrived at Pickup') setTaskStep((prev) => (prev < 2 ? 2 : prev));
+        else if (['Picked Up', 'In Transit'].includes(st)) setTaskStep((prev) => (prev < 4 ? 4 : prev));
+        else if (st === 'Out for Delivery') setTaskStep((prev) => (prev < 5 ? 5 : prev));
+        else if (st === 'Delivered' || st === 'Cancelled') {
+          if (onCompleteJob) onCompleteJob();
+        }
+      } catch (e) {}
+    };
+    window.addEventListener('zypergo_refresh_orders', syncJobStatus);
+    return () => window.removeEventListener('zypergo_refresh_orders', syncJobStatus);
+  }, [activeJob?._id, onCompleteJob]);
+
   const handleOpenQrModal = async (stage) => {
     if (qrLoading || !activeJob?._id) return;
     setQrLoading(true);
@@ -179,6 +210,16 @@ export default function RiderTaskFlow({ activeJob, onCompleteJob }) {
           if (status === 'Arrived at Pickup') setTaskStep(2);
           if (status === 'Picked Up') setTaskStep(4);
           if (status === 'Out for Delivery') setTaskStep(5);
+          // Notify native Floating Overlay immediately so it stays 100% in sync
+          try {
+            if (window.ReactNativeWebView && typeof window.ReactNativeWebView.postMessage === 'function') {
+              window.ReactNativeWebView.postMessage(JSON.stringify({
+                type: 'ORDER_STATUS_SYNC',
+                orderId: activeJob?._id,
+                status
+              }));
+            }
+          } catch (e) {}
           setOtp(''); // reset OTP for drop
           setCash(''); // reset cash
           setShowExceptionModal(false);
