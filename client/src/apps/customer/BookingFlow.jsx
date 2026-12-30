@@ -1351,7 +1351,12 @@ export default function BookingFlow() {
 
                 <button
                   type="button"
-                  onClick={() => { setFormData(prev => ({ ...prev, serviceType: 'Outstation', pickupMode: 'scheduled', pickupDate: 'Tomorrow', pickupTimeSlot: '09:00 AM - 12:00 PM' })); setStep(1); }}
+                  onClick={() => {
+                    const nowLocal = new Date();
+                    const todayFormatted = nowLocal.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+                    setFormData(prev => ({ ...prev, serviceType: 'Outstation', pickupMode: 'scheduled', pickupDate: todayFormatted, pickupTimeSlot: '09:00 AM - 12:00 PM' }));
+                    setStep(1);
+                  }}
                   className="w-full bg-white border border-slate-200/80 hover:border-green-200 hover:shadow-md rounded-2xl p-3.5 flex items-center justify-between transition-all group active:scale-[0.98] cursor-pointer"
                 >
                   <div className="flex items-center gap-4">
@@ -2343,8 +2348,10 @@ export default function BookingFlow() {
                         </div>
                         <input
                           type="date"
-                          min={new Date().toISOString().split('T')[0]}
-                          defaultValue={new Date().toISOString().split('T')[0]}
+                          min={(() => {
+                            const n = new Date();
+                            return `${n.getFullYear()}-${String(n.getMonth() + 1).padStart(2, '0')}-${String(n.getDate()).padStart(2, '0')}`;
+                          })()}
                           onChange={(e) => {
                             if (e.target.value) {
                               const d = new Date(e.target.value + 'T00:00:00');
