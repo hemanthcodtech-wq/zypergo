@@ -1711,13 +1711,15 @@ export default function BookingFlow() {
                     checked={formData.securePackaging}
                     onChange={handleChange}
                   />
-                  <ToggleRow
-                    icon={<FileText size={18} className="text-emerald-500" />}
-                    label="Cash on Delivery"
-                    name="cashOnDelivery"
-                    checked={formData.cashOnDelivery}
-                    onChange={handleChange}
-                  />
+                  {formData.serviceType !== 'Outstation' && (
+                    <ToggleRow
+                      icon={<FileText size={18} className="text-emerald-500" />}
+                      label="Cash on Delivery"
+                      name="cashOnDelivery"
+                      checked={formData.cashOnDelivery}
+                      onChange={handleChange}
+                    />
+                  )}
                 </div>
 
               </div>
