@@ -218,41 +218,10 @@ export default function RiderManagementPage({ defaultTab = 'Pending' }) {
                 </div>
               </div>
 
-              {/* Section 3: Bank Details */}
+              {/* Section 3: Attached Proofs (Images) */}
               <div className="mb-10">
                 <h3 className="text-sm font-black text-slate-900 uppercase tracking-widest border-b border-slate-800 pb-1 mb-4 flex items-center gap-2">
-                  <ShieldCheck size={16} /> Section B: Bank Details
-                </h3>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
-                  <div className="border-b border-dashed border-slate-300 pb-1">
-                    <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Account Holder Name</span>
-                    <p className="text-sm font-bold font-sans">{selectedRider.riderDetails?.bankDetails?.accountHolderName || selectedRider.name || 'Not Provided'}</p>
-                  </div>
-                  <div className="border-b border-dashed border-slate-300 pb-1">
-                    <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Bank Name</span>
-                    <p className="text-sm font-bold font-sans">{selectedRider.riderDetails?.bankDetails?.bankName || 'Not Provided'}</p>
-                  </div>
-                  <div className="border-b border-dashed border-slate-300 pb-1">
-                    <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Account Number</span>
-                    <p className="text-sm font-bold font-sans tracking-wider">{selectedRider.riderDetails?.bankDetails?.accountNumber || 'Not Provided'}</p>
-                  </div>
-                  <div className="border-b border-dashed border-slate-300 pb-1">
-                    <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest">IFSC Code</span>
-                    <p className="text-sm font-bold font-sans uppercase tracking-wider">{selectedRider.riderDetails?.bankDetails?.ifscCode || 'Not Provided'}</p>
-                  </div>
-                  {selectedRider.riderDetails?.bankDetails?.upiId && (
-                    <div className="border-b border-dashed border-slate-300 pb-1 sm:col-span-2">
-                      <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest">UPI ID</span>
-                      <p className="text-sm font-bold font-sans">{selectedRider.riderDetails.bankDetails.upiId}</p>
-                    </div>
-                  )}
-                </div>
-              </div>
-
-              {/* Section 4: Attached Proofs (Images) */}
-              <div className="mb-10">
-                <h3 className="text-sm font-black text-slate-900 uppercase tracking-widest border-b border-slate-800 pb-1 mb-4 flex items-center gap-2">
-                  <FileText size={16} /> Section C: Attached Proofs
+                  <FileText size={16} /> Section B: Attached Proofs
                 </h3>
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
                   {[
