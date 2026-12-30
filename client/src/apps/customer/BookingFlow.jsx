@@ -3450,6 +3450,26 @@ export default function BookingFlow() {
                         <div className="flex justify-between font-semibold text-slate-600">
                           <span>Last-Mile Delivery (Receiver)</span><span>₹{lmCharge}</span>
                         </div>
+                        {calculatedFragileFee > 0 && (
+                          <div className="flex justify-between font-semibold text-amber-700">
+                            <span>Fragile Handling (Sender)</span><span>+₹{calculatedFragileFee}</span>
+                          </div>
+                        )}
+                        {calculatedPackagingFee > 0 && (
+                          <div className="flex justify-between font-semibold text-blue-700">
+                            <span>Secure Packaging (Sender)</span><span>+₹{calculatedPackagingFee}</span>
+                          </div>
+                        )}
+                        {calculatedHelperFee > 0 && (
+                          <div className="flex justify-between font-semibold text-amber-800">
+                            <span>Helpers / Labour (Sender)</span><span>+₹{calculatedHelperFee}</span>
+                          </div>
+                        )}
+                        {walletDiscount > 0 && (
+                          <div className="flex justify-between font-semibold text-emerald-700">
+                            <span>Wallet Discount</span><span>-₹{walletDiscount}</span>
+                          </div>
+                        )}
                         <div className="pt-1.5 border-t border-slate-200 flex justify-between font-black text-[#0052CC]">
                           <span>Sender Pays Now</span><span>₹{senderPays}</span>
                         </div>
