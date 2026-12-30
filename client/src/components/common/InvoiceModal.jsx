@@ -159,13 +159,25 @@ export default function InvoiceModal({ booking, onClose }) {
     <div className="fixed inset-0 z-50 bg-slate-900/65 backdrop-blur-sm flex items-center justify-center p-3 sm:p-6 overflow-y-auto">
       <div className="bg-white w-full max-w-2xl rounded-2xl shadow-2xl overflow-hidden my-auto max-h-[92vh] flex flex-col">
         {/* Top Action Bar */}
-        <div className="px-4 py-3 bg-slate-50 border-b border-slate-200 flex items-center justify-between gap-2 shrink-0">
-          <span className="text-xs font-black text-slate-700 uppercase tracking-wider">Order Invoice #{trackingId}</span>
-          <div className="flex items-center gap-2">
+        <div className="px-4 py-3 bg-slate-50 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5 shrink-0">
+          <div className="flex items-center justify-between gap-2 min-w-0">
+            <span className="text-xs font-black text-slate-700 uppercase tracking-wider truncate">
+              Order Invoice #{trackingId}
+            </span>
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="Close invoice"
+              className="sm:hidden p-1.5 rounded-full bg-slate-200 hover:bg-slate-300 text-slate-700 shrink-0 cursor-pointer"
+            >
+              <X size={16} />
+            </button>
+          </div>
+          <div className="flex items-center gap-2 w-full sm:w-auto">
             <button
               type="button"
               onClick={handlePrint}
-              className="px-3 py-1.5 rounded-lg bg-[#0052CC] hover:bg-[#0047cc] text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer"
+              className="flex-1 sm:flex-none justify-center whitespace-nowrap px-3 py-2 sm:py-1.5 rounded-lg bg-[#0052CC] hover:bg-[#0047cc] text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer"
             >
               <Printer size={14} />
               <span>Print / PDF</span>
@@ -173,7 +185,7 @@ export default function InvoiceModal({ booking, onClose }) {
             <button
               type="button"
               onClick={handleDownload}
-              className="px-3 py-1.5 rounded-lg bg-[#FF6B00] hover:bg-orange-600 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer"
+              className="flex-1 sm:flex-none justify-center whitespace-nowrap px-3 py-2 sm:py-1.5 rounded-lg bg-[#FF6B00] hover:bg-orange-600 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer"
             >
               <Download size={14} />
               <span>Download</span>
@@ -181,7 +193,8 @@ export default function InvoiceModal({ booking, onClose }) {
             <button
               type="button"
               onClick={onClose}
-              className="p-1.5 rounded-full bg-slate-200 hover:bg-slate-300 text-slate-600 cursor-pointer"
+              aria-label="Close invoice"
+              className="hidden sm:inline-flex p-1.5 rounded-full bg-slate-200 hover:bg-slate-300 text-slate-700 shrink-0 cursor-pointer"
             >
               <X size={16} />
             </button>
