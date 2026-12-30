@@ -2391,7 +2391,29 @@ export default function BookingFlow() {
                               if (enabled.length > 0) slots = enabled;
                             }
                           } catch (e) { }
-                          return slots.map(slot => (
+
+                          const now = new Date();
+                          const todayFormatted = now.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+                          const isTodaySelected = !formData.pickupDate || formData.pickupDate === 'Today' || formData.pickupDate === todayFormatted;
+                          const nowMinutes = now.getHours() * 60 + now.getMinutes();
+
+                          const visibleSlots = isTodaySelected
+                            ? slots.filter(slot => {
+                                const [endH, endM] = String(slot.to || '23:59').split(':').map(Number);
+                                const endMinutes = (Number.isFinite(endH) ? endH : 23) * 60 + (Number.isFinite(endM) ? endM : 59);
+                                return endMinutes > nowMinutes;
+                              })
+                            : slots;
+
+                          if (visibleSlots.length === 0) {
+                            return (
+                              <div className="col-span-2 p-3 rounded-2xl bg-amber-50 border border-amber-200 text-amber-800 text-xs font-bold text-center">
+                                No more pickup slots left for today. Please select tomorrow&apos;s date from the calendar.
+                              </div>
+                            );
+                          }
+
+                          return visibleSlots.map(slot => (
                             <button
                               key={slot.label}
                               type="button"
