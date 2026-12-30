@@ -498,7 +498,7 @@ exports.rejectVehicleChange = async (req, res) => {
 
 exports.getRiders = async (req, res) => {
   try {
-    const riders = await User.find({ role: 'Rider' }).select('-password').sort({ createdAt: -1 });
+    const riders = await User.find({ role: 'Rider' }).select('-password').sort({ createdAt: -1 }).lean();
     res.status(200).json({ success: true, data: riders });
   } catch (error) {
     res.status(500).json({ success: false, error: 'Failed to fetch riders' });
@@ -743,7 +743,11 @@ exports.getPendingApprovalCounts = async (req, res) => {
     const [hubApprovals, riderApprovals, vehicleChangeApprovals] = await Promise.all([
       Hub.countDocuments({ approvalStatus: 'Pending' }),
       User.countDocuments({ role: 'Rider', 'riderDetails.approvalStatus': 'Pending' }),
-      User.countDocuments({ role: 'Rider', 'riderDetails.pendingVehicleChange.status': 'Pending' })
+      User.countDocuments({
+        role: 'Rider',
+        'riderDetails.pendingVehicleChange.status': 'Pending',
+        'riderDetails.pendingVehicleChange.vehicleType': { $exists: true, $ne: '' }
+      })
     ]);
     res.status(200).json({
       success: true,

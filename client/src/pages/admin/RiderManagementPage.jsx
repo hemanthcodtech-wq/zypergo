@@ -88,11 +88,15 @@ export default function RiderManagementPage({ defaultTab = 'Pending' }) {
     }
   };
 
-  const pendingVehicleCount = riders.filter(r => r.riderDetails?.pendingVehicleChange?.status === 'Pending').length;
+  const hasRealPendingVehicleChange = (r) => {
+    const pvc = r?.riderDetails?.pendingVehicleChange;
+    return pvc?.status === 'Pending' && Boolean(pvc?.vehicleType || pvc?.vehicleRegistration);
+  };
+  const pendingVehicleCount = riders.filter(hasRealPendingVehicleChange).length;
   const filteredRiders = riders.filter(r => {
     const matchesSearch = (r.name || '').toLowerCase().includes(search.toLowerCase());
     if (activeTab === 'VehicleChanges') {
-      return r.riderDetails?.pendingVehicleChange?.status === 'Pending' && matchesSearch;
+      return hasRealPendingVehicleChange(r) && matchesSearch;
     }
     return r.riderDetails?.approvalStatus === activeTab && matchesSearch;
   });

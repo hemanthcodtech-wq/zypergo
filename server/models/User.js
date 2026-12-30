@@ -94,8 +94,7 @@ const userSchema = new mongoose.Schema({
       vehicleImageUrl: String,
       status: {
         type: String,
-        enum: ['Pending', 'Approved', 'Rejected'],
-        default: 'Pending'
+        enum: ['Pending', 'Approved', 'Rejected']
       },
       requestedAt: Date,
       rejectionReason: String
