@@ -161,8 +161,46 @@ export default function RiderHistory({ user }) {
     }
   };
 
+  const getHubDropInfo = (ride) => {
+    const isLastMile = Boolean(
+      ride?.metadata?.lastMileRequested ||
+      ride?.status === 'Out for Delivery' ||
+      ride?.trackingHistory?.some(h => h.status === 'Destination Hub Received')
+    );
+    const isHubDrop = !isLastMile && (
+      ride?.deliveryMode === 'HUB_RELAY' ||
+      ride?.metadata?.deliveryType === 'Intercity Hub-and-Spoke'
+    );
+    const sHub = ride?.metadata?.sourceHub;
+    const rawLat = sHub?.address?.lat ?? sHub?.lat;
+    const rawLng = sHub?.address?.lng ?? sHub?.lng;
+    const hubLat = (rawLat !== undefined && rawLat !== null && !isNaN(Number(rawLat)) && Number(rawLat) !== 0) ? Number(rawLat) : null;
+    const hubLng = (rawLng !== undefined && rawLng !== null && !isNaN(Number(rawLng)) && Number(rawLng) !== 0) ? Number(rawLng) : null;
+    const hubName = sHub?.name || 'Nearest ZyperGo Hub';
+    const hubAddr = [
+      sHub?.name,
+      sHub?.address?.line1 || sHub?.addressLine1,
+      sHub?.address?.city || sHub?.city,
+      sHub?.address?.state,
+      sHub?.address?.pincode
+    ].filter(Boolean).join(', ') || hubName;
+    return { isHubDrop, hubLat, hubLng, hubName, hubAddr };
+  };
+
   useEffect(() => {
     fetchRiderHistory();
+    const handleSync = () => fetchRiderHistory();
+    const handleVis = () => {
+      if (document.visibilityState === 'visible') fetchRiderHistory();
+    };
+    window.__onSyncOrders = handleSync;
+    window.addEventListener('zypergo_refresh_orders', handleSync);
+    document.addEventListener('visibilitychange', handleVis);
+    return () => {
+      window.removeEventListener('zypergo_refresh_orders', handleSync);
+      document.removeEventListener('visibilitychange', handleVis);
+      try { if (window.__onSyncOrders === handleSync) delete window.__onSyncOrders; } catch (e) {}
+    };
   }, []);
 
   // 1. Start Ride to Pickup -> Open Turn-by-Turn GPS Navigation IMMEDIATELY on first click!
@@ -206,7 +244,17 @@ export default function RiderHistory({ user }) {
     setActionSuccessNotice('Arrived at Pickup! Customer has been notified.');
     setTimeout(() => setActionSuccessNotice(''), 3500);
 
-    // 2. Perform API update in background
+    // 2. Perform API update in background & sync Floating Overlay
+    try {
+      if (window.ReactNativeWebView && typeof window.ReactNativeWebView.postMessage === 'function') {
+        window.ReactNativeWebView.postMessage(JSON.stringify({
+          type: 'ORDER_STATUS_SYNC',
+          orderId: ride._id,
+          status: 'Arrived at Pickup'
+        }));
+      }
+    } catch (e) {}
+
     api.post(`/rider/jobs/${ride._id}/update-status`, {
       status: 'Arrived at Pickup',
       reason: 'Captain arrived at pickup location. Waiting for customer.',
@@ -237,21 +285,29 @@ export default function RiderHistory({ user }) {
 
       if (res.data?.success) {
         setOtpInputs(prev => ({ ...prev, [ride._id]: '' }));
-        setActionSuccessNotice('OTP Verified! Launching Google Maps to Drop Location...');
+        const { isHubDrop, hubLat, hubLng, hubName, hubAddr } = getHubDropInfo(ride);
+        setActionSuccessNotice(isHubDrop ? `OTP Verified! Navigating to ${hubName}...` : 'OTP Verified! Launching Google Maps to Drop Location...');
         setTimeout(() => setActionSuccessNotice(''), 4000);
         await fetchRiderHistory();
 
-        // Immediately launch Google Maps navigation to drop location without asking anything
-        const dropLat = ride.dropLocation?.lat;
-        const dropLng = ride.dropLocation?.lng;
-        const dropAddr = ride.dropLocation?.address || '';
+        try {
+          if (window.ReactNativeWebView && typeof window.ReactNativeWebView.postMessage === 'function') {
+            window.ReactNativeWebView.postMessage(JSON.stringify({
+              type: 'ORDER_STATUS_SYNC',
+              orderId: ride._id,
+              status: 'Picked Up'
+            }));
+          }
+        } catch (e) {}
+
+        // For Hub-to-Hub Relay, ALWAYS navigate to Nearest Source Hub (never final destination city!)
         openTurnByTurnNavigation({
-          lat: dropLat,
-          lng: dropLng,
-          address: dropAddr,
+          lat: isHubDrop ? hubLat : ride.dropLocation?.lat,
+          lng: isHubDrop ? hubLng : ride.dropLocation?.lng,
+          address: isHubDrop ? hubAddr : (ride.dropLocation?.address || ''),
           orderId: ride._id,
           orderNumber: ride.trackingId || ride._id?.slice(-6)?.toUpperCase(),
-          customerName: ride.receiver?.name || ride.customerName || 'Customer',
+          customerName: isHubDrop ? hubName : (ride.receiver?.name || ride.customerName || 'Customer'),
           status: 'In Transit'
         });
       }
@@ -264,32 +320,59 @@ export default function RiderHistory({ user }) {
     }
   };
 
-  // 3. Start Ride to Drop Location -> Open Turn-by-Turn GPS Navigation IMMEDIATELY on first click!
+  // 3. Start Ride to Drop (or Nearest Hub for Hub-to-Hub Relay) -> Open Turn-by-Turn GPS Navigation IMMEDIATELY!
   const handleStartRideToDrop = (ride) => {
-    const dropAddr = ride.dropLocation?.address || '';
-    const lat = ride.dropLocation?.lat;
-    const lng = ride.dropLocation?.lng;
+    const { isHubDrop, hubLat, hubLng, hubName, hubAddr } = getHubDropInfo(ride);
 
-    // Instant Navigation on first touch with Rapido-Style Floating PiP metadata
     openTurnByTurnNavigation({
-      lat,
-      lng,
-      address: dropAddr,
+      lat: isHubDrop ? hubLat : ride.dropLocation?.lat,
+      lng: isHubDrop ? hubLng : ride.dropLocation?.lng,
+      address: isHubDrop ? hubAddr : (ride.dropLocation?.address || ''),
       orderId: ride._id,
       orderNumber: ride.trackingId || ride._id?.slice(-6)?.toUpperCase(),
-      customerName: ride.receiver?.name || ride.customerName || 'Customer',
+      customerName: isHubDrop ? hubName : (ride.receiver?.name || ride.customerName || 'Customer'),
       status: 'In Transit'
     });
-    setActionSuccessNotice('Starting Turn-by-Turn Navigation to Drop Location!');
+    setActionSuccessNotice(isHubDrop ? `Navigating to ${hubName}!` : 'Starting Turn-by-Turn Navigation to Drop Location!');
     setTimeout(() => setActionSuccessNotice(''), 3500);
 
     // Sync status in background
     if (ride.status === 'Picked Up') {
       api.post(`/rider/jobs/${ride._id}/update-status`, {
         status: 'In Transit',
-        reason: 'Rider navigating to drop destination',
+        reason: isHubDrop ? 'Rider navigating to nearest Origin Hub' : 'Rider navigating to drop destination',
         userId: user?._id || user?.id
       }).then(() => fetchRiderHistory()).catch(() => {});
+    }
+  };
+
+  const handleArrivedAtOriginHub = async (ride) => {
+    const { hubName } = getHubDropInfo(ride);
+    setActionLoading(true);
+    try {
+      setOngoingRides(prev => prev.map(r => r._id === ride._id ? { ...r, status: 'Arrived at Origin Hub' } : r));
+      setAllRides(prev => prev.map(r => r._id === ride._id ? { ...r, status: 'Arrived at Origin Hub' } : r));
+      await api.post(`/rider/jobs/${ride._id}/update-status`, {
+        status: 'Arrived at Origin Hub',
+        reason: `Captain arrived at Origin Hub (${hubName}). Waiting for hub handoff scan.`,
+        userId: user?._id || user?.id
+      });
+      setActionSuccessNotice(`Arrived at ${hubName}! Customer notified.`);
+      setTimeout(() => setActionSuccessNotice(''), 4000);
+      try {
+        if (window.ReactNativeWebView && typeof window.ReactNativeWebView.postMessage === 'function') {
+          window.ReactNativeWebView.postMessage(JSON.stringify({
+            type: 'ORDER_STATUS_SYNC',
+            orderId: ride._id,
+            status: 'Arrived at Origin Hub'
+          }));
+        }
+      } catch (e) {}
+      await fetchRiderHistory();
+    } catch (err) {
+      alert(err.response?.data?.error || 'Failed to update hub arrival status.');
+    } finally {
+      setActionLoading(false);
     }
   };
 
@@ -533,13 +616,14 @@ export default function RiderHistory({ user }) {
             </div>
           ) : (
             filteredRides.map((ride) => {
-              const isOngoing = ['Rider Assigned', 'Rider On the Way', 'Arrived at Pickup', 'Picked Up', 'In Transit', 'Out for Delivery'].includes(ride.status);
+              const isOngoing = ['Rider Assigned', 'Rider On the Way', 'Arrived at Pickup', 'Picked Up', 'In Transit', 'Arrived at Origin Hub', 'Out for Delivery'].includes(ride.status);
               const isRejected = activeTab === 'rejected' || ride.status === 'Rejected';
               const isDelivered = ride.status === 'Delivered';
-              const payout = ride.pricing?.total || ride.earnings || 120;
+              const { isHubDrop, hubName, hubAddr } = getHubDropInfo(ride);
+              const payout = ride.pricing?.riderPayout || Math.round((ride.pricing?.total || ride.earnings || 120) * 0.80);
 
               const isAtPickupStage = ['Rider Assigned', 'Rider On the Way', 'Arrived at Pickup'].includes(ride.status);
-              const isAtDropStage = ['Picked Up', 'In Transit', 'Out for Delivery'].includes(ride.status);
+              const isAtDropStage = ['Picked Up', 'In Transit', 'Arrived at Origin Hub', 'Out for Delivery'].includes(ride.status);
 
               return (
                 <div 
@@ -597,7 +681,9 @@ export default function RiderHistory({ user }) {
                       </div>
                       <div className="flex-1 min-w-0">
                         <div className="flex items-center justify-between gap-2 flex-wrap">
-                          <p className="text-[10px] font-bold text-slate-400 uppercase">Drop Location</p>
+                          <p className="text-[10px] font-bold text-slate-400 uppercase">
+                            {isHubDrop ? 'Drop to Nearest Origin Hub' : 'Drop Location'}
+                          </p>
                           <div className="flex items-center gap-2">
                             {(ride.receiver?.phone || ride.dropLocation?.phone) && (
                               <a href={`tel:${ride.receiver?.phone || ride.dropLocation?.phone}`} className="text-emerald-600 font-bold text-[10px] flex items-center gap-0.5">
@@ -612,8 +698,13 @@ export default function RiderHistory({ user }) {
                           </div>
                         </div>
                         <p className="font-bold text-slate-800 text-[11px] line-clamp-2 mt-0.5">
-                          {ride.dropLocation?.address || 'Drop Address'}
+                          {isHubDrop ? hubAddr : (ride.dropLocation?.address || 'Drop Address')}
                         </p>
+                        {isHubDrop && ride.dropLocation?.address && (
+                          <p className="text-[10px] font-semibold text-amber-700 mt-0.5 line-clamp-1">
+                            Final Dest (via Hub): {ride.dropLocation.address}
+                          </p>
+                        )}
                       </div>
                     </div>
                   </div>
@@ -715,7 +806,7 @@ export default function RiderHistory({ user }) {
                         </div>
                       )}
 
-                      {/* Step C: Drop Stage -> Nav to Drop + Complete Delivery */}
+                      {/* Step C: Drop Stage -> Hub Relay vs Direct Drop */}
                       {isAtDropStage && (
                         <div className="space-y-2">
                           <button 
@@ -725,19 +816,38 @@ export default function RiderHistory({ user }) {
                             className="w-full py-3 bg-blue-600 hover:bg-blue-500 text-white font-black text-xs uppercase tracking-wider rounded-xl flex items-center justify-center gap-2 shadow-md transition-all active:scale-[0.98] cursor-pointer"
                           >
                             <Navigation size={15} />
-                            <span>START RIDE TO DROP (GOOGLE MAPS)</span>
+                            <span>{isHubDrop ? 'GO TO NEAREST HUB (GOOGLE MAPS)' : 'START RIDE TO DROP (GOOGLE MAPS)'}</span>
                             <ArrowRight size={14} />
                           </button>
 
-                          <button 
-                            type="button"
-                            disabled={actionLoading}
-                            onClick={() => promptCompleteDelivery(ride)}
-                            className="w-full py-3 bg-emerald-600 hover:bg-emerald-500 text-white font-black text-xs uppercase tracking-wider rounded-xl flex items-center justify-center gap-2 shadow-md transition-all active:scale-[0.98] cursor-pointer"
-                          >
-                            <CheckCircle2 size={15} />
-                            <span>COMPLETE DELIVERY</span>
-                          </button>
+                          {isHubDrop ? (
+                            ride.status === 'Arrived at Origin Hub' ? (
+                              <div className="w-full py-3 px-3 bg-amber-50 border border-amber-300 text-amber-900 font-black text-[11px] uppercase tracking-wider rounded-xl flex items-center justify-center gap-2 text-center">
+                                <CheckCircle2 size={15} className="text-amber-600 shrink-0" />
+                                <span>Arrived at {hubName} — Waiting for Hub Scan</span>
+                              </div>
+                            ) : (
+                              <button 
+                                type="button"
+                                disabled={actionLoading}
+                                onClick={() => handleArrivedAtOriginHub(ride)}
+                                className="w-full py-3 bg-slate-900 hover:bg-slate-800 text-[#FFB703] font-black text-xs uppercase tracking-wider rounded-xl flex items-center justify-center gap-2 shadow-md transition-all active:scale-[0.98] cursor-pointer"
+                              >
+                                <MapPin size={15} />
+                                <span>ARRIVED AT HUB</span>
+                              </button>
+                            )
+                          ) : (
+                            <button 
+                              type="button"
+                              disabled={actionLoading}
+                              onClick={() => promptCompleteDelivery(ride)}
+                              className="w-full py-3 bg-emerald-600 hover:bg-emerald-500 text-white font-black text-xs uppercase tracking-wider rounded-xl flex items-center justify-center gap-2 shadow-md transition-all active:scale-[0.98] cursor-pointer"
+                            >
+                              <CheckCircle2 size={15} />
+                              <span>COMPLETE DELIVERY</span>
+                            </button>
+                          )}
                         </div>
                       )}
 
