@@ -214,6 +214,17 @@ export default function App() {
             window.dispatchEvent(new CustomEvent('zypergo_toast', { detail: { message: msg, type: 'error' } }));
           }
         };
+        window.addEventListener('error', function(evt) {
+          try {
+            var msg = (evt && evt.message) ? String(evt.message) : '';
+            if (msg && msg.indexOf('ResizeObserver') === -1 && msg.indexOf('Script error') === -1) {
+              var loc = (evt && evt.filename ? evt.filename : '') + ':' + (evt && evt.lineno ? evt.lineno : '');
+              if (window.ReactNativeWebView && window.ReactNativeWebView.postMessage) {
+                window.ReactNativeWebView.postMessage(JSON.stringify({ type: 'WEBVIEW_DEBUG_ERROR', message: msg + ' (' + loc + ')' }));
+              }
+            }
+          } catch (e) {}
+        });
       } catch (e) {}
     })();
     true;
@@ -640,6 +651,13 @@ export default function App() {
         }
         return;
       }
+      if (data?.type === 'WEBVIEW_DEBUG_ERROR') {
+        console.warn('[WebView JS Error]:', data.message);
+        if (ToastAndroid && ToastAndroid.show && data.message) {
+          ToastAndroid.show(String(data.message).slice(0, 120), ToastAndroid.LONG);
+        }
+        return;
+      }
       if (data?.type === 'ORDER_STATUS_SYNC') {
         if (activeDeliveryOrderRef.current && (!data.orderId || String(activeDeliveryOrderRef.current.orderId) === String(data.orderId))) {
           activeDeliveryOrderRef.current = {
@@ -743,9 +761,6 @@ export default function App() {
           style={styles.webView}
           userAgent="Mozilla/5.0 (Linux; Android 14; Mobile) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Mobile Safari/537.36 ZyperGoRider/1.0"
           injectedJavaScriptBeforeContentLoaded={INJECTED_SUPPRESS_ALERTS}
-          scalesPageToFit={true}
-          useWideViewPort={true}
-          textZoom={100}
           javaScriptEnabled={true}
           domStorageEnabled={true}
           geolocationEnabled={true}
