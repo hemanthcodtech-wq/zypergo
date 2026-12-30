@@ -969,10 +969,10 @@ export default function BookingFlow() {
           if (!isOut) {
             return { payment_mode: flowMode, pickup_charge: 0, shipment_charge: totalBookingAmount, last_mile_charge: 0 };
           }
-          const pCharge = intercityQuote?.pickupCharge ?? Math.max(totalBookingAmount >= 100 ? 40 : 0, Math.round(totalBookingAmount * 0.25));
-          const rawLm = intercityQuote?.lastMileCharge ?? Math.max(totalBookingAmount >= 100 ? 40 : 0, Math.round(totalBookingAmount * 0.20));
+          const pCharge = Math.max(totalBookingAmount >= 100 ? 40 : 0, Math.round(totalBookingAmount * 0.25));
+          const rawLm = Math.max(totalBookingAmount >= 100 ? 40 : 0, Math.round(totalBookingAmount * 0.20));
           const lmCharge = rawLm;
-          const sCharge = intercityQuote?.shipmentCharge ?? Math.max(0, totalBookingAmount - pCharge - rawLm);
+          const sCharge = Math.max(0, totalBookingAmount - pCharge - rawLm);
           return { payment_mode: flowMode, pickup_charge: pCharge, shipment_charge: sCharge, last_mile_charge: lmCharge };
         })()
       };
@@ -1928,9 +1928,8 @@ export default function BookingFlow() {
                 {/* Outstation Heavy Truck Mode Selector: Direct Point-to-Point vs Hub Relay */}
                 {formData.serviceType === 'Outstation' && ['Pickup 8ft', 'Pickup 9ft', '14ft', '17ft'].includes(selectedVehicle?.id) && (() => {
                   const activeMode = formData.outstationDeliveryMode || 'DIRECT_OUTSTATION';
-                  const handlingFee = Number(selectedVehicle?.helperFee) || 350;
                   const directTotal = selectedPrice;
-                  const hubRelayTotal = selectedPrice + handlingFee;
+                  const hubRelayTotal = selectedPrice;
                   return (
                     <div className="bg-white rounded-2xl border border-blue-200/80 p-3 shadow-2xs space-y-2">
                       <div className="flex items-center justify-between">
@@ -1966,7 +1965,7 @@ export default function BookingFlow() {
                             <p className="text-xs font-black">Hub-to-Hub Relay</p>
                             <p className="text-xs font-black">₹{hubRelayTotal.toLocaleString('en-IN')}</p>
                           </div>
-                          <p className="text-[10px] font-medium opacity-80 mt-0.5">+₹{handlingFee} Hub Loading/Unloading</p>
+                          <p className="text-[10px] font-medium opacity-80 mt-0.5">Via nearest hub • Add Helpers below if needed</p>
                         </button>
                       </div>
                     </div>
@@ -2199,9 +2198,6 @@ export default function BookingFlow() {
                       <span className="font-black text-slate-900">
                         ₹{(
                           selectedPrice +
-                          (formData.serviceType === 'Outstation' && ['Pickup 8ft', 'Pickup 9ft', '14ft', '17ft'].includes(selectedVehicle?.id) && formData.outstationDeliveryMode === 'HUB_RELAY'
-                            ? (Number(selectedVehicle?.helperFee) || 350)
-                            : 0) +
                           (formData.helpersNeeded ? ((formData.helperWorkType === 'Both Load & Unload' ? 350 : 200) * (formData.helperCount || 1)) : 0)
                         ).toLocaleString('en-IN')}
                       </span>
@@ -2212,8 +2208,7 @@ export default function BookingFlow() {
                 <button
                   type="button"
                   onClick={() => {
-                    const isOutHub = formData.serviceType === 'Outstation' && (formData.outstationDeliveryMode || (['Pickup 8ft', 'Pickup 9ft', '14ft', '17ft'].includes(selectedVehicle?.id) ? 'DIRECT_OUTSTATION' : 'HUB_RELAY')) === 'HUB_RELAY';
-                    setEstimatedFare((isOutHub && intercityQuote?.totalAmount) ? intercityQuote.totalAmount : selectedPrice);
+                    setEstimatedFare(selectedPrice);
                     setStep(3);
                   }}
                   className="bg-[#0052CC] hover:bg-blue-700 text-white font-black px-4 py-3 rounded-xl shadow-[0_6px_16px_-4px_rgba(0,82,204,0.5)] active:scale-[0.98] transition-all text-xs flex items-center gap-1.5 shrink-0 cursor-pointer"
@@ -2737,8 +2732,8 @@ export default function BookingFlow() {
                   const calculatedPackagingFee = (formData.securePackaging && serviceFees.packagingEnabled) ? serviceFees.securePackagingFee : 0;
                   const isHeavyOutstationHub = isOutstation && ['Pickup 8ft', 'Pickup 9ft', '14ft', '17ft'].includes(formData.vehicle) && formData.outstationDeliveryMode === 'HUB_RELAY';
                   const selVehObj = availableVehicles.find((v) => v.id === formData.vehicle);
-                  const hubHandlingFee = isHeavyOutstationHub ? (Number(selVehObj?.helperFee) || 350) : 0;
-                  const totalBookingAmount = estimatedFare + hubHandlingFee + calculatedHelperFee + calculatedFragileFee + calculatedPackagingFee;
+                  const hubHandlingFee = 0;
+                  const totalBookingAmount = estimatedFare + calculatedHelperFee + calculatedFragileFee + calculatedPackagingFee;
                   const displayDistKm = roadDistanceKm || calcDistanceKm(pickupCoords, dropCoords);
 
                   return (
@@ -3414,10 +3409,10 @@ export default function BookingFlow() {
                   const walletDiscount = (useWallet && walletInfo.balance > 0)
                     ? Math.min(walletInfo.balance, walletInfo.maxPerOrder, totalBookingAmount)
                     : 0;
-                  const pCharge = intercityQuote?.pickupCharge ?? Math.max(estimatedFare >= 100 ? 40 : 0, Math.round(estimatedFare * 0.25));
-                  const rawLm = intercityQuote?.lastMileCharge ?? Math.max(estimatedFare >= 100 ? 40 : 0, Math.round(estimatedFare * 0.20));
+                  const pCharge = Math.max(estimatedFare >= 100 ? 40 : 0, Math.round(estimatedFare * 0.25));
+                  const rawLm = Math.max(estimatedFare >= 100 ? 40 : 0, Math.round(estimatedFare * 0.20));
                   const lmCharge = rawLm;
-                  const sCharge = intercityQuote?.shipmentCharge ?? Math.max(0, estimatedFare - pCharge - rawLm);
+                  const sCharge = Math.max(0, estimatedFare - pCharge - rawLm);
                   const isToPay = formData.paymentFlowMode === 'TO_PAY';
                   const senderPays = isToPay
                     ? Math.max(0, pCharge + addonsTotal - walletDiscount)
@@ -3425,27 +3420,6 @@ export default function BookingFlow() {
                   const receiverPays = isToPay ? (sCharge + lmCharge) : lmCharge;
                   return (
                     <div className="space-y-2.5">
-                      {/* Service Type (Economy / Standard / Express) */}
-                      <div className="grid grid-cols-3 gap-1.5">
-                        {[
-                          { id: 'Economy', label: 'Economy (1.0x)' },
-                          { id: 'Standard', label: 'Standard (1.15x)' },
-                          { id: 'Express', label: 'Express (1.35x)' }
-                        ].map(svc => {
-                          const active = (formData.intercityServiceType || 'Standard') === svc.id;
-                          return (
-                            <button
-                              key={svc.id}
-                              type="button"
-                              onClick={() => setFormData(prev => ({ ...prev, intercityServiceType: svc.id }))}
-                              className={`py-1.5 px-2 rounded-lg border text-[10px] font-black transition-all cursor-pointer ${active ? 'bg-[#006D77] text-white border-[#006D77]' : 'bg-white text-slate-600 border-slate-200'
-                                }`}
-                            >
-                              {svc.label}
-                            </button>
-                          );
-                        })}
-                      </div>
                       <div className="grid grid-cols-2 gap-2">
                         <button
                           type="button"
@@ -3467,11 +3441,6 @@ export default function BookingFlow() {
                         </button>
                       </div>
                       <div className="bg-slate-50 p-3 rounded-xl border border-slate-200/80 text-[11px] space-y-1">
-                        {intercityQuote && (
-                          <div className="text-[10px] font-bold text-[#006D77] pb-1 border-b border-slate-200/70">
-                            {intercityQuote.slabLabel} • {intercityQuote.chargeableWeight} kg • ETA: {intercityQuote.eta}
-                          </div>
-                        )}
                         <div className="flex justify-between font-semibold text-slate-600">
                           <span>Pickup Charge (Sender)</span><span>₹{pCharge}</span>
                         </div>
@@ -3504,9 +3473,9 @@ export default function BookingFlow() {
                         : 0;
                       if (formData.serviceType !== 'Outstation') return Math.max(0, totalBookingAmount - walletDiscount);
                       const addonsTotal = calculatedHelperFee + calculatedFragileFee + calculatedPackagingFee;
-                      const pCharge = intercityQuote?.pickupCharge ?? Math.max(estimatedFare >= 100 ? 40 : 0, Math.round(estimatedFare * 0.25));
-                      const rawLm = intercityQuote?.lastMileCharge ?? Math.max(estimatedFare >= 100 ? 40 : 0, Math.round(estimatedFare * 0.20));
-                      const sCharge = intercityQuote?.shipmentCharge ?? Math.max(0, estimatedFare - pCharge - rawLm);
+                      const pCharge = Math.max(estimatedFare >= 100 ? 40 : 0, Math.round(estimatedFare * 0.25));
+                      const rawLm = Math.max(estimatedFare >= 100 ? 40 : 0, Math.round(estimatedFare * 0.20));
+                      const sCharge = Math.max(0, estimatedFare - pCharge - rawLm);
                       const baseSender = formData.paymentFlowMode === 'TO_PAY' ? pCharge : (pCharge + sCharge);
                       return Math.max(0, baseSender + addonsTotal - walletDiscount);
                     })()}
@@ -3575,9 +3544,9 @@ export default function BookingFlow() {
                           : 0;
                         if (formData.serviceType !== 'Outstation') return Math.max(0, totalBookingAmount - walletDiscount);
                         const addonsTotal = calculatedHelperFee + calculatedFragileFee + calculatedPackagingFee;
-                        const pCharge = intercityQuote?.pickupCharge ?? Math.max(estimatedFare >= 100 ? 40 : 0, Math.round(estimatedFare * 0.25));
-                        const rawLm = intercityQuote?.lastMileCharge ?? Math.max(estimatedFare >= 100 ? 40 : 0, Math.round(estimatedFare * 0.20));
-                        const sCharge = intercityQuote?.shipmentCharge ?? Math.max(0, estimatedFare - pCharge - rawLm);
+                        const pCharge = Math.max(estimatedFare >= 100 ? 40 : 0, Math.round(estimatedFare * 0.25));
+                        const rawLm = Math.max(estimatedFare >= 100 ? 40 : 0, Math.round(estimatedFare * 0.20));
+                        const sCharge = Math.max(0, estimatedFare - pCharge - rawLm);
                         const baseSender = formData.paymentFlowMode === 'TO_PAY' ? pCharge : (pCharge + sCharge);
                         return Math.max(0, baseSender + addonsTotal - walletDiscount);
                       })();
@@ -3621,9 +3590,9 @@ export default function BookingFlow() {
                         : 0;
                       if (formData.serviceType !== 'Outstation') return Math.max(0, totalBookingAmount - walletDiscount);
                       const addonsTotal = calculatedHelperFee + calculatedFragileFee + calculatedPackagingFee;
-                      const pCharge = intercityQuote?.pickupCharge ?? Math.max(estimatedFare >= 100 ? 40 : 0, Math.round(estimatedFare * 0.25));
-                      const rawLm = intercityQuote?.lastMileCharge ?? Math.max(estimatedFare >= 100 ? 40 : 0, Math.round(estimatedFare * 0.20));
-                      const sCharge = intercityQuote?.shipmentCharge ?? Math.max(0, estimatedFare - pCharge - rawLm);
+                      const pCharge = Math.max(estimatedFare >= 100 ? 40 : 0, Math.round(estimatedFare * 0.25));
+                      const rawLm = Math.max(estimatedFare >= 100 ? 40 : 0, Math.round(estimatedFare * 0.20));
+                      const sCharge = Math.max(0, estimatedFare - pCharge - rawLm);
                       const baseSender = formData.paymentFlowMode === 'TO_PAY' ? pCharge : (pCharge + sCharge);
                       return Math.max(0, baseSender + addonsTotal - walletDiscount);
                     })()} Securely</>
