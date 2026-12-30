@@ -415,7 +415,7 @@ export default function App() {
   // 4. Android hardware back button & edge swipe gesture with SPA route support
   const lastBackPressTime = useRef(0);
 
-  const handleMessage = (event) => {
+  const handleMessage = async (event) => {
     try {
       const data = JSON.parse(event.nativeEvent.data);
       if (data?.type === 'CAPTAIN_LOGGED_IN') {
@@ -533,54 +533,67 @@ export default function App() {
           startBackgroundLocationTracking([orderId]);
         }
 
-        // Check Native Android Overlay Permission (SYSTEM_ALERT_WINDOW)
-        floatingOverlayService.hasPermission().then((hasPerm) => {
-          if (!hasPerm) {
-            Alert.alert(
-              'Allow Floating Overlay',
-              'Allow ZyperGo Captain to display over Google Maps so you can quickly mark Arrived and view order status while driving.\n\n(Note: On Android 13+, if toggling is disabled, go to App Info ➔ ⋮ ➔ Allow restricted settings)',
-              [
-                { text: 'Later', style: 'cancel' },
-                {
-                  text: 'Allow Now',
-                  onPress: () => floatingOverlayService.requestPermission()
-                }
-              ]
-            );
-          } else {
-            floatingOverlayService.show(orderPayload);
-          }
-        }).catch(() => {});
+        const launchGoogleMaps = () => {
+          // Trigger High-Priority Sticky Notification for Background GPS Streaming
+          Notifications.scheduleNotificationAsync({
+            identifier: 'CAPTAIN_NAVIGATION_OVERLAY',
+            content: {
+              title: '🚚 Live Navigation Active',
+              body: `Navigating to ${customerName || 'Customer'} - Order #${orderNumber || '66601'}. Tap to return to Captain Dashboard.`,
+              sticky: true,
+              autoDismiss: false,
+              priority: Notifications.AndroidNotificationPriority.MAX,
+              sound: false,
+              data: { screen: 'delivery' }
+            },
+            trigger: null
+          }).catch(() => {});
 
-        // Trigger High-Priority Sticky Notification for Background GPS Streaming
-        Notifications.scheduleNotificationAsync({
-          identifier: 'CAPTAIN_NAVIGATION_OVERLAY',
-          content: {
-            title: '🚚 Live Navigation Active',
-            body: `Navigating to ${customerName || 'Customer'} - Order #${orderNumber || '66601'}. Tap to return to Captain Dashboard.`,
-            sticky: true,
-            autoDismiss: false,
-            priority: Notifications.AndroidNotificationPriority.MAX,
-            sound: false,
-            data: { screen: 'delivery' }
-          },
-          trigger: null
-        }).catch(() => {});
-        
-        if (hasCoords) {
-          const navUrl = `google.navigation:q=${Number(lat)},${Number(lng)}&mode=d`;
-          Linking.canOpenURL(navUrl).then((supported) => {
-            if (supported) {
-              return Linking.openURL(navUrl);
-            }
-            return Linking.openURL(`https://www.google.com/maps/dir/?api=1&destination=${Number(lat)},${Number(lng)}&travelmode=driving`);
-          }).catch(() => {
-            Linking.openURL(`https://www.google.com/maps/dir/?api=1&destination=${Number(lat)},${Number(lng)}&travelmode=driving`).catch(() => {});
-          });
-        } else if (address) {
-          const dirUrl = `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(address)}&travelmode=driving`;
-          Linking.openURL(dirUrl).catch(() => {});
+          if (hasCoords) {
+            const navUrl = `google.navigation:q=${Number(lat)},${Number(lng)}&mode=d`;
+            Linking.canOpenURL(navUrl).then((supported) => {
+              if (supported) {
+                return Linking.openURL(navUrl);
+              }
+              return Linking.openURL(`https://www.google.com/maps/dir/?api=1&destination=${Number(lat)},${Number(lng)}&travelmode=driving`);
+            }).catch(() => {
+              Linking.openURL(`https://www.google.com/maps/dir/?api=1&destination=${Number(lat)},${Number(lng)}&travelmode=driving`).catch(() => {});
+            });
+          } else if (address) {
+            const dirUrl = `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(address)}&travelmode=driving`;
+            Linking.openURL(dirUrl).catch(() => {});
+          }
+        };
+
+        // Check Native Android Overlay Permission (SYSTEM_ALERT_WINDOW) FIRST before opening Google Maps
+        let hasPerm = true;
+        try {
+          hasPerm = await floatingOverlayService.hasPermission();
+        } catch (e) {
+          hasPerm = true;
         }
+
+        if (!hasPerm) {
+          Alert.alert(
+            'Allow "Display over other apps"',
+            'Please turn ON "Display over other apps" permission for ZyperGo Captain so the floating order bubble appears on top of Google Maps.\n\n(Note: On Android 13+, if toggle is greyed out: App Info ➔ ⋮ ➔ Allow restricted settings)',
+            [
+              {
+                text: 'Open Maps Anyway',
+                style: 'cancel',
+                onPress: launchGoogleMaps
+              },
+              {
+                text: 'Allow Now',
+                onPress: () => floatingOverlayService.requestPermission()
+              }
+            ]
+          );
+          return;
+        }
+
+        floatingOverlayService.show(orderPayload);
+        launchGoogleMaps();
         return;
       }
       if (data?.type === 'ACTIVE_DELIVERY_ORDERS') {
