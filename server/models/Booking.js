@@ -176,7 +176,7 @@ const bookingSchema = new mongoose.Schema({
     type: String,
     enum: [
       'Pending', 'Booking Confirmed', 'Rider Assigned', 'Rider On the Way', 
-      'Arrived at Pickup', 'Picked Up', 'Source Hub Received', 'Sorted', 'Partner Handover', 
+      'Arrived at Pickup', 'Picked Up', 'Arrived at Origin Hub', 'Source Hub Received', 'Sorted', 'Partner Handover', 
       'In Transit', 'Destination Hub Received', 'Out for Delivery', 
       'Delivered', 'Delayed', 'Failed', 'Returned', 'Cancelled', 'Relay Handoff Pending'
     ],
