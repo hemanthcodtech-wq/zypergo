@@ -12,6 +12,7 @@ export default function RiderDashboard({ user, onLogout, onStatusChange }) {
   const [availableJobs, setAvailableJobs] = useState([]);
   const [myJobs, setMyJobs] = useState([]);
   const [activeJob, setActiveJob] = useState(null);
+  const [jobsLoading, setJobsLoading] = useState(true);
   const [cancelledOrderInfo, setCancelledOrderInfo] = useState(null);
   const [dashboardMode, setDashboardMode] = useState('instant'); // 'instant' | 'scheduled'
   
@@ -302,6 +303,8 @@ export default function RiderDashboard({ user, onLogout, onStatusChange }) {
       }
     } catch (err) {
       console.error(err);
+    } finally {
+      setJobsLoading(false);
     }
   };
 
@@ -701,7 +704,7 @@ export default function RiderDashboard({ user, onLogout, onStatusChange }) {
     }
   };
 
-  // Compact Active Job Summary Card (tapping opens Orders -> Ongoing cleanly)
+  // Rich Compact Active Job Summary Card (tapping opens Orders -> Ongoing cleanly)
   const renderActiveJobState = () => {
     if (!activeJob) return null;
 
@@ -711,38 +714,78 @@ export default function RiderDashboard({ user, onLogout, onStatusChange }) {
       activeJob.status !== 'Out for Delivery';
     const orderCode = activeJob.trackingId || `#${String(activeJob._id || '').slice(-6).toUpperCase()}`;
     const payoutAmt = activeJob.pricing?.riderPayout || Math.round((activeJob.pricing?.total || activeJob.earnings || 0) * 0.80);
+    const pickupAddr = activeJob.pickupLocation?.address || 'Pickup Location';
     const dropLabel = isHubDrop
       ? (activeJob.metadata?.sourceHub?.name || 'Nearest ZyperGo Hub')
       : (activeJob.dropLocation?.address || 'Drop Location');
+    const vehicleLabel = activeJob.metadata?.vehicleType || 'Cargo';
 
     return (
       <button
         type="button"
         onClick={() => navigate(window.location.pathname.startsWith('/rider') ? '/rider/history' : '/history', { state: { activeTab: 'ongoing' } })}
-        className="w-full text-left bg-white rounded-2xl p-4 border border-slate-200 shadow-sm hover:border-[#006D77] hover:shadow-md transition-all active:scale-[0.99] cursor-pointer space-y-3"
+        className="w-full text-left bg-white rounded-3xl border border-slate-200/90 shadow-[0_12px_30px_-10px_rgba(15,23,42,0.18)] overflow-hidden hover:shadow-[0_16px_34px_-10px_rgba(15,23,42,0.24)] transition-all active:scale-[0.99] cursor-pointer"
       >
-        <div className="flex items-center justify-between gap-2">
+        {/* Dark Premium Header Strip */}
+        <div className="bg-slate-900 px-4 py-3 flex items-center justify-between gap-2">
           <div className="flex items-center gap-2 min-w-0">
-            <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-900 text-[10px] font-black uppercase tracking-wider shrink-0">
-              <span className="w-1.5 h-1.5 rounded-full bg-amber-500 animate-ping" />
-              Active Job
+            <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-[#FFB703] text-slate-950 text-[10px] font-black uppercase tracking-wider shrink-0">
+              <span className="w-1.5 h-1.5 rounded-full bg-slate-950 animate-pulse" />
+              Active Order
             </span>
-            <span className="text-[11px] font-bold text-slate-500 truncate">{activeJob.status}</span>
+            <span className="font-mono font-black text-white text-xs truncate">{orderCode}</span>
           </div>
-          <span className="text-sm font-black text-emerald-700 shrink-0">₹{payoutAmt}</span>
+          <span className="px-2 py-0.5 rounded-lg bg-white/15 text-amber-300 text-[10px] font-black uppercase tracking-wider shrink-0">
+            {activeJob.status}
+          </span>
         </div>
 
-        <div className="flex items-center justify-between gap-2 text-xs">
-          <div className="min-w-0">
-            <p className="font-mono font-black text-slate-900 text-xs">{orderCode}</p>
-            <p className="text-[11px] font-semibold text-slate-500 truncate mt-0.5">
-              {isHubDrop ? `Drop to Hub: ${dropLabel}` : dropLabel}
-            </p>
+        {/* Route Preview Body */}
+        <div className="p-4 space-y-3">
+          <div className="flex items-stretch gap-3">
+            <div className="flex flex-col items-center pt-1 pb-1 shrink-0">
+              <span className="w-2.5 h-2.5 rounded-full bg-blue-600 ring-4 ring-blue-50" />
+              <span className="w-0.5 flex-1 bg-slate-200 my-1" />
+              <span className="w-2.5 h-2.5 rounded-sm bg-emerald-500 ring-4 ring-emerald-50" />
+            </div>
+            <div className="flex-1 min-w-0 space-y-2.5">
+              <div>
+                <p className="text-[9px] font-black text-slate-400 uppercase tracking-widest">Pickup</p>
+                <p className="text-xs font-bold text-slate-800 truncate">{pickupAddr}</p>
+              </div>
+              <div>
+                <p className="text-[9px] font-black text-slate-400 uppercase tracking-widest">
+                  {isHubDrop ? 'Drop to Nearest Hub' : 'Drop Location'}
+                </p>
+                <p className="text-xs font-bold text-slate-800 truncate">{dropLabel}</p>
+              </div>
+            </div>
           </div>
-          <span className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-slate-900 text-[#FFB703] text-[10px] font-black uppercase tracking-wider shrink-0">
-            <span>View Order</span>
-            <ArrowRight size={12} />
-          </span>
+
+          {/* Footer: Vehicle + Payout + CTA */}
+          <div className="pt-3 border-t border-slate-100 flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2 min-w-0">
+              <span className="px-2 py-1 rounded-lg bg-slate-100 text-slate-700 text-[10px] font-black flex items-center gap-1 shrink-0">
+                <Truck size={11} />
+                {vehicleLabel}
+              </span>
+              {isHubDrop && (
+                <span className="px-2 py-1 rounded-lg bg-blue-50 text-[#0052CC] text-[10px] font-black shrink-0">
+                  Hub Relay
+                </span>
+              )}
+            </div>
+            <div className="flex items-center gap-2.5 shrink-0">
+              <div className="text-right leading-tight">
+                <p className="text-[9px] font-bold text-slate-400 uppercase">Payout</p>
+                <p className="text-sm font-black text-emerald-600">₹{payoutAmt}</p>
+              </div>
+              <span className="inline-flex items-center gap-1 px-3 py-2 rounded-xl bg-slate-900 text-[#FFB703] text-[10px] font-black uppercase tracking-wider">
+                <span>Open</span>
+                <ArrowRight size={12} />
+              </span>
+            </div>
+          </div>
         </div>
       </button>
     );
@@ -1064,8 +1107,19 @@ export default function RiderDashboard({ user, onLogout, onStatusChange }) {
         {/* Central Content Area */}
         <div className="w-full flex-1 flex flex-col items-center justify-center relative z-10 px-4 py-2 overflow-hidden">
            
-           {activeJob ? (
-             <div className="w-full max-w-lg px-4 pt-3 pb-6">
+           {jobsLoading ? (
+             <div className="w-full max-w-lg px-2 py-4">
+               <div className="bg-white/80 rounded-3xl border border-slate-200/70 p-5 shadow-sm space-y-3 animate-pulse">
+                 <div className="flex justify-between">
+                   <div className="h-5 w-28 bg-slate-200 rounded-full" />
+                   <div className="h-5 w-16 bg-slate-200 rounded-full" />
+                 </div>
+                 <div className="h-3.5 w-3/4 bg-slate-200 rounded-full" />
+                 <div className="h-3.5 w-2/3 bg-slate-200 rounded-full" />
+               </div>
+             </div>
+           ) : activeJob ? (
+             <div className="w-full max-w-lg px-1 pt-2 pb-6">
                {renderActiveJobState()}
              </div>
            ) : (
