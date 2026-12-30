@@ -296,6 +296,7 @@ export default function RiderTaskFlow({ activeJob, onCompleteJob }) {
     activeJob.trackingHistory?.some(h => h.status === 'Destination Hub Received')
   );
   const isHubDrop = !isLastMileDelivery && (activeJob.deliveryMode === 'HUB_RELAY' || (activeJob.metadata?.deliveryType === 'Intercity Hub-and-Spoke' && !isSameRegion));
+  const isDirectDedicated = activeJob.deliveryMode === 'DIRECT_OUTSTATION' || activeJob.deliveryMode === 'DIRECT_DEDICATED';
   const sHub = activeJob.metadata?.sourceHub;
   const rawHubLat = sHub?.address?.lat ?? sHub?.lat;
   const rawHubLng = sHub?.address?.lng ?? sHub?.lng;

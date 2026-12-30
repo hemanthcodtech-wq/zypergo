@@ -742,7 +742,7 @@ export default function RiderApp() {
           }}
           onReached={(order) => {
             setFloatingNavOrder(null);
-            navigate(isPrefix ? '/rider/history' : '/history', { state: { activeTab: 'ongoing' } });
+            navigate(location.pathname.startsWith('/rider') ? '/rider/history' : '/history', { state: { activeTab: 'ongoing' } });
           }}
           onClose={() => setFloatingNavOrder(null)}
           onOpenMaps={(order) => {
@@ -757,7 +757,7 @@ export default function RiderApp() {
             });
           }}
           onCardPress={() => {
-            navigate(isPrefix ? '/rider/history' : '/history', { state: { activeTab: 'ongoing' } });
+            navigate(location.pathname.startsWith('/rider') ? '/rider/history' : '/history', { state: { activeTab: 'ongoing' } });
           }}
         />
       )}

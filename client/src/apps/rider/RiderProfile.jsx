@@ -340,6 +340,7 @@ export default function RiderProfile({ user: initialUser, onLogout, onStatusChan
     setTimeout(() => setActiveSettingsNotice(''), 2500);
   };
 
+  const [nightMode, setNightMode] = useState(() => localStorage.getItem('zypergo_rider_night') === 'true');
   const toggleNight = () => {
     const nextVal = !nightMode;
     setNightMode(nextVal);

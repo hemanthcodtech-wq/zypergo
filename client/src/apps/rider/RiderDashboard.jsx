@@ -695,7 +695,6 @@ export default function RiderDashboard({ user, onLogout, onStatusChange }) {
       });
       if (res.data.success) {
         alert('Cash Deposit Logged Successfully!');
-        setShowEarningsModal(false);
       }
     } catch (err) {
       alert('Failed to log deposit');
