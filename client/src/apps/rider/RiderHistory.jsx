@@ -42,11 +42,46 @@ export default function RiderHistory({ user }) {
 
   const [loading, setLoading] = useState(true);
   const [actionLoading, setActionLoading] = useState(false);
+  const getHistoryCacheKey = () => {
+    try {
+      const stored = localStorage.getItem('zypergo_user');
+      const u = stored ? JSON.parse(stored) : user;
+      const uid = u?.id || u?._id || user?.id || user?._id || 'anon';
+      return 'zypergo_cache_rider_history_' + uid;
+    } catch {
+      return 'zypergo_cache_rider_history_anon';
+    }
+  };
+  const readHistoryCache = () => {
+    try {
+      const raw = localStorage.getItem(getHistoryCacheKey());
+      if (!raw) return null;
+      const parsed = JSON.parse(raw);
+      return parsed && typeof parsed === 'object' ? parsed : null;
+    } catch {
+      return null;
+    }
+  };
+  const initialHistoryCache = readHistoryCache();
+  const preloadedJob = location.state?.preloadedJob || null;
+
   const [cancelledOrderInfo, setCancelledOrderInfo] = useState(null);
-  const [allRides, setAllRides] = useState([]);
-  const [ongoingRides, setOngoingRides] = useState([]);
-  const [completedRides, setCompletedRides] = useState([]);
-  const [rejectedRides, setRejectedRides] = useState([]);
+  const [allRides, setAllRides] = useState(() => {
+    const cached = initialHistoryCache?.data || [];
+    if (preloadedJob && !cached.some(r => String(r._id) === String(preloadedJob._id))) {
+      return [preloadedJob, ...cached];
+    }
+    return cached;
+  });
+  const [ongoingRides, setOngoingRides] = useState(() => {
+    const cached = initialHistoryCache?.ongoing || [];
+    if (preloadedJob && !cached.some(r => String(r._id) === String(preloadedJob._id))) {
+      return [preloadedJob, ...cached];
+    }
+    return cached;
+  });
+  const [completedRides, setCompletedRides] = useState(() => initialHistoryCache?.completed || []);
+  const [rejectedRides, setRejectedRides] = useState(() => initialHistoryCache?.rejected || []);
   const [selectedRide, setSelectedRide] = useState(null);
 
   // OTP State per ride
@@ -118,7 +153,8 @@ export default function RiderHistory({ user }) {
   }, [user?._id]);
 
   const fetchRiderHistory = async () => {
-    setLoading(true);
+    const hadCache = Boolean(readHistoryCache() || preloadedJob);
+    if (!hadCache) setLoading(true);
     try {
       const stored = localStorage.getItem('zypergo_user');
       const u = stored ? JSON.parse(stored) : user;
@@ -127,6 +163,10 @@ export default function RiderHistory({ user }) {
       // 1. Fetch real database bookings for this rider
       if (userId) {
         const res = await api.get(`/rider/history?userId=${userId}`);
+        const rejectedKey = 'zypergo_rejected_orders_' + userId;
+        const storedRejected = JSON.parse(localStorage.getItem(rejectedKey) || '[]');
+        setRejectedRides(storedRejected);
+
         if (res.data?.success) {
           const rawData = res.data.data || [];
           const rawOngoing = res.data.ongoing || [];
@@ -135,27 +175,20 @@ export default function RiderHistory({ user }) {
           setAllRides(rawData);
           setOngoingRides(rawOngoing);
           setCompletedRides(rawCompleted);
-        } else {
-          setAllRides([]);
-          setOngoingRides([]);
-          setCompletedRides([]);
-        }
 
-        // 2. Load rejected orders from localStorage
-        const rejectedKey = 'zypergo_rejected_orders_' + userId;
-        const storedRejected = JSON.parse(localStorage.getItem(rejectedKey) || '[]');
-        setRejectedRides(storedRejected);
-      } else {
-        setAllRides([]);
-        setOngoingRides([]);
-        setCompletedRides([]);
-        setRejectedRides([]);
+          try {
+            localStorage.setItem(getHistoryCacheKey(), JSON.stringify({
+              data: rawData,
+              ongoing: rawOngoing,
+              completed: rawCompleted,
+              rejected: storedRejected
+            }));
+          } catch {}
+        }
       }
     } catch (err) {
       console.warn('API history fetch notice:', err.message);
-      setAllRides([]);
-      setOngoingRides([]);
-      setCompletedRides([]);
+      // Keep cached data visible on transient network hiccup — never flash 0!
     } finally {
       setLoading(false);
     }

@@ -9,10 +9,27 @@ import ScheduledMissionsView from './ScheduledMissionsView';
 import { reverseGeocode } from '../../utils/locationService';
 
 export default function RiderDashboard({ user, onLogout, onStatusChange }) {
+  const getActiveJobCacheKey = () => {
+    const uid = user?.id || user?._id || 'anon';
+    return 'zypergo_cache_rider_active_job_' + uid;
+  };
   const [availableJobs, setAvailableJobs] = useState([]);
   const [myJobs, setMyJobs] = useState([]);
-  const [activeJob, setActiveJob] = useState(null);
-  const [jobsLoading, setJobsLoading] = useState(true);
+  const [activeJob, setActiveJob] = useState(() => {
+    try {
+      const raw = localStorage.getItem('zypergo_cache_rider_active_job_' + (user?.id || user?._id || 'anon'));
+      return raw ? JSON.parse(raw) : null;
+    } catch {
+      return null;
+    }
+  });
+  const [jobsLoading, setJobsLoading] = useState(() => {
+    try {
+      return !localStorage.getItem('zypergo_cache_rider_active_job_' + (user?.id || user?._id || 'anon'));
+    } catch {
+      return true;
+    }
+  });
   const [cancelledOrderInfo, setCancelledOrderInfo] = useState(null);
   const [dashboardMode, setDashboardMode] = useState('instant'); // 'instant' | 'scheduled'
   
@@ -283,8 +300,10 @@ export default function RiderDashboard({ user, onLogout, onStatusChange }) {
         
         if (active.length > 0) {
           setActiveJob(active[0]);
+          try { localStorage.setItem(getActiveJobCacheKey(), JSON.stringify(active[0])); } catch {}
         } else {
           setActiveJob(null);
+          try { localStorage.removeItem(getActiveJobCacheKey()); } catch {}
         }
       }
 
@@ -723,7 +742,7 @@ export default function RiderDashboard({ user, onLogout, onStatusChange }) {
     return (
       <button
         type="button"
-        onClick={() => navigate(window.location.pathname.startsWith('/rider') ? '/rider/history' : '/history', { state: { activeTab: 'ongoing' } })}
+        onClick={() => navigate(window.location.pathname.startsWith('/rider') ? '/rider/history' : '/history', { state: { activeTab: 'ongoing', preloadedJob: activeJob } })}
         className="w-full text-left bg-white rounded-3xl border border-slate-200/90 shadow-[0_12px_30px_-10px_rgba(15,23,42,0.18)] overflow-hidden hover:shadow-[0_16px_34px_-10px_rgba(15,23,42,0.24)] transition-all active:scale-[0.99] cursor-pointer"
       >
         {/* Dark Premium Header Strip */}
