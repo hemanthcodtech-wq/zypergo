@@ -46,6 +46,7 @@ const bookingSchema = new mongoose.Schema({
   },
   photos: {
     parcelUrl: { type: String },
+    parcelUrls: [{ type: String }],
     senderUrl: { type: String },
     billUrl: { type: String }
   },

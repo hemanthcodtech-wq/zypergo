@@ -585,6 +585,7 @@ export default function BookingFlow() {
     fragile: false,
     cashOnDelivery: false,
     parcelImage: '',
+    parcelImages: [],
 
     // Step 2: Vehicle & Helpers
     vehicle: 'Scooter',
@@ -684,42 +685,81 @@ export default function BookingFlow() {
     }));
   };
 
-  const handleImageUpload = (e) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
+  const appendParcelImages = (newDataUrls) => {
+    if (!newDataUrls || newDataUrls.length === 0) return;
+    setFormData(prev => {
+      const existing = Array.isArray(prev.parcelImages) && prev.parcelImages.length > 0
+        ? prev.parcelImages
+        : (prev.parcelImage ? [prev.parcelImage] : []);
+      const combined = [...existing, ...newDataUrls].slice(0, 6);
+      return {
+        ...prev,
+        parcelImages: combined,
+        parcelImage: combined[0] || ''
+      };
+    });
+  };
 
-    if (file.size > 8 * 1024 * 1024) {
-      alert('Image size should be less than 8MB');
+  const removeParcelImageAt = (index) => {
+    setFormData(prev => {
+      const existing = Array.isArray(prev.parcelImages) && prev.parcelImages.length > 0
+        ? prev.parcelImages
+        : (prev.parcelImage ? [prev.parcelImage] : []);
+      const next = existing.filter((_, i) => i !== index);
+      return {
+        ...prev,
+        parcelImages: next,
+        parcelImage: next[0] || ''
+      };
+    });
+  };
+
+  const handleImageUpload = (e) => {
+    const files = Array.from(e.target.files || []);
+    e.target.value = '';
+    if (files.length === 0) return;
+
+    const currentCount = (formData.parcelImages?.length || (formData.parcelImage ? 1 : 0));
+    const remainingSlots = Math.max(0, 6 - currentCount);
+    if (remainingSlots <= 0) {
+      alert('You can add up to 6 parcel photos.');
       return;
     }
 
-    const reader = new FileReader();
-    reader.onload = (event) => {
-      const img = new Image();
-      img.onload = () => {
-        const canvas = document.createElement('canvas');
-        let width = img.width;
-        let height = img.height;
-        const maxDim = 1200;
-        if (width > maxDim || height > maxDim) {
-          if (width > height) {
-            height = Math.round((height * maxDim) / width);
-            width = maxDim;
-          } else {
-            width = Math.round((width * maxDim) / height);
-            height = maxDim;
+    files.slice(0, remainingSlots).forEach((file) => {
+      if (file.size > 8 * 1024 * 1024) {
+        alert(`${file.name} exceeds 8MB limit and was skipped.`);
+        return;
+      }
+
+      const reader = new FileReader();
+      reader.onload = (event) => {
+        const img = new Image();
+        img.onload = () => {
+          const canvas = document.createElement('canvas');
+          let width = img.width;
+          let height = img.height;
+          const maxDim = 1200;
+          if (width > maxDim || height > maxDim) {
+            if (width > height) {
+              height = Math.round((height * maxDim) / width);
+              width = maxDim;
+            } else {
+              width = Math.round((width * maxDim) / height);
+              height = maxDim;
+            }
           }
-        }
-        canvas.width = width;
-        canvas.height = height;
-        const ctx = canvas.getContext('2d');
-        ctx.drawImage(img, 0, 0, width, height);
-        const compressedBase64 = canvas.toDataURL('image/jpeg', 0.75);
-        setFormData(prev => ({ ...prev, parcelImage: compressedBase64 }));
+          canvas.width = width;
+          canvas.height = height;
+          const ctx = canvas.getContext('2d');
+          ctx.drawImage(img, 0, 0, width, height);
+          const compressedBase64 = canvas.toDataURL('image/jpeg', 0.72);
+          appendParcelImages([compressedBase64]);
+        };
+        img.src = event.target.result;
       };
-      img.src = event.target.result;
-    };
-    reader.readAsDataURL(file);
+      reader.readAsDataURL(file);
+    });
   };
 
   // Direct Camera Capture States & Methods
@@ -782,8 +822,8 @@ export default function BookingFlow() {
     canvas.height = video.videoHeight || 480;
     const ctx = canvas.getContext('2d');
     ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
-    const dataUrl = canvas.toDataURL('image/jpeg', 0.8);
-    setFormData(prev => ({ ...prev, parcelImage: dataUrl }));
+    const dataUrl = canvas.toDataURL('image/jpeg', 0.75);
+    appendParcelImages([dataUrl]);
     closeCamera();
   };
 
@@ -919,7 +959,10 @@ export default function BookingFlow() {
           endTime: formData.pickupEndTime
         },
         photos: {
-          parcelUrl: formData.parcelImage || undefined
+          parcelUrl: (formData.parcelImages && formData.parcelImages[0]) || formData.parcelImage || undefined,
+          parcelUrls: (formData.parcelImages && formData.parcelImages.length > 0)
+            ? formData.parcelImages
+            : (formData.parcelImage ? [formData.parcelImage] : [])
         },
         preferences: {
           speed: 'Standard',
@@ -2529,8 +2572,13 @@ export default function BookingFlow() {
                   <div className="flex items-center justify-between gap-2 mb-2">
                     <h3 className="text-sm font-black text-slate-900 flex items-center gap-1.5 whitespace-nowrap shrink-0">
                       <Camera size={15} className="text-[#0052CC] shrink-0" />
-                      <span>Parcel Photo</span>
+                      <span>Parcel Photos</span>
                       <span className="text-red-500 font-black">*</span>
+                      {(formData.parcelImages?.length || 0) > 0 && (
+                        <span className="text-[10px] font-black text-emerald-700 bg-emerald-50 border border-emerald-200 px-1.5 py-0.5 rounded-full">
+                          {formData.parcelImages.length}/6
+                        </span>
+                      )}
                     </h3>
                     <div className="flex items-center gap-1.5 shrink-0">
                       <button
@@ -2541,19 +2589,19 @@ export default function BookingFlow() {
                         <Ban size={11} className="shrink-0" />
                         <span>Prohibited</span>
                       </button>
-                      {formData.parcelImage && (
+                      {(formData.parcelImages?.length > 0 || formData.parcelImage) && (
                         <button
                           type="button"
-                          onClick={() => setFormData(prev => ({ ...prev, parcelImage: '' }))}
+                          onClick={() => setFormData(prev => ({ ...prev, parcelImage: '', parcelImages: [] }))}
                           className="text-[10px] font-bold text-red-500 hover:text-red-700 flex items-center gap-0.5 cursor-pointer whitespace-nowrap shrink-0"
                         >
-                          <X size={12} /> Remove
+                          <X size={12} /> Clear All
                         </button>
                       )}
                     </div>
                   </div>
 
-                  {/* Hidden inputs for native camera & file gallery */}
+                  {/* Hidden inputs for native camera & multi-select gallery */}
                   <input
                     ref={cameraInputRef}
                     type="file"
@@ -2566,73 +2614,91 @@ export default function BookingFlow() {
                     ref={fileInputRef}
                     type="file"
                     accept="image/*"
+                    multiple
                     onChange={handleImageUpload}
                     className="hidden"
                   />
 
-                  {formData.parcelImage ? (
-                    <div className="relative rounded-2xl overflow-hidden border-2 border-emerald-400 bg-slate-50 shadow-xs">
-                      <img
-                        src={formData.parcelImage}
-                        alt="Parcel preview"
-                        className="w-full h-44 object-cover rounded-xl"
-                      />
-                      <div className="absolute top-2.5 right-2.5 flex items-center gap-1.5">
+                  {(() => {
+                    const photosList = (Array.isArray(formData.parcelImages) && formData.parcelImages.length > 0)
+                      ? formData.parcelImages
+                      : (formData.parcelImage ? [formData.parcelImage] : []);
+                    return photosList.length > 0 ? (
+                      <div className="space-y-2.5">
+                        <div className="grid grid-cols-3 gap-2">
+                          {photosList.map((imgSrc, idx) => (
+                            <div
+                              key={idx}
+                              className="relative rounded-xl overflow-hidden border-2 border-emerald-400 bg-slate-50 shadow-xs aspect-square"
+                            >
+                              <img
+                                src={imgSrc}
+                                alt={`Parcel ${idx + 1}`}
+                                className="w-full h-full object-cover"
+                              />
+                              <button
+                                type="button"
+                                onClick={() => removeParcelImageAt(idx)}
+                                className="absolute top-1 right-1 bg-red-500/95 text-white p-1 rounded-full shadow hover:bg-red-600 transition cursor-pointer"
+                                title="Remove photo"
+                              >
+                                <X size={11} />
+                              </button>
+                              <span className="absolute bottom-1 left-1 bg-emerald-600/90 text-white text-[9px] font-black px-1.5 py-0.5 rounded-md">
+                                #{idx + 1}
+                              </span>
+                            </div>
+                          ))}
+                        </div>
+                        {photosList.length < 6 && (
+                          <div className="grid grid-cols-2 gap-2">
+                            <button
+                              type="button"
+                              onClick={openCamera}
+                              className="py-2.5 px-3 rounded-xl border border-[#0052CC]/40 bg-blue-50/70 hover:bg-blue-100/70 text-[#0052CC] text-xs font-black flex items-center justify-center gap-1.5 cursor-pointer transition"
+                            >
+                              <Camera size={14} /> + Take Photo
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => fileInputRef.current?.click()}
+                              className="py-2.5 px-3 rounded-xl border border-slate-300 bg-slate-50 hover:bg-slate-100 text-slate-800 text-xs font-black flex items-center justify-center gap-1.5 cursor-pointer transition"
+                            >
+                              <UploadCloud size={14} className="text-[#0052CC]" /> + Add Gallery
+                            </button>
+                          </div>
+                        )}
+                      </div>
+                    ) : (
+                      <div className="grid grid-cols-2 gap-2.5">
+                        {/* Direct Camera Button */}
                         <button
                           type="button"
                           onClick={openCamera}
-                          className="bg-white/95 hover:bg-white text-slate-800 text-[11px] font-black px-2.5 py-1 rounded-lg shadow border border-slate-200 cursor-pointer flex items-center gap-1"
+                          className="flex flex-col items-center justify-center p-3.5 rounded-2xl border-2 border-dashed border-[#0052CC]/50 bg-blue-50/60 hover:bg-blue-100/60 hover:border-[#0052CC] transition cursor-pointer group text-center"
                         >
-                          <Camera size={12} className="text-[#0052CC]" /> Retake
+                          <div className="w-10 h-10 rounded-xl bg-[#0052CC] text-white flex items-center justify-center mb-1.5 shadow-sm group-hover:scale-105 transition-transform">
+                            <Camera size={20} />
+                          </div>
+                          <span className="text-xs font-black text-slate-900">Take Photo</span>
+                          <span className="text-[10px] font-semibold text-[#0052CC] mt-0.5">Direct Camera</span>
                         </button>
+
+                        {/* File Upload / Multi-Gallery Button */}
                         <button
                           type="button"
                           onClick={() => fileInputRef.current?.click()}
-                          className="bg-white/95 hover:bg-white text-slate-800 text-[11px] font-black px-2.5 py-1 rounded-lg shadow border border-slate-200 cursor-pointer flex items-center gap-1"
+                          className="flex flex-col items-center justify-center p-3.5 rounded-2xl border-2 border-dashed border-slate-300 bg-slate-50 hover:bg-slate-100 hover:border-slate-400 transition cursor-pointer group text-center"
                         >
-                          <UploadCloud size={12} className="text-slate-600" /> Files
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setFormData(prev => ({ ...prev, parcelImage: '' }))}
-                          className="bg-red-500 text-white p-1 rounded-lg shadow hover:bg-red-600 transition cursor-pointer"
-                        >
-                          <X size={14} />
+                          <div className="w-10 h-10 rounded-xl bg-white border border-slate-200 text-slate-700 flex items-center justify-center mb-1.5 shadow-2xs group-hover:scale-105 transition-transform">
+                            <UploadCloud size={20} className="text-[#0052CC]" />
+                          </div>
+                          <span className="text-xs font-black text-slate-900">Upload Photos</span>
+                          <span className="text-[10px] font-semibold text-slate-500 mt-0.5">Gallery (Multiple)</span>
                         </button>
                       </div>
-                      <div className="absolute bottom-2.5 left-2.5 bg-emerald-600/95 text-white text-[10px] font-black px-2.5 py-1 rounded-lg flex items-center gap-1 shadow">
-                        <Check size={12} /> Photo Attached
-                      </div>
-                    </div>
-                  ) : (
-                    <div className="grid grid-cols-2 gap-2.5">
-                      {/* Direct Camera Button */}
-                      <button
-                        type="button"
-                        onClick={openCamera}
-                        className="flex flex-col items-center justify-center p-3.5 rounded-2xl border-2 border-dashed border-[#0052CC]/50 bg-blue-50/60 hover:bg-blue-100/60 hover:border-[#0052CC] transition cursor-pointer group text-center"
-                      >
-                        <div className="w-10 h-10 rounded-xl bg-[#0052CC] text-white flex items-center justify-center mb-1.5 shadow-sm group-hover:scale-105 transition-transform">
-                          <Camera size={20} />
-                        </div>
-                        <span className="text-xs font-black text-slate-900">Take Photo</span>
-                        <span className="text-[10px] font-semibold text-[#0052CC] mt-0.5">Direct Camera</span>
-                      </button>
-
-                      {/* File Upload / Gallery Button */}
-                      <button
-                        type="button"
-                        onClick={() => fileInputRef.current?.click()}
-                        className="flex flex-col items-center justify-center p-3.5 rounded-2xl border-2 border-dashed border-slate-300 bg-slate-50 hover:bg-slate-100 hover:border-slate-400 transition cursor-pointer group text-center"
-                      >
-                        <div className="w-10 h-10 rounded-xl bg-white border border-slate-200 text-slate-700 flex items-center justify-center mb-1.5 shadow-2xs group-hover:scale-105 transition-transform">
-                          <UploadCloud size={20} className="text-[#0052CC]" />
-                        </div>
-                        <span className="text-xs font-black text-slate-900">Upload File</span>
-                        <span className="text-[10px] font-semibold text-slate-500 mt-0.5">Gallery / Files</span>
-                      </button>
-                    </div>
-                  )}
+                    );
+                  })()}
                 </div>
 
                 {/* Live Camera Viewfinder Modal */}

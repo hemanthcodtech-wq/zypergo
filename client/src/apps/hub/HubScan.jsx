@@ -551,66 +551,90 @@ export default function HubScan() {
                       </div>
                     )}
                   </div>
-                  {(previewOrder.photos?.parcelUrl || previewOrder.photos?.senderUrl || previewOrder.photos?.billUrl) && (
-                    <div className="pt-2 border-t border-amber-100 space-y-1.5">
-                      <span className="text-[10px] font-black uppercase tracking-wider text-amber-800 block">
-                        Parcel Images
-                      </span>
-                      <div className="flex flex-wrap gap-2">
-                        {previewOrder.photos?.parcelUrl && (
-                          <a
-                            href={getImageUrl(previewOrder.photos.parcelUrl)}
-                            target="_blank"
-                            rel="noreferrer"
-                            className="group relative block w-24 h-24 rounded-xl overflow-hidden border border-amber-200 bg-white shadow-xs"
-                          >
-                            <img
-                              src={getImageUrl(previewOrder.photos.parcelUrl)}
-                              alt="Parcel"
-                              className="w-full h-full object-cover group-hover:scale-105 transition-transform"
-                            />
-                            <span className="absolute bottom-0 inset-x-0 bg-black/60 text-white text-[9px] font-bold text-center py-0.5">
-                              Parcel
-                            </span>
-                          </a>
-                        )}
-                        {previewOrder.photos?.billUrl && (
-                          <a
-                            href={getImageUrl(previewOrder.photos.billUrl)}
-                            target="_blank"
-                            rel="noreferrer"
-                            className="group relative block w-24 h-24 rounded-xl overflow-hidden border border-amber-200 bg-white shadow-xs"
-                          >
-                            <img
-                              src={getImageUrl(previewOrder.photos.billUrl)}
-                              alt="Bill"
-                              className="w-full h-full object-cover group-hover:scale-105 transition-transform"
-                            />
-                            <span className="absolute bottom-0 inset-x-0 bg-black/60 text-white text-[9px] font-bold text-center py-0.5">
-                              Bill
-                            </span>
-                          </a>
-                        )}
-                        {previewOrder.photos?.senderUrl && (
-                          <a
-                            href={getImageUrl(previewOrder.photos.senderUrl)}
-                            target="_blank"
-                            rel="noreferrer"
-                            className="group relative block w-24 h-24 rounded-xl overflow-hidden border border-amber-200 bg-white shadow-xs"
-                          >
-                            <img
-                              src={getImageUrl(previewOrder.photos.senderUrl)}
-                              alt="Sender"
-                              className="w-full h-full object-cover group-hover:scale-105 transition-transform"
-                            />
-                            <span className="absolute bottom-0 inset-x-0 bg-black/60 text-white text-[9px] font-bold text-center py-0.5">
-                              Sender
-                            </span>
-                          </a>
-                        )}
+                  {(() => {
+                    const isRealUrl = (u) => Boolean(u && typeof u === 'string' && !u.includes('default-parcel.png'));
+                    const rawParcels = [
+                      ...(Array.isArray(previewOrder.photos?.parcelUrls) ? previewOrder.photos.parcelUrls : []),
+                      previewOrder.photos?.parcelUrl
+                    ].filter(isRealUrl);
+                    const uniqueParcels = [...new Set(rawParcels)];
+                    const billUrl = isRealUrl(previewOrder.photos?.billUrl) ? previewOrder.photos.billUrl : null;
+                    const senderUrl = isRealUrl(previewOrder.photos?.senderUrl) ? previewOrder.photos.senderUrl : null;
+                    if (uniqueParcels.length === 0 && !billUrl && !senderUrl) return null;
+                    return (
+                      <div className="pt-2 border-t border-amber-100 space-y-1.5">
+                        <span className="text-[10px] font-black uppercase tracking-wider text-amber-800 block">
+                          Parcel Images ({uniqueParcels.length + (billUrl ? 1 : 0) + (senderUrl ? 1 : 0)})
+                        </span>
+                        <div className="flex flex-wrap gap-2">
+                          {uniqueParcels.map((url, idx) => (
+                            <a
+                              key={idx}
+                              href={getImageUrl(url)}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="group relative block w-24 h-24 rounded-xl overflow-hidden border border-amber-200 bg-white shadow-xs"
+                            >
+                              <img
+                                src={getImageUrl(url)}
+                                alt={`Parcel ${idx + 1}`}
+                                onError={(e) => {
+                                  const a = e.currentTarget.closest('a');
+                                  if (a) a.style.display = 'none';
+                                }}
+                                className="w-full h-full object-cover group-hover:scale-105 transition-transform"
+                              />
+                              <span className="absolute bottom-0 inset-x-0 bg-black/60 text-white text-[9px] font-bold text-center py-0.5">
+                                {uniqueParcels.length > 1 ? `Parcel ${idx + 1}` : 'Parcel'}
+                              </span>
+                            </a>
+                          ))}
+                          {billUrl && (
+                            <a
+                              href={getImageUrl(billUrl)}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="group relative block w-24 h-24 rounded-xl overflow-hidden border border-amber-200 bg-white shadow-xs"
+                            >
+                              <img
+                                src={getImageUrl(billUrl)}
+                                alt="Bill"
+                                onError={(e) => {
+                                  const a = e.currentTarget.closest('a');
+                                  if (a) a.style.display = 'none';
+                                }}
+                                className="w-full h-full object-cover group-hover:scale-105 transition-transform"
+                              />
+                              <span className="absolute bottom-0 inset-x-0 bg-black/60 text-white text-[9px] font-bold text-center py-0.5">
+                                Bill
+                              </span>
+                            </a>
+                          )}
+                          {senderUrl && (
+                            <a
+                              href={getImageUrl(senderUrl)}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="group relative block w-24 h-24 rounded-xl overflow-hidden border border-amber-200 bg-white shadow-xs"
+                            >
+                              <img
+                                src={getImageUrl(senderUrl)}
+                                alt="Sender"
+                                onError={(e) => {
+                                  const a = e.currentTarget.closest('a');
+                                  if (a) a.style.display = 'none';
+                                }}
+                                className="w-full h-full object-cover group-hover:scale-105 transition-transform"
+                              />
+                              <span className="absolute bottom-0 inset-x-0 bg-black/60 text-white text-[9px] font-bold text-center py-0.5">
+                                Sender
+                              </span>
+                            </a>
+                          )}
+                        </div>
                       </div>
-                    </div>
-                  )}
+                    );
+                  })()}
                   {(previewOrder.packageDetails?.description || previewOrder.preferences?.handlingNotes) && (
                     <p className="text-[11px] font-medium text-slate-600">
                       Notes: {previewOrder.packageDetails?.description || previewOrder.preferences?.handlingNotes}

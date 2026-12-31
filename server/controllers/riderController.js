@@ -327,7 +327,9 @@ exports.updateJobStatus = async (req, res) => {
         return res.status(400).json({ success: false, error: `Invalid Pickup OTP. Please check with customer and try again.` });
       }
       booking.photos = booking.photos || {};
-      booking.photos.senderUrl = photoUrl || 'https://zypergo.com/images/default-parcel.png';
+      if (photoUrl) {
+        booking.photos.senderUrl = photoUrl;
+      }
     }
 
     if (status === 'Delivered') {
