@@ -49,13 +49,45 @@ export default function RiderEarnings({ user, onLogout }) {
     setProfilePhoto(getResolvedPhoto());
     setPhotoError(false);
   }, [user]);
+  const getWalletCacheKey = () => {
+    try {
+      const stored = localStorage.getItem('zypergo_user');
+      const u = stored ? JSON.parse(stored) : user;
+      const uid = u?._id || u?.id || user?._id || user?.id || 'anon';
+      return 'zypergo_cache_rider_wallet_' + uid;
+    } catch {
+      return 'zypergo_cache_rider_wallet_anon';
+    }
+  };
+
+  const readWalletCache = () => {
+    try {
+      const raw = localStorage.getItem(getWalletCacheKey());
+      if (!raw) return null;
+      const parsed = JSON.parse(raw);
+      return parsed && typeof parsed === 'object' ? parsed : null;
+    } catch {
+      return null;
+    }
+  };
+
+  const initialWalletCache = readWalletCache();
+
   const [amount, setAmount] = useState('');
   const [vpa, setVpa] = useState('');
-  const [localBalance, setLocalBalance] = useState(null);
-  const [liveEarnings, setLiveEarnings] = useState(null);
+  const [localBalance, setLocalBalance] = useState(() =>
+    initialWalletCache?.earnings?.walletBalance ?? user?.riderDetails?.earnings?.walletBalance ?? null
+  );
+  const [liveEarnings, setLiveEarnings] = useState(() =>
+    initialWalletCache?.earnings || user?.riderDetails?.earnings || null
+  );
   const [payoutNotice, setPayoutNotice] = useState(null);
-  const [history, setHistory] = useState([]);
-  const [withdrawals, setWithdrawals] = useState([]);
+  const [history, setHistory] = useState(() =>
+    Array.isArray(initialWalletCache?.history) ? initialWalletCache.history : []
+  );
+  const [withdrawals, setWithdrawals] = useState(() =>
+    Array.isArray(initialWalletCache?.withdrawals) ? initialWalletCache.withdrawals : []
+  );
   const navigate = useNavigate();
   const location = useLocation();
 
@@ -76,16 +108,32 @@ export default function RiderEarnings({ user, onLogout }) {
         api.get(`/rider/history?userId=${uid}`),
         api.get(`/rider/withdrawals?userId=${uid}`)
       ]);
+      const currentCache = readWalletCache() || {};
+      let nextEarnings = currentCache.earnings || liveEarnings || null;
+      let nextHistory = Array.isArray(currentCache.history) ? currentCache.history : history;
+      let nextWithdrawals = Array.isArray(currentCache.withdrawals) ? currentCache.withdrawals : withdrawals;
+
       if (meRes.status === 'fulfilled' && meRes.value?.data?.success && meRes.value.data.data?.riderDetails?.earnings) {
-        setLiveEarnings(meRes.value.data.data.riderDetails.earnings);
-        setLocalBalance(meRes.value.data.data.riderDetails.earnings.walletBalance ?? 0);
+        nextEarnings = meRes.value.data.data.riderDetails.earnings;
+        setLiveEarnings(nextEarnings);
+        setLocalBalance(nextEarnings.walletBalance ?? 0);
       }
       if (histRes.status === 'fulfilled' && histRes.value?.data?.success && Array.isArray(histRes.value.data.data)) {
-        setHistory(histRes.value.data.data);
+        nextHistory = histRes.value.data.data;
+        setHistory(nextHistory);
       }
       if (wdRes.status === 'fulfilled' && wdRes.value?.data?.success && Array.isArray(wdRes.value.data.data)) {
-        setWithdrawals(wdRes.value.data.data);
+        nextWithdrawals = wdRes.value.data.data;
+        setWithdrawals(nextWithdrawals);
       }
+
+      try {
+        localStorage.setItem(getWalletCacheKey(), JSON.stringify({
+          earnings: nextEarnings,
+          history: nextHistory,
+          withdrawals: nextWithdrawals
+        }));
+      } catch {}
     } catch (err) {
       console.error('Failed to fetch wallet data', err);
     }
