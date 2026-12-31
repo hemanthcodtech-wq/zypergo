@@ -508,7 +508,7 @@ export default function HubHome() {
                 </p>
               ) : (
                 activeList.map((order) => {
-                  const candidateHubs = allActiveHubs
+                  const rawCandidates = allActiveHubs
                     .filter(h => String(h._id) !== String(selectedHub._id))
                     .map(h => {
                       const roadKm = roadDistances[`${order._id}_${h._id}`];
@@ -520,6 +520,17 @@ export default function HubHome() {
                       };
                     })
                     .sort((a, b) => (a.distToDrop ?? 99999) - (b.distToDrop ?? 99999));
+
+                  const normalizeCity = (c) => String(c || '').trim().toLowerCase().replace(/\bbangalore\b/g, 'bengaluru');
+                  const dropAddrNorm = normalizeCity(order.dropLocation?.address);
+                  const cityMatchedHubs = rawCandidates.filter(h => {
+                    const hCity = normalizeCity(h.address?.city);
+                    return hCity && dropAddrNorm.includes(hCity);
+                  });
+                  const nearbyHubs = cityMatchedHubs.length > 0
+                    ? cityMatchedHubs
+                    : rawCandidates.filter(h => h.distToDrop != null && h.distToDrop <= 100);
+                  const candidateHubs = nearbyHubs.length > 0 ? nearbyHubs : rawCandidates;
 
                   const defaultTargetId = targetHubSelection[order._id]
                     || (order.metadata?.destinationHub?._id && String(order.metadata.destinationHub._id) !== String(selectedHub._id) ? order.metadata.destinationHub._id : '')
@@ -571,7 +582,7 @@ export default function HubHome() {
                               {candidateHubs.length === 0 && <option value="">No other active hubs available</option>}
                               {candidateHubs.map(h => (
                                 <option key={h._id} value={h._id}>
-                                  {h.name} — {h.address?.city || ''} {h.distToDrop != null ? `(${h.distToDrop} km road${h.isRoadDist ? '' : ' est.'})` : ''} • {h.address?.line1 || ''}
+                                  {h.name} — {h.address?.city || ''} {h.distToDrop != null ? `(${h.distToDrop} km${h.isRoadDist ? '' : ' est.'} to drop location)` : ''} • {h.address?.line1 || ''}
                                 </option>
                               ))}
                             </select>
