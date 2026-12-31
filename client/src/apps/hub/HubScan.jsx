@@ -585,7 +585,7 @@ export default function HubScan() {
                                 className="w-full h-full object-cover group-hover:scale-105 transition-transform"
                               />
                               <span className="absolute bottom-0 inset-x-0 bg-black/60 text-white text-[9px] font-bold text-center py-0.5">
-                                {uniqueParcels.length > 1 ? `Parcel ${idx + 1}` : 'Parcel'}
+                                {uniqueParcels.length > 1 ? `Photo ${idx + 1}` : 'Parcel'}
                               </span>
                             </a>
                           ))}

@@ -2694,7 +2694,7 @@ export default function BookingFlow() {
                             <UploadCloud size={20} className="text-[#0052CC]" />
                           </div>
                           <span className="text-xs font-black text-slate-900">Upload Photos</span>
-                          <span className="text-[10px] font-semibold text-slate-500 mt-0.5">Gallery (Multiple)</span>
+                          <span className="text-[10px] font-semibold text-slate-500 mt-0.5">Multiple angles (up to 6)</span>
                         </button>
                       </div>
                     );
