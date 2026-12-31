@@ -18,24 +18,25 @@ export default function RiderDashboard({ user, onLogout, onStatusChange }) {
   const [activeJob, setActiveJob] = useState(() => {
     try {
       const raw = localStorage.getItem('zypergo_cache_rider_active_job_' + (user?.id || user?._id || 'anon'));
-      return raw ? JSON.parse(raw) : null;
+      if (!raw || raw === 'none') return null;
+      return JSON.parse(raw);
     } catch {
       return null;
     }
   });
   const [jobsLoading, setJobsLoading] = useState(() => {
     try {
-      return !localStorage.getItem('zypergo_cache_rider_active_job_' + (user?.id || user?._id || 'anon'));
+      return localStorage.getItem('zypergo_cache_rider_active_job_' + (user?.id || user?._id || 'anon')) === null;
     } catch {
-      return true;
+      return false;
     }
   });
   const [cancelledOrderInfo, setCancelledOrderInfo] = useState(null);
   const [dashboardMode, setDashboardMode] = useState('instant'); // 'instant' | 'scheduled'
-  
+
   const [loading, setLoading] = useState(false);
   const [isOffline, setIsOffline] = useState(!navigator.onLine);
-  
+
   const getInitialOnlineState = () => {
     const storedOnline = localStorage.getItem('zypergo_captain_online');
     if (storedOnline !== null) {
@@ -89,7 +90,7 @@ export default function RiderDashboard({ user, onLogout, onStatusChange }) {
         try {
           const rev = await reverseGeocode(lat, lng);
           if (rev?.formattedAddress) address = rev.formattedAddress;
-        } catch {}
+        } catch { }
       }
 
       const homeLoc = { lat, lng, address };
@@ -123,7 +124,7 @@ export default function RiderDashboard({ user, onLogout, onStatusChange }) {
           try {
             const rev = await reverseGeocode(lat, lng);
             if (rev?.formattedAddress) addr = rev.formattedAddress;
-          } catch {}
+          } catch { }
           const homeLoc = { lat, lng, address: addr };
           const uid = user?._id || user?.id;
           if (uid) {
@@ -247,7 +248,7 @@ export default function RiderDashboard({ user, onLogout, onStatusChange }) {
       vibrationIntervalRef.current = null;
     }
     if ('vibrate' in navigator) {
-      try { navigator.vibrate(0); } catch (e) {}
+      try { navigator.vibrate(0); } catch (e) { }
     }
   };
 
@@ -259,7 +260,7 @@ export default function RiderDashboard({ user, onLogout, onStatusChange }) {
       audio.onended = () => {
         if (buzzerAudioRef.current && availableJobsRef.current?.length > 0 && !activeJobRef.current) {
           buzzerAudioRef.current.currentTime = 0;
-          buzzerAudioRef.current.play().catch(() => {});
+          buzzerAudioRef.current.play().catch(() => { });
         }
       };
       buzzerAudioRef.current = audio;
@@ -288,7 +289,7 @@ export default function RiderDashboard({ user, onLogout, onStatusChange }) {
         const allBookings = resAll.data.data || [];
         const currentRiderId = String(user?._id || user?.id || '');
         const active = allBookings.filter(b => {
-          if (!['Rider Assigned', 'Rider On the Way', 'Arrived at Pickup', 'Picked Up', 'In Transit', 'Out for Delivery'].includes(b.status)) {
+          if (!['Rider Assigned', 'Rider On the Way', 'Arrived at Pickup', 'Picked Up', 'In Transit', 'Arrived at Origin Hub', 'Out for Delivery'].includes(b.status)) {
             return false;
           }
           if (!currentRiderId) return false;
@@ -297,13 +298,13 @@ export default function RiderDashboard({ user, onLogout, onStatusChange }) {
           return inAssignedList || isDirectRider;
         });
         setMyJobs(active);
-        
+
         if (active.length > 0) {
           setActiveJob(active[0]);
-          try { localStorage.setItem(getActiveJobCacheKey(), JSON.stringify(active[0])); } catch {}
+          try { localStorage.setItem(getActiveJobCacheKey(), JSON.stringify(active[0])); } catch { }
         } else {
           setActiveJob(null);
-          try { localStorage.removeItem(getActiveJobCacheKey()); } catch {}
+          try { localStorage.setItem(getActiveJobCacheKey(), 'none'); } catch { }
         }
       }
 
@@ -329,7 +330,7 @@ export default function RiderDashboard({ user, onLogout, onStatusChange }) {
 
   useEffect(() => {
     fetchJobs();
-    
+
     // Poll for new jobs every 10 seconds
     const interval = setInterval(() => {
       fetchJobs();
@@ -384,11 +385,11 @@ export default function RiderDashboard({ user, onLogout, onStatusChange }) {
 
             // Push to backend
             if (user?._id) {
-               try {
-                 await api.post('/rider/location', { userId: user._id, lat: latitude, lng: longitude, address: resolvedAddress });
-               } catch (e) {
-                 // Ignore background ping fails
-               }
+              try {
+                await api.post('/rider/location', { userId: user._id, lat: latitude, lng: longitude, address: resolvedAddress });
+              } catch (e) {
+                // Ignore background ping fails
+              }
             }
           },
           (err) => console.error("Error watching position", err),
@@ -420,7 +421,7 @@ export default function RiderDashboard({ user, onLogout, onStatusChange }) {
       window.removeEventListener('zypergo_gps_update', handleGpsBroadcast);
       window.removeEventListener('zypergo_refresh_orders', handleInstantSync);
       document.removeEventListener('visibilitychange', handleVisibilityChange);
-      try { if (window.__onSyncOrders === handleInstantSync) delete window.__onSyncOrders; } catch (e) {}
+      try { if (window.__onSyncOrders === handleInstantSync) delete window.__onSyncOrders; } catch (e) { }
     };
   }, [riderDetails.isOnline, riderDetails.isOnBreak]);
 
@@ -450,7 +451,7 @@ export default function RiderDashboard({ user, onLogout, onStatusChange }) {
               body: `${pickupShort} ➔ ${dropShort} • Tap to accept`
             }));
           }
-        } catch (e) {}
+        } catch (e) { }
       }
 
       if (buzzerDelayTimerRef.current) clearTimeout(buzzerDelayTimerRef.current);
@@ -464,11 +465,11 @@ export default function RiderDashboard({ user, onLogout, onStatusChange }) {
       }, 450);
 
       if ('vibrate' in navigator) {
-        try { navigator.vibrate([1000, 500, 1000, 500]); } catch (e) {}
+        try { navigator.vibrate([1000, 500, 1000, 500]); } catch (e) { }
         if (!vibrationIntervalRef.current) {
           vibrationIntervalRef.current = setInterval(() => {
             if ('vibrate' in navigator && availableJobsRef.current?.length > 0 && !activeJobRef.current) {
-              try { navigator.vibrate([1000, 500, 1000, 500]); } catch (e) {}
+              try { navigator.vibrate([1000, 500, 1000, 500]); } catch (e) { }
             }
           }, 3000);
         }
@@ -515,7 +516,7 @@ export default function RiderDashboard({ user, onLogout, onStatusChange }) {
         if (data?.type === 'FCM_TOKEN' && data?.token) {
           handleRegisterToken(data.token);
         }
-      } catch (e) {}
+      } catch (e) { }
     };
 
     window.addEventListener('message', handleNativeMessage);
@@ -561,7 +562,7 @@ export default function RiderDashboard({ user, onLogout, onStatusChange }) {
               if (window.ReactNativeWebView && typeof window.ReactNativeWebView.postMessage === 'function') {
                 window.ReactNativeWebView.postMessage(JSON.stringify({ type: 'ORDER_COMPLETED', orderId: prev._id }));
               }
-            } catch (e) {}
+            } catch (e) { }
             return null;
           }
           return prev;
@@ -617,7 +618,7 @@ export default function RiderDashboard({ user, onLogout, onStatusChange }) {
           });
           localStorage.setItem(key, JSON.stringify(existing.slice(0, 50)));
         }
-      } catch (e) {}
+      } catch (e) { }
     }
     setAvailableJobs(prev => prev.filter(j => j._id !== job._id));
     navigate('/rider/history', { state: { activeTab: 'rejected' } });
@@ -630,7 +631,7 @@ export default function RiderDashboard({ user, onLogout, onStatusChange }) {
     if (job.status === 'Relay Handoff Pending' || job.status === 'Transhipment Pending') {
       const enteredOtp = window.prompt("Enter the 4-digit Handover OTP from the other Rider:");
       if (!enteredOtp) return;
-      
+
       setLoading(true);
       try {
         const res = await api.post(`/rider/jobs/${job._id}/accept-handover`, { newRiderId: captainId, otp: enteredOtp });
@@ -642,7 +643,7 @@ export default function RiderDashboard({ user, onLogout, onStatusChange }) {
         window.dispatchEvent(new CustomEvent('zypergo_toast', {
           detail: { message: err.response?.data?.error || 'Failed to accept handover', type: 'error' }
         }));
-        fetchJobs(); 
+        fetchJobs();
       } finally {
         setLoading(false);
       }
@@ -671,7 +672,7 @@ export default function RiderDashboard({ user, onLogout, onStatusChange }) {
       window.dispatchEvent(new CustomEvent('zypergo_toast', {
         detail: { message: errMsg, type: 'error' }
       }));
-      fetchJobs(); 
+      fetchJobs();
     } finally {
       setLoading(false);
     }
@@ -831,7 +832,7 @@ export default function RiderDashboard({ user, onLogout, onStatusChange }) {
         <RiderHeader
           user={user}
           onLogout={onLogout}
-          onShowEarnings={() => {}}
+          onShowEarnings={() => { }}
           onStatusChange={(status) => {
             if (status.isOnline !== undefined) {
               localStorage.setItem('zypergo_captain_online', status.isOnline ? 'true' : 'false');
@@ -867,14 +868,12 @@ export default function RiderDashboard({ user, onLogout, onStatusChange }) {
                   aria-checked={!!riderDetails.onMyWayToHome}
                   disabled={togglingTripPref}
                   onClick={handleToggleOnMyWayToHome}
-                  className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 focus:outline-none disabled:opacity-60 ${
-                    riderDetails.onMyWayToHome ? 'bg-emerald-600' : 'bg-slate-300'
-                  }`}
+                  className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 focus:outline-none disabled:opacity-60 ${riderDetails.onMyWayToHome ? 'bg-emerald-600' : 'bg-slate-300'
+                    }`}
                 >
                   <span
-                    className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow-sm transition duration-200 ${
-                      riderDetails.onMyWayToHome ? 'translate-x-5' : 'translate-x-0'
-                    }`}
+                    className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow-sm transition duration-200 ${riderDetails.onMyWayToHome ? 'translate-x-5' : 'translate-x-0'
+                      }`}
                   />
                 </button>
               </div>
@@ -1049,10 +1048,10 @@ export default function RiderDashboard({ user, onLogout, onStatusChange }) {
 
   return (
     <div className="h-full w-full flex-1 bg-[#F8FAFC] font-sans flex flex-col text-slate-900 overflow-hidden select-none">
-      <RiderHeader 
-        user={user} 
-        onLogout={onLogout} 
-        onShowEarnings={() => {}} 
+      <RiderHeader
+        user={user}
+        onLogout={onLogout}
+        onShowEarnings={() => { }}
         onStatusChange={(status) => {
           if (status.isOnline !== undefined) {
             localStorage.setItem('zypergo_captain_online', status.isOnline ? 'true' : 'false');
@@ -1060,20 +1059,20 @@ export default function RiderDashboard({ user, onLogout, onStatusChange }) {
           setRiderDetails(prev => ({ ...prev, ...status }));
           if (onStatusChange) onStatusChange(status);
           fetchJobs();
-        }} 
+        }}
       />
-      
+
       {isOffline && (
         <div className="bg-red-600 text-white text-center py-2 text-sm font-bold flex items-center justify-center gap-2 z-50">
-           <AlertTriangle size={16} /> No Internet Connection. Check your network.
+          <AlertTriangle size={16} /> No Internet Connection. Check your network.
         </div>
       )}
 
       <main className="flex-1 w-full flex flex-col relative overflow-hidden justify-center items-center">
-        
+
         {/* Background Map / Radar Pattern */}
-        <div className="absolute inset-0 pointer-events-none opacity-40" 
-             style={{ backgroundImage: 'radial-gradient(circle at center, #FFB703 1px, transparent 1px)', backgroundSize: '40px 40px' }}>
+        <div className="absolute inset-0 pointer-events-none opacity-40"
+          style={{ backgroundImage: 'radial-gradient(circle at center, #FFB703 1px, transparent 1px)', backgroundSize: '40px 40px' }}>
         </div>
 
         {/* Active Ride Preference Pills (Only shown when respective toggle is ON) */}
@@ -1125,85 +1124,85 @@ export default function RiderDashboard({ user, onLogout, onStatusChange }) {
 
         {/* Central Content Area */}
         <div className="w-full flex-1 flex flex-col items-center justify-center relative z-10 px-4 py-2 overflow-hidden">
-           
-           {jobsLoading ? (
-             <div className="w-full max-w-lg px-2 py-4">
-               <div className="bg-white/80 rounded-3xl border border-slate-200/70 p-5 shadow-sm space-y-3 animate-pulse">
-                 <div className="flex justify-between">
-                   <div className="h-5 w-28 bg-slate-200 rounded-full" />
-                   <div className="h-5 w-16 bg-slate-200 rounded-full" />
-                 </div>
-                 <div className="h-3.5 w-3/4 bg-slate-200 rounded-full" />
-                 <div className="h-3.5 w-2/3 bg-slate-200 rounded-full" />
-               </div>
-             </div>
-           ) : activeJob ? (
-             <div className="w-full max-w-lg px-1 pt-2 pb-6">
-               {renderActiveJobState()}
-             </div>
-           ) : (
-             <div className="flex flex-col items-center justify-center text-center my-auto">
-                {(!riderDetails.isOnline || riderDetails.isOnBreak) ? (
-                    // Offline / On Break State
-                    <div className="bg-white/85 backdrop-blur-xl p-6 rounded-3xl border border-white/60 max-w-sm w-full shadow-[0_8px_30px_rgba(0,0,0,0.04)]">
-                       <div className="w-14 h-14 bg-slate-100 rounded-full mx-auto mb-3 flex items-center justify-center border border-slate-200 shadow-inner">
-                         <Clock size={24} className={riderDetails.isOnBreak ? "text-amber-500" : "text-slate-400"} />
-                       </div>
-                       <h2 className="text-lg font-black uppercase tracking-wide text-slate-800 mb-1">
-                         {riderDetails.isOnBreak ? 'You are on Break' : 'You are Offline'}
-                       </h2>
-                       <p className="text-xs text-slate-500 font-medium leading-relaxed max-w-xs mx-auto">
-                         {riderDetails.isOnBreak 
-                           ? 'Tap "End Break" above when you are ready to receive delivery missions.' 
-                           : 'To start receiving delivery missions, tap "Go Online" above.'}
-                       </p>
-                       
-                       {!riderDetails.isOnBreak && (
-                         <button 
-                           onClick={() => {
-                             if ('geolocation' in navigator) {
-                               navigator.geolocation.getCurrentPosition(
-                                 (pos) => alert("Location access granted! You can now tap 'Go Online' above."),
-                                 (err) => alert("Please allow location access in your browser settings to continue.")
-                               );
-                             } else {
-                               alert("Geolocation is not supported by your browser.");
-                             }
-                           }}
-                           className="w-full mt-4 bg-[#FFB703] hover:bg-[#e5a400] text-slate-900 font-black text-xs uppercase tracking-wider py-2.5 px-4 rounded-xl shadow-md transition-all active:scale-[0.98]"
-                         >
-                           Grant Location Access
-                         </button>
-                       )}
-                     </div>
-                 ) : (
-                   // Online / Radar State
-                    <div className="flex flex-col items-center justify-center relative py-2 select-none">
-                      {/* Pulsing Radar Rings in Yellow */}
-                      <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-72 h-72 border-2 border-[#FFB703] rounded-full animate-ping opacity-20 pointer-events-none"></div>
-                      <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-52 h-52 border-2 border-[#FFB703] rounded-full animate-ping opacity-35 pointer-events-none" style={{ animationDelay: '400ms' }}></div>
-                      <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-36 h-36 border-2 border-[#FFB703] rounded-full animate-ping opacity-50 pointer-events-none" style={{ animationDelay: '800ms' }}></div>
-                      
-                      <div className="w-20 h-20 bg-white/90 backdrop-blur-md rounded-full mx-auto mb-4 flex items-center justify-center relative z-10 shadow-[0_0_35px_rgba(255,183,3,0.45)] border-4 border-[#FFB703]">
-                        <div className="w-14 h-14 bg-[#FFB703] rounded-full flex items-center justify-center shadow-inner">
-                          <Activity size={28} className="text-slate-950 animate-pulse" />
-                        </div>
-                      </div>
-                      
-                      <h2 className="text-xl sm:text-2xl font-black uppercase tracking-widest text-slate-900 mb-2 drop-shadow-sm">Searching for Orders...</h2>
-                      <p className="text-[11px] text-amber-900 font-black tracking-wider uppercase bg-amber-100/90 backdrop-blur-xl px-4 py-1.5 rounded-full border border-amber-300 shadow-xs">
-                        Radar Active • Searching nearby trips
-                      </p>
-                      
-                      {currentLocation && (
-                        <p className="text-[10px] text-slate-500 mt-3 font-mono bg-white/70 backdrop-blur-md border border-slate-200 px-3 py-1 rounded-full shadow-2xs">
-                          GPS: {currentLocation.lat.toFixed(4)}, {currentLocation.lng.toFixed(4)}
-                        </p>
-                      )}
+
+          {jobsLoading ? (
+            <div className="w-full max-w-lg px-2 py-4">
+              <div className="bg-white/80 rounded-3xl border border-slate-200/70 p-5 shadow-sm space-y-3 animate-pulse">
+                <div className="flex justify-between">
+                  <div className="h-5 w-28 bg-slate-200 rounded-full" />
+                  <div className="h-5 w-16 bg-slate-200 rounded-full" />
+                </div>
+                <div className="h-3.5 w-3/4 bg-slate-200 rounded-full" />
+                <div className="h-3.5 w-2/3 bg-slate-200 rounded-full" />
+              </div>
+            </div>
+          ) : activeJob ? (
+            <div className="w-full max-w-lg px-1 pt-2 pb-6">
+              {renderActiveJobState()}
+            </div>
+          ) : (
+            <div className="flex flex-col items-center justify-center text-center my-auto">
+              {(!riderDetails.isOnline || riderDetails.isOnBreak) ? (
+                // Offline / On Break State
+                <div className="bg-white/85 backdrop-blur-xl p-6 rounded-3xl border border-white/60 max-w-sm w-full shadow-[0_8px_30px_rgba(0,0,0,0.04)]">
+                  <div className="w-14 h-14 bg-slate-100 rounded-full mx-auto mb-3 flex items-center justify-center border border-slate-200 shadow-inner">
+                    <Clock size={24} className={riderDetails.isOnBreak ? "text-amber-500" : "text-slate-400"} />
+                  </div>
+                  <h2 className="text-lg font-black uppercase tracking-wide text-slate-800 mb-1">
+                    {riderDetails.isOnBreak ? 'You are on Break' : 'You are Offline'}
+                  </h2>
+                  <p className="text-xs text-slate-500 font-medium leading-relaxed max-w-xs mx-auto">
+                    {riderDetails.isOnBreak
+                      ? 'Tap "End Break" above when you are ready to receive delivery missions.'
+                      : 'To start receiving delivery missions, tap "Go Online" above.'}
+                  </p>
+
+                  {!riderDetails.isOnBreak && (
+                    <button
+                      onClick={() => {
+                        if ('geolocation' in navigator) {
+                          navigator.geolocation.getCurrentPosition(
+                            (pos) => alert("Location access granted! You can now tap 'Go Online' above."),
+                            (err) => alert("Please allow location access in your browser settings to continue.")
+                          );
+                        } else {
+                          alert("Geolocation is not supported by your browser.");
+                        }
+                      }}
+                      className="w-full mt-4 bg-[#FFB703] hover:bg-[#e5a400] text-slate-900 font-black text-xs uppercase tracking-wider py-2.5 px-4 rounded-xl shadow-md transition-all active:scale-[0.98]"
+                    >
+                      Grant Location Access
+                    </button>
+                  )}
+                </div>
+              ) : (
+                // Online / Radar State
+                <div className="flex flex-col items-center justify-center relative py-2 select-none">
+                  {/* Pulsing Radar Rings in Yellow */}
+                  <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-72 h-72 border-2 border-[#FFB703] rounded-full animate-ping opacity-20 pointer-events-none"></div>
+                  <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-52 h-52 border-2 border-[#FFB703] rounded-full animate-ping opacity-35 pointer-events-none" style={{ animationDelay: '400ms' }}></div>
+                  <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-36 h-36 border-2 border-[#FFB703] rounded-full animate-ping opacity-50 pointer-events-none" style={{ animationDelay: '800ms' }}></div>
+
+                  <div className="w-20 h-20 bg-white/90 backdrop-blur-md rounded-full mx-auto mb-4 flex items-center justify-center relative z-10 shadow-[0_0_35px_rgba(255,183,3,0.45)] border-4 border-[#FFB703]">
+                    <div className="w-14 h-14 bg-[#FFB703] rounded-full flex items-center justify-center shadow-inner">
+                      <Activity size={28} className="text-slate-950 animate-pulse" />
                     </div>
-                )}
-             </div>
-           )}
+                  </div>
+
+                  <h2 className="text-xl sm:text-2xl font-black uppercase tracking-widest text-slate-900 mb-2 drop-shadow-sm">Searching for Orders...</h2>
+                  <p className="text-[11px] text-amber-900 font-black tracking-wider uppercase bg-amber-100/90 backdrop-blur-xl px-4 py-1.5 rounded-full border border-amber-300 shadow-xs">
+                    Radar Active • Searching nearby trips
+                  </p>
+
+                  {currentLocation && (
+                    <p className="text-[10px] text-slate-500 mt-3 font-mono bg-white/70 backdrop-blur-md border border-slate-200 px-3 py-1 rounded-full shadow-2xs">
+                      GPS: {currentLocation.lat.toFixed(4)}, {currentLocation.lng.toFixed(4)}
+                    </p>
+                  )}
+                </div>
+              )}
+            </div>
+          )}
 
         </div>
 
@@ -1219,7 +1218,7 @@ export default function RiderDashboard({ user, onLogout, onStatusChange }) {
           return (
             <div className="fixed bottom-[70px] md:bottom-0 left-0 right-0 z-40 bg-white text-slate-900 rounded-t-3xl shadow-[0_-10px_40px_rgba(0,0,0,0.3)] border-t border-slate-200 p-6 pb-6 md:pb-10 max-w-lg mx-auto animate-in slide-in-from-bottom duration-300 ease-out">
               <div className="w-12 h-1.5 bg-slate-200 rounded-full mx-auto mb-6"></div>
-              
+
               <div className="flex justify-between items-start mb-6">
                 <div>
                   <div className="flex items-center gap-1.5 flex-wrap">
@@ -1279,15 +1278,15 @@ export default function RiderDashboard({ user, onLogout, onStatusChange }) {
               </div>
 
               <div className="flex gap-3">
-                <button 
-                  onClick={() => rejectJob(job)} 
+                <button
+                  onClick={() => rejectJob(job)}
                   className="w-1/3 h-14 bg-red-50 hover:bg-red-100 text-red-600 border border-red-200 font-black uppercase tracking-wider text-sm rounded-2xl flex items-center justify-center transition-all active:scale-95 cursor-pointer shadow-xs"
                 >
                   REJECT
                 </button>
-                <button 
-                  onClick={() => acceptJob(job)} 
-                  disabled={loading} 
+                <button
+                  onClick={() => acceptJob(job)}
+                  disabled={loading}
                   className="flex-1 h-14 bg-black text-[#FFB703] font-black uppercase tracking-wider text-base rounded-2xl shadow-xl hover:scale-[1.02] active:scale-95 transition-all disabled:opacity-70 disabled:hover:scale-100 flex items-center justify-center gap-2 cursor-pointer border border-[#FFB703]/30"
                 >
                   {loading ? 'ACCEPTING...' : 'ACCEPT MISSION'}
