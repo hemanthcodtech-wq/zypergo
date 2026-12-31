@@ -28,6 +28,9 @@ export default function HubApp() {
     localStorage.removeItem('zypergo_token');
     localStorage.removeItem('zypergo_user');
     setIsAuthenticated(false);
+    const loginPath = window.location.pathname.startsWith('/hub') ? '/hub/login' : '/login';
+    navigate(loginPath, { replace: true });
+    window.location.replace(loginPath);
   };
 
   const renderDashboard = () => (

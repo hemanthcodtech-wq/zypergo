@@ -59,13 +59,15 @@ export default function HubManagerDashboard({ onLogout }) {
   };
 
   const handleLogout = () => {
+    setMobileMenuOpen(false);
     if (onLogout) {
       onLogout();
     } else {
       localStorage.removeItem('zypergo_token');
       localStorage.removeItem('zypergo_user');
-      navigate('/');
-      window.location.reload();
+      const loginPath = window.location.pathname.startsWith('/hub') ? '/hub/login' : '/login';
+      navigate(loginPath, { replace: true });
+      window.location.replace(loginPath);
     }
   };
 
@@ -126,8 +128,9 @@ export default function HubManagerDashboard({ onLogout }) {
       {/* Footer / Logout */}
       <div className="p-3 border-t border-slate-100">
         <button
+          type="button"
           onClick={handleLogout}
-          className="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-semibold text-red-600 hover:bg-red-50 transition-colors"
+          className="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-semibold text-red-600 hover:bg-red-50 active:bg-red-100 transition-colors cursor-pointer"
         >
           <LogOut size={17} />
           <span>Logout</span>
