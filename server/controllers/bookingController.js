@@ -850,7 +850,7 @@ exports.getRouteDistance = async (req, res) => {
             origin: { location: { latLng: { latitude: oLat, longitude: oLng } } },
             destination: { location: { latLng: { latitude: dLat, longitude: dLng } } },
             travelMode: 'DRIVE',
-            routingPreference: 'TRAFFIC_AWARE'
+            routingPreference: req.query.static === '1' ? 'TRAFFIC_UNAWARE' : 'TRAFFIC_AWARE'
           })
         });
 

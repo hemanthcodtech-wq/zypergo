@@ -86,7 +86,7 @@ export default function HubHome() {
 
     Promise.allSettled(
       tasks.map(t =>
-        api.get(`/bookings/route-distance?originLat=${t.dLat}&originLng=${t.dLng}&destLat=${t.hLat}&destLng=${t.hLng}`)
+        api.get(`/bookings/route-distance?originLat=${t.hLat}&originLng=${t.hLng}&destLat=${t.dLat}&destLng=${t.dLng}&static=1`)
           .then(res => ({
             key: t.key,
             km: res.data?.success && typeof res.data.distanceKm === 'number'
