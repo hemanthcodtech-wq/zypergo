@@ -56,9 +56,24 @@ export default function HubScan() {
     setTimeout(() => scanInputRef.current?.focus(), 200);
   }, []);
 
+  const extractCleanScanCode = (raw) => {
+    const str = String(raw || '').trim();
+    if (!str) return '';
+    // If QR payload is JSON (e.g. {"trackingId":"ZYP...","handoffCode":"HUB-..."}), extract clean readable ID
+    if (str.startsWith('{') && str.endsWith('}')) {
+      try {
+        const parsed = JSON.parse(str);
+        const clean = parsed?.trackingId || parsed?.handoffCode || parsed?.code || parsed?.bookingId;
+        if (clean) return String(clean).trim();
+      } catch {}
+    }
+    return str;
+  };
+
   const fetchOrderPreview = useCallback(async (rawCode) => {
-    const cleaned = String(rawCode || '').trim();
+    const cleaned = extractCleanScanCode(rawCode);
     if (!cleaned) return;
+    setScanInput(cleaned);
     setPreviewLoading(true);
     setPreviewError('');
     setScanResult(null);
@@ -82,8 +97,9 @@ export default function HubScan() {
 
   const handleQrCameraDetected = useCallback((decodedText) => {
     setShowCameraScanner(false);
-    setScanInput(decodedText);
-    fetchOrderPreview(decodedText);
+    const cleanCode = extractCleanScanCode(decodedText);
+    setScanInput(cleanCode);
+    fetchOrderPreview(cleanCode);
   }, [fetchOrderPreview]);
 
   const executeScanCommit = async (targetCode, activeScanType = scanType) => {
@@ -155,7 +171,7 @@ export default function HubScan() {
   const activeTrackingForWeight = previewOrder?.trackingId || scanInput.trim();
 
   return (
-    <div className="max-w-6xl mx-auto space-y-4 animate-in fade-in duration-300">
+    <div className="max-w-6xl mx-auto w-full overflow-x-hidden space-y-4 animate-in fade-in duration-300">
       {showCameraScanner && (
         <QrCameraScanner
           onScan={handleQrCameraDetected}
@@ -163,17 +179,17 @@ export default function HubScan() {
         />
       )}
 
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 min-w-0">
         {/* LEFT COLUMN: Scanner Terminal & Manual Code Input */}
-        <div className="lg:col-span-5 bg-white p-5 rounded-xl border border-slate-200/80 shadow-xs space-y-5">
-          <div className="flex items-center justify-between gap-3">
-            <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-lg bg-gradient-to-br from-[#006D77] to-[#83C5BE] text-white flex items-center justify-center shadow-xs">
-                <Scan size={20} />
+        <div className="lg:col-span-5 min-w-0 bg-white p-3.5 sm:p-5 rounded-xl border border-slate-200/80 shadow-xs space-y-4 sm:space-y-5 overflow-hidden">
+          <div className="flex items-center justify-between gap-2 min-w-0">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-lg bg-gradient-to-br from-[#006D77] to-[#83C5BE] text-white flex items-center justify-center shadow-xs shrink-0">
+                <Scan size={18} />
               </div>
-              <div>
-                <h2 className="text-lg font-bold text-slate-900 tracking-tight">Hub Scan Terminal</h2>
-                <p className="text-slate-500 text-xs font-medium">Scan Rider QR or enter Handoff Code</p>
+              <div className="min-w-0">
+                <h2 className="text-base sm:text-lg font-bold text-slate-900 tracking-tight truncate">Hub Scan Terminal</h2>
+                <p className="text-slate-500 text-[11px] sm:text-xs font-medium truncate">Scan Rider QR or enter Handoff Code</p>
               </div>
             </div>
           </div>
@@ -185,16 +201,16 @@ export default function HubScan() {
               setScanType('SourceHubReceive');
               setShowCameraScanner(true);
             }}
-            className="w-full py-3.5 px-4 rounded-2xl bg-gradient-to-r from-[#006D77] to-teal-700 hover:from-[#005a63] hover:to-teal-800 text-white font-black text-sm flex items-center justify-center gap-2.5 shadow-md transition-all active:scale-[0.99] cursor-pointer"
+            className="w-full py-3 px-3 sm:px-4 rounded-2xl bg-gradient-to-r from-[#006D77] to-teal-700 hover:from-[#005a63] hover:to-teal-800 text-white font-black text-xs sm:text-sm flex items-center justify-center gap-2 shadow-md transition-all active:scale-[0.99] cursor-pointer"
           >
-            <Camera size={18} />
-            <span>OPEN CAMERA QR SCANNER (RIDER HANDOFF)</span>
+            <Camera size={17} className="shrink-0" />
+            <span className="truncate">SCAN RIDER QR (CAMERA)</span>
           </button>
 
-          <form onSubmit={handleFormSubmit} className="space-y-4">
+          <form onSubmit={handleFormSubmit} className="space-y-4 min-w-0">
             <div>
               <label className="block text-xs font-black text-slate-500 uppercase tracking-widest mb-2">Scan Mode</label>
-              <div className="grid grid-cols-3 gap-1.5">
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5">
                 {SCAN_TYPES.map((t) => (
                   <button
                     key={t.value}
@@ -203,7 +219,7 @@ export default function HubScan() {
                       setScanType(t.value);
                       setTimeout(() => scanInputRef.current?.focus(), 100);
                     }}
-                    className={`px-2.5 py-2 rounded-xl text-[11px] font-bold transition-all border text-left cursor-pointer ${
+                    className={`px-2.5 py-2 rounded-xl text-[11px] font-bold transition-all border text-left cursor-pointer min-w-0 ${
                       scanType === t.value
                         ? 'bg-slate-900 border-slate-900 text-white shadow-sm'
                         : 'bg-white border-slate-200 text-slate-600 hover:border-slate-300'
@@ -216,31 +232,44 @@ export default function HubScan() {
               </div>
             </div>
 
-            {/* Option 2: Manual Handoff Code / Tracking ID */}
+            {/* Option 2: Manual Handoff Code / Tracking ID + Inline QR Scanner Icon */}
             <div>
               <label className="block text-xs font-black text-slate-500 uppercase tracking-widest mb-2">
                 {scanType === 'SourceHubReceive' ? 'Handoff Code or Tracking ID' : 'Tracking Barcode'}
               </label>
-              <div className="relative">
-                <input
-                  ref={scanInputRef}
-                  type="text"
-                  value={scanInput}
-                  onChange={(e) => setScanInput(e.target.value)}
-                  placeholder={scanType === 'SourceHubReceive' ? 'Enter Handoff Code (e.g. HB...) or Tracking ID' : 'Scan or type Tracking ID'}
-                  className="w-full bg-white text-slate-900 pl-4 pr-28 py-3.5 rounded-2xl border-2 border-slate-200 outline-none focus:border-[#006D77] focus:ring-4 focus:ring-[#006D77]/10 font-mono font-bold text-sm transition-all"
-                  disabled={scanLoading || previewLoading}
-                />
+              <div className="flex items-center gap-2 w-full min-w-0">
+                <div className="relative flex-1 min-w-0">
+                  <input
+                    ref={scanInputRef}
+                    type="text"
+                    value={scanInput}
+                    onChange={(e) => setScanInput(extractCleanScanCode(e.target.value))}
+                    placeholder={scanType === 'SourceHubReceive' ? 'Handoff Code / Tracking ID' : 'Scan or type Tracking ID'}
+                    className="w-full bg-white text-slate-900 pl-3.5 pr-11 py-3 rounded-2xl border-2 border-slate-200 outline-none focus:border-[#006D77] focus:ring-4 focus:ring-[#006D77]/10 font-mono font-bold text-xs sm:text-sm transition-all min-w-0"
+                    disabled={scanLoading || previewLoading}
+                  />
+                  <button
+                    type="button"
+                    title="Scan QR Code"
+                    onClick={() => {
+                      setScanType('SourceHubReceive');
+                      setShowCameraScanner(true);
+                    }}
+                    className="absolute right-1.5 top-1/2 -translate-y-1/2 w-8 h-8 rounded-xl bg-teal-50 hover:bg-teal-100 text-[#006D77] flex items-center justify-center border border-teal-200 cursor-pointer transition-colors"
+                  >
+                    <QrCode size={16} />
+                  </button>
+                </div>
                 <button
                   type="submit"
                   disabled={scanLoading || previewLoading || !scanInput.trim()}
-                  className="absolute right-1.5 top-1.5 bottom-1.5 bg-[#006D77] text-white px-4 rounded-xl font-black text-xs hover:bg-[#005a63] disabled:opacity-50 transition-colors flex items-center justify-center gap-1.5 cursor-pointer"
+                  className="bg-[#006D77] text-white px-3.5 sm:px-4 py-3 rounded-2xl font-black text-xs hover:bg-[#005a63] disabled:opacity-50 transition-colors flex items-center justify-center gap-1.5 shrink-0 cursor-pointer"
                 >
                   {scanLoading || previewLoading ? (
                     <Loader2 className="animate-spin" size={16} />
                   ) : scanType === 'SourceHubReceive' ? (
                     <>
-                      <Search size={14} /> FETCH
+                      <Search size={14} /> <span>FETCH</span>
                     </>
                   ) : (
                     'ENTER'

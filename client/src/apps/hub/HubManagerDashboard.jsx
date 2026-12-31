@@ -200,7 +200,7 @@ export default function HubManagerDashboard({ onLogout }) {
         </header>
 
         {/* Main Content */}
-        <main className="flex-1 p-4 md:p-6 overflow-x-hidden">
+        <main className="flex-1 p-3 sm:p-4 md:p-6 overflow-x-hidden max-w-full min-w-0">
           <Outlet context={{ user, selectedHub, setSelectedHub, hubs, setHubs, fetchUnscannedAlerts, unscannedAlerts }} />
         </main>
       </div>
