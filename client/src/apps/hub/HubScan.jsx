@@ -63,11 +63,15 @@ export default function HubScan() {
     if (str.startsWith('{') && str.endsWith('}')) {
       try {
         const parsed = JSON.parse(str);
-        const clean = parsed?.trackingId || parsed?.handoffCode || parsed?.code || parsed?.bookingId;
-        if (clean) return String(clean).trim();
+        const clean = parsed?.trackingId || parsed?.hubHandoffCode || parsed?.handoffCode || parsed?.code || parsed?.bookingId;
+        if (clean) return String(clean).replace(/^#/, '').trim();
       } catch {}
     }
-    return str;
+    const zypMatch = str.match(/ZYP\d{4,}/i);
+    if (zypMatch) return zypMatch[0].toUpperCase();
+    const hubMatch = str.match(/(?:HUB-[A-Z0-9]{4,}|HB[A-Z0-9]{4,})/i);
+    if (hubMatch) return hubMatch[0].toUpperCase();
+    return str.replace(/^#/, '').trim();
   };
 
   const fetchOrderPreview = useCallback(async (rawCode) => {

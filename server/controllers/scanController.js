@@ -3,7 +3,7 @@ const Booking = require('../models/Booking');
 const ScanEvent = require('../models/ScanEvent');
 const User = require('../models/User');
 
-// Parse QR JSON payload or plain trackingId / hubHandoffCode string
+// Parse QR JSON payload, partial/malformed JSON, URL, #ZYP..., or plain trackingId / hubHandoffCode string
 function parseScanPayload(rawInput) {
   if (!rawInput) return { code: '', bookingId: null, trackingId: null };
   const trimmed = String(rawInput).trim();
@@ -11,15 +11,28 @@ function parseScanPayload(rawInput) {
     try {
       const parsed = JSON.parse(trimmed);
       return {
-        code: (parsed.code || parsed.hubHandoffCode || parsed.trackingId || '').trim(),
+        code: String(parsed.code || parsed.hubHandoffCode || parsed.handoffCode || parsed.trackingId || '').replace(/^#/, '').trim(),
         bookingId: parsed.bookingId || parsed.id || null,
-        trackingId: parsed.trackingId ? String(parsed.trackingId).trim() : null
+        trackingId: parsed.trackingId ? String(parsed.trackingId).replace(/^#/, '').trim() : null
       };
     } catch (_) {
-      // Fallback to raw string
+      // Fallback to regex extraction below
     }
   }
-  return { code: trimmed, bookingId: null, trackingId: trimmed };
+  const zypMatch = trimmed.match(/ZYP\d{4,}/i);
+  if (zypMatch) {
+    return { code: zypMatch[0].toUpperCase(), bookingId: null, trackingId: zypMatch[0].toUpperCase() };
+  }
+  const oidMatch = trimmed.match(/\b[a-f0-9]{24}\b/i);
+  if (oidMatch) {
+    return { code: oidMatch[0], bookingId: oidMatch[0], trackingId: null };
+  }
+  const hubCodeMatch = trimmed.match(/(?:HUB-[A-Z0-9]{4,}|HB[A-Z0-9]{4,})/i);
+  if (hubCodeMatch) {
+    return { code: hubCodeMatch[0].toUpperCase(), bookingId: null, trackingId: null };
+  }
+  const stripped = trimmed.replace(/^#/, '').trim();
+  return { code: stripped, bookingId: null, trackingId: stripped };
 }
 
 function isHubEligibleBooking(booking) {
@@ -76,11 +89,16 @@ async function findBookingByCode(rawInput, explicitBookingId, populateDetails = 
     if (booking) return booking;
   }
 
-  // 3. Fallback: short suffix code (e.g. HUB-XXXXXX or last 6 chars of trackingId)
-  const cleanCode = lookup.replace(/^HUB-/i, '').trim();
+  // 3. Fallback: short suffix code (e.g. HUB-XXXXXX, HBXXXXXX, or last 6 chars of trackingId)
+  const cleanCode = lookup.replace(/^(?:#|HUB-|HB-)/i, '').trim();
   if (cleanCode.length >= 4) {
     const suffixRegex = new RegExp(`${cleanCode.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, 'i');
-    booking = await buildQuery({ trackingId: suffixRegex });
+    booking = await buildQuery({
+      $or: [
+        { trackingId: suffixRegex },
+        { hubHandoffCode: suffixRegex }
+      ]
+    });
     if (booking) return booking;
   }
 
@@ -562,6 +580,7 @@ exports.previewScan = async (req, res) => {
 
     const booking = await findBookingByCode(rawCode, explicitBookingId, true);
     if (!booking) {
+      console.warn('[Scan Preview] 404 — rawCode:', JSON.stringify(rawCode), 'hubId:', hubId);
       return res.status(404).json({ success: false, error: 'Order not found. Please check the QR code or Handoff Code.' });
     }
 
