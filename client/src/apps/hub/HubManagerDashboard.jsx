@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import {
-  Scan, FileText, Warehouse, Activity, LayoutDashboard, LogOut,
-  User, Bell, PlusCircle, Menu, X, MapPin
+  Scan, FileText, Activity, LayoutDashboard, LogOut,
+  User, Bell, PlusCircle, Menu, X, MapPin, Truck
 } from 'lucide-react';
 import { NavLink, Outlet, useNavigate } from 'react-router-dom';
 import api from '../../api';
@@ -10,8 +10,8 @@ const NAV_ITEMS = [
   { id: 'dashboard', path: '/dashboard', label: 'Dashboard', icon: LayoutDashboard, end: true },
   { id: 'book', path: '/dashboard/book', label: 'Book Parcel', icon: PlusCircle },
   { id: 'scan', path: '/dashboard/scan', label: 'Scan Desk', icon: Scan },
+  { id: 'dispatch', path: '/dashboard/dispatch', label: 'Pending to Dest Hub', icon: Truck },
   { id: 'manifests', path: '/dashboard/manifests', label: 'Manifests', icon: FileText },
-  { id: 'inventory', path: '/dashboard/inventory', label: 'Inventory', icon: Warehouse },
   { id: 'records', path: '/dashboard/records', label: 'Records', icon: Activity },
   { id: 'account', path: '/dashboard/account', label: 'Account & Location', icon: User },
 ];

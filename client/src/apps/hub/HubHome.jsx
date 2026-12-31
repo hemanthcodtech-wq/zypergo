@@ -266,32 +266,50 @@ export default function HubHome() {
         </div>
       )}
 
-      {/* Stats Grid */}
-      {selectedHub && (
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-          {[
-            { label: 'Current Load', value: selectedHub.capacity?.currentParcels || 0, max: selectedHub.capacity?.maxCapacity, color: '#006D77', icon: Package },
-            { label: 'Max Capacity', value: selectedHub.capacity?.maxCapacity || 0, color: '#3B82F6', icon: Archive },
-            { label: 'Manifests Today', value: manifests.filter(m => new Date(m.createdAt).toDateString() === new Date().toDateString()).length, color: '#8B5CF6', icon: FileText },
-            { label: 'Unscanned Alerts', value: unscannedAlerts?.length || 0, color: unscannedAlerts?.length > 0 ? '#EF4444' : '#22C55E', icon: AlertTriangle }
-          ].map(stat => (
-            <div key={stat.label} className="bg-white rounded-xl p-4 border border-slate-200/80 shadow-xs hover:border-slate-300 transition-colors group">
-              <div className="flex items-center justify-between mb-2">
-                <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500">{stat.label}</span>
-                <div className="p-1.5 rounded-lg" style={{ background: stat.color + '15' }}>
-                  <stat.icon size={16} style={{ color: stat.color }} />
+      {/* Stats Grid — Live Hub KPIs */}
+      {selectedHub && (() => {
+        const todayStr = new Date().toDateString();
+        const receivedTodayCount = relayOrders.filter(o =>
+          (!o.metadata?.sourceHub || String(o.metadata.sourceHub?._id || o.metadata.sourceHub) === String(selectedHub._id)) &&
+          new Date(o.updatedAt || o.createdAt).toDateString() === todayStr &&
+          ['Source Hub Received', 'In Transit', 'Destination Hub Received', 'Out for Delivery', 'Delivered'].includes(o.status)
+        ).length;
+        const pendingDestCount = relayOrders.filter(o =>
+          o.status === 'Source Hub Received' &&
+          (!o.metadata?.sourceHub || String(o.metadata.sourceHub?._id || o.metadata.sourceHub) === String(selectedHub._id))
+        ).length;
+        const completedDispatchCount = relayOrders.filter(o =>
+          ['In Transit', 'Destination Hub Received', 'Out for Delivery', 'Delivered'].includes(o.status) &&
+          String(o.metadata?.sourceHub?._id || o.metadata?.sourceHub) === String(selectedHub._id)
+        ).length;
+        const walletAmt = Number(hubEarnings?.balance || 0);
+
+        return (
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+            {[
+              { label: 'Received Today', value: receivedTodayCount, color: '#006D77', icon: Package, onClick: () => navigate('/dashboard/dispatch') },
+              { label: 'Pending to Dest Hub', value: pendingDestCount, color: '#F59E0B', icon: Truck, onClick: () => navigate('/dashboard/dispatch') },
+              { label: 'Dispatched / Completed', value: completedDispatchCount, color: '#10B981', icon: CheckCircle2, onClick: () => navigate('/dashboard/dispatch') },
+              { label: 'Hub Earnings (Wallet)', value: `₹${walletAmt.toLocaleString('en-IN')}`, color: '#0052CC', icon: Wallet, onClick: () => setShowHubWithdraw(v => !v) }
+            ].map(stat => (
+              <button
+                key={stat.label}
+                type="button"
+                onClick={stat.onClick}
+                className="bg-white rounded-xl p-4 border border-slate-200/80 shadow-xs hover:border-slate-300 transition-colors text-left cursor-pointer"
+              >
+                <div className="flex items-center justify-between mb-2">
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500">{stat.label}</span>
+                  <div className="p-1.5 rounded-lg" style={{ background: stat.color + '15' }}>
+                    <stat.icon size={16} style={{ color: stat.color }} />
+                  </div>
                 </div>
-              </div>
-              <div className="text-2xl font-bold text-slate-900 tracking-tight">{stat.value.toLocaleString()}</div>
-              {stat.max && (
-                <div className="mt-2 h-1.5 bg-slate-100 rounded-full overflow-hidden">
-                  <div className="h-full rounded-full" style={{ width: `${Math.min(100, (stat.value / stat.max) * 100)}%`, background: stat.color }} />
-                </div>
-              )}
-            </div>
-          ))}
-        </div>
-      )}
+                <div className="text-2xl font-black text-slate-900 tracking-tight">{stat.value}</div>
+              </button>
+            ))}
+          </div>
+        );
+      })()}
 
       {/* Quick Actions */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
@@ -328,19 +346,19 @@ export default function HubHome() {
           </button>
         </div>
 
-        {/* Create Manifest */}
+        {/* Pending to Dest Hub */}
         <div className="bg-gradient-to-br from-[#6366F1] to-[#4338ca] rounded-xl p-4 text-white shadow-sm relative overflow-hidden group flex flex-col justify-between">
           <div className="flex items-start justify-between gap-3">
             <div>
-              <h3 className="font-bold text-sm tracking-tight">Create Manifest</h3>
-              <p className="text-xs opacity-80 mt-0.5">Group parcels into bags & consignments</p>
+              <h3 className="font-bold text-sm tracking-tight">Pending to Dest Hub</h3>
+              <p className="text-xs opacity-80 mt-0.5">Full parcel photos, phones &amp; dispatch</p>
             </div>
             <div className="p-2 rounded-lg bg-white/15 shrink-0">
-              <FileText size={18} />
+              <Truck size={18} />
             </div>
           </div>
-          <button onClick={() => navigate('/dashboard/manifests')} className="mt-3 w-fit bg-white/20 hover:bg-white/30 border border-white/25 text-white font-bold px-3.5 py-1.5 rounded-lg text-xs transition-all flex items-center gap-1.5">
-            Create Now <ChevronRight size={14} className="group-hover:translate-x-0.5 transition-transform" />
+          <button onClick={() => navigate('/dashboard/dispatch')} className="mt-3 w-fit bg-white/20 hover:bg-white/30 border border-white/25 text-white font-bold px-3.5 py-1.5 rounded-lg text-xs transition-all flex items-center gap-1.5 cursor-pointer">
+            Open Dispatch <ChevronRight size={14} className="group-hover:translate-x-0.5 transition-transform" />
           </button>
         </div>
       </div>
