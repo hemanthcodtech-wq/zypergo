@@ -968,7 +968,7 @@ exports.getHistory = async (req, res) => {
     if (!userId) return res.status(400).json({ success: false, error: 'User ID is required' });
 
     const ongoingStatuses = ['Rider Assigned', 'Rider On the Way', 'Arrived at Pickup', 'Picked Up', 'In Transit', 'Arrived at Origin Hub', 'Out for Delivery', 'Relay Handoff Pending', 'Transhipment Pending'];
-    const completedStatuses = ['Delivered', 'Source Hub Received', 'Destination Hub Received', 'Cancelled', 'Failed'];
+    const completedStatuses = ['Delivered', 'Source Hub Received', 'Destination Hub Received'];
 
     const allRiderBookings = await Booking.find({
       $or: [

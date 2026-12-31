@@ -30,6 +30,24 @@ import { getImageUrl } from '../../utils/imageUrl';
 import { openTurnByTurnNavigation } from '../../utils/navigationHelper';
 import HubQrCode from '../../components/common/HubQrCode';
 
+const ONGOING_STATUSES = [
+  'Rider Assigned',
+  'Rider On the Way',
+  'Arrived at Pickup',
+  'Picked Up',
+  'In Transit',
+  'Arrived at Origin Hub',
+  'Out for Delivery',
+  'Relay Handoff Pending',
+  'Transhipment Pending'
+];
+
+const COMPLETED_STATUSES = [
+  'Delivered',
+  'Source Hub Received',
+  'Destination Hub Received'
+];
+
 export default function RiderHistory({ user }) {
   const navigate = useNavigate();
   const location = useLocation();
@@ -75,14 +93,29 @@ export default function RiderHistory({ user }) {
     return cached;
   });
   const [ongoingRides, setOngoingRides] = useState(() => {
-    const cached = initialHistoryCache?.ongoing || [];
-    if (preloadedJob && !cached.some(r => String(r._id) === String(preloadedJob._id))) {
-      return [preloadedJob, ...cached];
+    const cachedAll = initialHistoryCache?.data || [];
+    const cachedOngoing = initialHistoryCache?.ongoing || [];
+    const merged = [...cachedOngoing];
+    cachedAll.forEach((r) => {
+      if (ONGOING_STATUSES.includes(r.status) && !merged.some((x) => String(x._id) === String(r._id))) {
+        merged.push(r);
+      }
+    });
+    if (preloadedJob && ONGOING_STATUSES.includes(preloadedJob.status) && !merged.some((r) => String(r._id) === String(preloadedJob._id))) {
+      return [preloadedJob, ...merged];
     }
-    return cached;
+    return merged;
   });
-  const [completedRides, setCompletedRides] = useState(() => initialHistoryCache?.completed || []);
-  const [rejectedRides, setRejectedRides] = useState(() => initialHistoryCache?.rejected || []);
+  const [completedRides, setCompletedRides] = useState(() => {
+    const cachedAll = initialHistoryCache?.data || [];
+    const cachedCompleted = initialHistoryCache?.completed || [];
+    const source = cachedAll.length > 0 ? cachedAll : cachedCompleted;
+    return source.filter((r) => COMPLETED_STATUSES.includes(r.status));
+  });
+  const [rejectedRides, setRejectedRides] = useState(() => {
+    const cachedRejected = initialHistoryCache?.rejected || [];
+    return cachedRejected.filter((r) => !ONGOING_STATUSES.includes(r.status) && !COMPLETED_STATUSES.includes(r.status));
+  });
   const [selectedRide, setSelectedRide] = useState(null);
 
   // OTP State per ride
@@ -171,18 +204,28 @@ export default function RiderHistory({ user }) {
         if (res.data?.success) {
           const rawData = res.data.data || [];
           const rawOngoing = res.data.ongoing || [];
-          const rawCompleted = res.data.completed || [];
+          const normalizedOngoing = [...rawData.filter((r) => ONGOING_STATUSES.includes(r.status))];
+          rawOngoing.forEach((r) => {
+            if (ONGOING_STATUSES.includes(r.status) && !normalizedOngoing.some((x) => String(x._id) === String(r._id))) {
+              normalizedOngoing.push(r);
+            }
+          });
+          const normalizedCompleted = rawData.filter((r) => COMPLETED_STATUSES.includes(r.status));
+          const normalizedRejected = storedRejected.filter(
+            (r) => !ONGOING_STATUSES.includes(r.status) && !COMPLETED_STATUSES.includes(r.status)
+          );
 
           setAllRides(rawData);
-          setOngoingRides(rawOngoing);
-          setCompletedRides(rawCompleted);
+          setOngoingRides(normalizedOngoing);
+          setCompletedRides(normalizedCompleted);
+          setRejectedRides(normalizedRejected);
 
           try {
             localStorage.setItem(getHistoryCacheKey(), JSON.stringify({
               data: rawData,
-              ongoing: rawOngoing,
-              completed: rawCompleted,
-              rejected: storedRejected
+              ongoing: normalizedOngoing,
+              completed: normalizedCompleted,
+              rejected: normalizedRejected
             }));
           } catch { }
         }
@@ -646,7 +689,7 @@ export default function RiderHistory({ user }) {
             </div>
           ) : (
             filteredRides.map((ride) => {
-              const isOngoing = ['Rider Assigned', 'Rider On the Way', 'Arrived at Pickup', 'Picked Up', 'In Transit', 'Arrived at Origin Hub', 'Out for Delivery'].includes(ride.status);
+              const isOngoing = ONGOING_STATUSES.includes(ride.status);
               const isRejected = activeTab === 'rejected' || ride.status === 'Rejected';
               const isDelivered = ride.status === 'Delivered';
               const { isHubDrop, hubName, hubAddr } = getHubDropInfo(ride);
