@@ -23,6 +23,7 @@ export default function HubHome() {
   const [allActiveHubs, setAllActiveHubs] = useState([]);
   const [relayTab, setRelayTab] = useState('origin'); // 'origin' | 'incoming' | 'destination'
   const [targetHubSelection, setTargetHubSelection] = useState({});
+  const [roadDistances, setRoadDistances] = useState({});
   const [actionBusyId, setActionBusyId] = useState(null);
   const [relayNotice, setRelayNotice] = useState('');
   const [hubEarnings, setHubEarnings] = useState({ balance: 0, totalEarned: 0, adminCommissionDeducted: 0, transactions: [] });
@@ -55,6 +56,59 @@ export default function HubHome() {
       fetchHubWallet(selectedHub._id);
     }
   }, [selectedHub?._id]);
+
+  // Fetch REAL driving road distances (Google Routes API with OSRM fallback) for destination hub dropdown
+  useEffect(() => {
+    if (!selectedHub?._id || relayOrders.length === 0 || allActiveHubs.length === 0) return;
+    const originOrders = relayOrders.filter(o =>
+      o.status === 'Source Hub Received' &&
+      (!o.metadata?.sourceHub || String(o.metadata.sourceHub?._id || o.metadata.sourceHub) === String(selectedHub._id))
+    );
+    const candidates = allActiveHubs.filter(h => String(h._id) !== String(selectedHub._id));
+    let cancelled = false;
+
+    const tasks = [];
+    originOrders.forEach(order => {
+      const dLat = order.dropLocation?.lat;
+      const dLng = order.dropLocation?.lng;
+      if (dLat == null || dLng == null) return;
+      candidates.forEach(h => {
+        const hLat = h.address?.lat;
+        const hLng = h.address?.lng;
+        if (hLat == null || hLng == null) return;
+        const key = `${order._id}_${h._id}`;
+        if (roadDistances[key] !== undefined) return;
+        tasks.push({ key, dLat, dLng, hLat, hLng });
+      });
+    });
+
+    if (tasks.length === 0) return;
+
+    Promise.allSettled(
+      tasks.map(t =>
+        api.get(`/bookings/route-distance?originLat=${t.dLat}&originLng=${t.dLng}&destLat=${t.hLat}&destLng=${t.hLng}`)
+          .then(res => ({
+            key: t.key,
+            km: res.data?.success && typeof res.data.distanceKm === 'number'
+              ? Number(res.data.distanceKm.toFixed(1))
+              : null
+          }))
+      )
+    ).then(results => {
+      if (cancelled) return;
+      const updates = {};
+      results.forEach(r => {
+        if (r.status === 'fulfilled' && r.value.km !== null) {
+          updates[r.value.key] = r.value.km;
+        }
+      });
+      if (Object.keys(updates).length > 0) {
+        setRoadDistances(prev => ({ ...prev, ...updates }));
+      }
+    });
+
+    return () => { cancelled = true; };
+  }, [relayOrders, allActiveHubs, selectedHub?._id]);
 
   const handleHubWithdraw = async (payload) => {
     if (!selectedHub?._id) return false;
@@ -456,10 +510,15 @@ export default function HubHome() {
                 activeList.map((order) => {
                   const candidateHubs = allActiveHubs
                     .filter(h => String(h._id) !== String(selectedHub._id))
-                    .map(h => ({
-                      ...h,
-                      distToDrop: calcHubDistKm(order.dropLocation?.lat, order.dropLocation?.lng, h.address?.lat, h.address?.lng)
-                    }))
+                    .map(h => {
+                      const roadKm = roadDistances[`${order._id}_${h._id}`];
+                      const fallbackKm = calcHubDistKm(order.dropLocation?.lat, order.dropLocation?.lng, h.address?.lat, h.address?.lng);
+                      return {
+                        ...h,
+                        isRoadDist: roadKm !== undefined,
+                        distToDrop: roadKm !== undefined ? roadKm : fallbackKm
+                      };
+                    })
                     .sort((a, b) => (a.distToDrop ?? 99999) - (b.distToDrop ?? 99999));
 
                   const defaultTargetId = targetHubSelection[order._id]
@@ -499,20 +558,20 @@ export default function HubHome() {
                       </div>
 
                       {relayTab === 'origin' && (
-                        <div className="bg-slate-50 border border-slate-200/80 rounded-xl p-3 space-y-2">
+                        <div className="bg-slate-50 border border-slate-200/80 rounded-xl p-3 space-y-2 min-w-0 overflow-hidden">
                           <label className="block text-[10px] font-black text-slate-500 uppercase tracking-wider">
-                            Select Nearest Destination Hub (Sorted by distance to Drop Location)
+                            Select Nearest Destination Hub (Sorted by road distance to Drop Location)
                           </label>
-                          <div className="flex flex-col sm:flex-row gap-2">
+                          <div className="flex flex-col sm:flex-row gap-2 min-w-0">
                             <select
                               value={defaultTargetId}
                               onChange={(e) => setTargetHubSelection(prev => ({ ...prev, [order._id]: e.target.value }))}
-                              className="flex-1 bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs font-bold text-slate-800 outline-none focus:border-[#0052CC]"
+                              className="flex-1 min-w-0 w-full max-w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs font-bold text-slate-800 outline-none focus:border-[#0052CC] truncate"
                             >
                               {candidateHubs.length === 0 && <option value="">No other active hubs available</option>}
                               {candidateHubs.map(h => (
                                 <option key={h._id} value={h._id}>
-                                  {h.name} — {h.address?.city || ''} {h.distToDrop != null ? `(${h.distToDrop} km from drop)` : ''} • {h.address?.line1 || ''}
+                                  {h.name} — {h.address?.city || ''} {h.distToDrop != null ? `(${h.distToDrop} km road${h.isRoadDist ? '' : ' est.'})` : ''} • {h.address?.line1 || ''}
                                 </option>
                               ))}
                             </select>
