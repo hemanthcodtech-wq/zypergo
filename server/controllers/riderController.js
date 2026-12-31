@@ -149,7 +149,7 @@ exports.updateLocation = async (req, res) => {
       if (lat && lng) {
         const activeBooking = await Booking.findOne({
           currentRider: userId,
-          status: { $in: ['Rider Assigned', 'Rider On the Way', 'Arrived at Pickup', 'Picked Up', 'In Transit', 'Out for Delivery'] }
+          status: { $in: ['Rider Assigned', 'Rider On the Way', 'Arrived at Pickup', 'Picked Up', 'In Transit', 'Arrived at Origin Hub', 'Out for Delivery'] }
         }).select('trackingId status pickupLocation dropLocation');
 
         if (activeBooking) {
@@ -967,7 +967,7 @@ exports.getHistory = async (req, res) => {
     const { userId } = req.query;
     if (!userId) return res.status(400).json({ success: false, error: 'User ID is required' });
 
-    const ongoingStatuses = ['Rider Assigned', 'Rider On the Way', 'Arrived at Pickup', 'Picked Up', 'In Transit', 'Out for Delivery', 'Relay Handoff Pending', 'Transhipment Pending'];
+    const ongoingStatuses = ['Rider Assigned', 'Rider On the Way', 'Arrived at Pickup', 'Picked Up', 'In Transit', 'Arrived at Origin Hub', 'Out for Delivery', 'Relay Handoff Pending', 'Transhipment Pending'];
     const completedStatuses = ['Delivered', 'Source Hub Received', 'Destination Hub Received', 'Cancelled', 'Failed'];
 
     const allRiderBookings = await Booking.find({

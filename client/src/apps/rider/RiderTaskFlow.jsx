@@ -317,10 +317,7 @@ export default function RiderTaskFlow({ activeJob, onCompleteJob }) {
     ? (activeJob.hubHandoffCode || `HUB-${String(activeJob.trackingId || activeJob._id || '').slice(-6).toUpperCase()}`)
     : '';
   const hubQrPayload = isHubDrop
-    ? JSON.stringify({
-        trackingId: activeJob.trackingId,
-        code: hubHandoffCode
-      })
+    ? String(activeJob.trackingId || hubHandoffCode).trim()
     : '';
 
   // Real-time listener: when Hub staff scans the Rider QR or enters the Handoff Code & accepts the order

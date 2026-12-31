@@ -79,7 +79,7 @@ export default function HubScan() {
     setScanResult(null);
     setWeightResult(null);
     try {
-      const res = await api.post('/scan/preview', { code: cleaned });
+      const res = await api.post('/scan/preview', { code: cleaned, hubId: selectedHub?._id, scanType });
       if (res.data?.success && res.data?.data) {
         setPreviewOrder(res.data.data);
         setScanInput(res.data.data.trackingId || cleaned);
@@ -93,7 +93,7 @@ export default function HubScan() {
     } finally {
       setPreviewLoading(false);
     }
-  }, []);
+  }, [selectedHub?._id, scanType]);
 
   const handleQrCameraDetected = useCallback((decodedText) => {
     setShowCameraScanner(false);

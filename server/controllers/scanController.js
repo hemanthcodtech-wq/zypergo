@@ -201,6 +201,21 @@ exports.processscan = async (req, res) => {
       });
     }
 
+    // 1.2 Strict Hub ownership check — only the assigned Hub can scan & receive this order
+    if (hubId && (scanType === 'SourceHubReceive' || scanType === 'DestinationHubReceive')) {
+      const assignedHubRef = scanType === 'SourceHubReceive'
+        ? booking.metadata?.sourceHub
+        : booking.metadata?.destinationHub;
+      const assignedHubId = assignedHubRef ? String(assignedHubRef._id || assignedHubRef) : '';
+      if (assignedHubId && assignedHubId !== String(hubId)) {
+        return res.status(403).json({
+          success: false,
+          wrongHub: true,
+          error: 'This order is not related to this hub.'
+        });
+      }
+    }
+
     // 2. Duplicate scan detection
     const existingScan = await ScanEvent.findOne({
       bookingId: booking._id,
@@ -292,27 +307,20 @@ exports.processscan = async (req, res) => {
       booking.assignedRider ||
       null;
 
-    // 6.1 If Hub is receiving from Rider (SourceHubReceive), complete rider's 1st-mile handoff & credit payout
+    // 6.1 If Hub is receiving from Rider (SourceHubReceive), complete rider's 1st-mile handoff & credit exact payout (NO double cut!)
     let riderPayoutCredited = 0;
     if (scanType === 'SourceHubReceive' && previousRiderId) {
       try {
-        const { ensureCommissionConfig } = require('../models/CommissionConfig');
-        const commCfg = await ensureCommissionConfig();
-        const riderCommPct = Number(commCfg?.riderCommissionPercent ?? 20);
-        const grossStage =
-          Number(booking.paymentFlow?.pickup_charge) ||
-          Math.round((booking.pricing?.total || 300) * 0.15);
-        const adminCut = Math.round(grossStage * (riderCommPct / 100));
-        riderPayoutCredited = Math.max(0, grossStage - adminCut);
-
-        if (!booking.commissionSplit) booking.commissionSplit = {};
-        booking.commissionSplit.riderCommission = (Number(booking.commissionSplit.riderCommission) || 0) + adminCut;
-        booking.commissionSplit.totalAdminCommission = (Number(booking.commissionSplit.totalAdminCommission) || 0) + adminCut;
+        riderPayoutCredited = Math.max(
+          0,
+          Math.round(Number(booking.pricing?.riderPayout) || Number(booking.paymentFlow?.pickup_charge) || 0)
+        );
 
         await User.findByIdAndUpdate(previousRiderId, {
           $inc: {
             'riderDetails.earnings.totalEarnings': riderPayoutCredited,
-            'riderDetails.earnings.walletBalance': riderPayoutCredited
+            'riderDetails.earnings.walletBalance': riderPayoutCredited,
+            'riderDetails.earnings.completedTrips': 1
           }
         });
       } catch (payoutErr) {
@@ -545,6 +553,8 @@ exports.previewScan = async (req, res) => {
   try {
     const rawCode = req.body?.code || req.body?.trackingId || req.params?.code || req.query?.code;
     const explicitBookingId = req.body?.bookingId;
+    const hubId = req.body?.hubId || req.query?.hubId;
+    const scanType = req.body?.scanType || req.query?.scanType || 'SourceHubReceive';
 
     if (!rawCode && !explicitBookingId) {
       return res.status(400).json({ success: false, error: 'QR code or Handoff/Tracking code is required.' });
@@ -561,6 +571,21 @@ exports.previewScan = async (req, res) => {
         isDirectCityOrder: true,
         error: 'This is a Within-City Direct Delivery order. Hub QR/Code scan is only for Hub Relay / Outstation orders.'
       });
+    }
+
+    // Strict Hub ownership check — reject other hubs with exact clear message
+    if (hubId && (scanType === 'SourceHubReceive' || scanType === 'DestinationHubReceive')) {
+      const assignedHubRef = scanType === 'SourceHubReceive'
+        ? booking.metadata?.sourceHub
+        : booking.metadata?.destinationHub;
+      const assignedHubId = assignedHubRef ? String(assignedHubRef._id || assignedHubRef) : '';
+      if (assignedHubId && assignedHubId !== String(hubId)) {
+        return res.status(403).json({
+          success: false,
+          wrongHub: true,
+          error: 'This order is not related to this hub.'
+        });
+      }
     }
 
     return res.status(200).json({

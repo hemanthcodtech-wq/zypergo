@@ -1,16 +1,16 @@
 import React, { useState, useEffect } from 'react';
-import { 
-  Clock, 
-  MapPin, 
-  Truck, 
-  CheckCircle2, 
-  ChevronLeft, 
-  Search, 
-  ArrowRight, 
-  Navigation, 
-  Phone, 
-  Calendar, 
-  FileText, 
+import {
+  Clock,
+  MapPin,
+  Truck,
+  CheckCircle2,
+  ChevronLeft,
+  Search,
+  ArrowRight,
+  Navigation,
+  Phone,
+  Calendar,
+  FileText,
   ExternalLink,
   ChevronRight,
   ShieldCheck,
@@ -141,7 +141,7 @@ export default function RiderHistory({ user }) {
             if (window.ReactNativeWebView && typeof window.ReactNativeWebView.postMessage === 'function') {
               window.ReactNativeWebView.postMessage(JSON.stringify({ type: 'ORDER_COMPLETED', orderId: matched._id }));
             }
-          } catch (e) {}
+          } catch (e) { }
           return prev.filter((r) => String(r._id) !== String(bId) && String(r.trackingId) !== String(tId));
         }
         return prev;
@@ -184,7 +184,7 @@ export default function RiderHistory({ user }) {
               completed: rawCompleted,
               rejected: storedRejected
             }));
-          } catch {}
+          } catch { }
         }
       }
     } catch (err) {
@@ -233,7 +233,7 @@ export default function RiderHistory({ user }) {
     return () => {
       window.removeEventListener('zypergo_refresh_orders', handleSync);
       document.removeEventListener('visibilitychange', handleVis);
-      try { if (window.__onSyncOrders === handleSync) delete window.__onSyncOrders; } catch (e) {}
+      try { if (window.__onSyncOrders === handleSync) delete window.__onSyncOrders; } catch (e) { }
     };
   }, []);
 
@@ -287,7 +287,7 @@ export default function RiderHistory({ user }) {
           status: 'Arrived at Pickup'
         }));
       }
-    } catch (e) {}
+    } catch (e) { }
 
     api.post(`/rider/jobs/${ride._id}/update-status`, {
       status: 'Arrived at Pickup',
@@ -332,7 +332,7 @@ export default function RiderHistory({ user }) {
               status: 'Picked Up'
             }));
           }
-        } catch (e) {}
+        } catch (e) { }
 
         // For Hub-to-Hub Relay, ALWAYS navigate to Nearest Source Hub (never final destination city!)
         openTurnByTurnNavigation({
@@ -376,7 +376,7 @@ export default function RiderHistory({ user }) {
         status: 'In Transit',
         reason: isHubDrop ? 'Rider navigating to nearest Origin Hub' : 'Rider navigating to drop destination',
         userId: user?._id || user?.id
-      }).then(() => fetchRiderHistory()).catch(() => {});
+      }).then(() => fetchRiderHistory()).catch(() => { });
     }
   };
 
@@ -401,7 +401,7 @@ export default function RiderHistory({ user }) {
             status: 'Arrived at Origin Hub'
           }));
         }
-      } catch (e) {}
+      } catch (e) { }
       await fetchRiderHistory();
     } catch (err) {
       alert(err.response?.data?.error || 'Failed to update hub arrival status.');
@@ -455,7 +455,7 @@ export default function RiderHistory({ user }) {
     if (!searchQuery.trim()) return list;
 
     const query = searchQuery.toLowerCase();
-    return list.filter(r => 
+    return list.filter(r =>
       (r.trackingId || '').toLowerCase().includes(query) ||
       (r.pickupLocation?.address || '').toLowerCase().includes(query) ||
       (r.dropLocation?.address || '').toLowerCase().includes(query) ||
@@ -467,17 +467,17 @@ export default function RiderHistory({ user }) {
 
   return (
     <div className="min-h-full bg-[#F8FAFC] pb-24 font-sans text-slate-900">
-      
+
       {/* Top Header */}
       <div className="bg-white px-4 py-3 sticky top-0 z-20 shadow-xs border-b border-slate-100 flex items-center justify-between">
         <div className="flex items-center gap-2.5">
-          <button 
+          <button
             type="button"
             onClick={() => {
               if (window.__handleAppBack) window.__handleAppBack();
               else if (window.history.length > 1) navigate(-1);
               else navigate(`${base}/dashboard`);
-            }} 
+            }}
             className="p-1 -ml-1 text-slate-700 hover:bg-slate-50 rounded-full transition-colors cursor-pointer"
           >
             <ChevronLeft size={22} />
@@ -514,7 +514,7 @@ export default function RiderHistory({ user }) {
       </div>
 
       <div className="max-w-md md:max-w-4xl mx-auto px-4 pt-3.5 space-y-3.5">
-        
+
         {/* Success / Error Banners */}
         {actionSuccessNotice && (
           <div className="p-3 bg-emerald-50 text-emerald-800 rounded-2xl text-xs font-bold border border-emerald-200 flex items-center gap-2 animate-in fade-in">
@@ -551,16 +551,16 @@ export default function RiderHistory({ user }) {
         {/* Search Bar */}
         <div className="relative">
           <Search size={15} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
-          <input 
-            type="text" 
+          <input
+            type="text"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder="Search Waybill, Location, or Status..."
             className="w-full pl-9 pr-3.5 py-2.5 bg-white border border-slate-200 rounded-2xl text-xs font-semibold outline-none focus:border-[#FFB703] transition-colors shadow-2xs"
           />
           {searchQuery && (
-            <button 
-              type="button" 
+            <button
+              type="button"
               onClick={() => setSearchQuery('')}
               className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 cursor-pointer"
             >
@@ -572,48 +572,44 @@ export default function RiderHistory({ user }) {
         {/* Horizontal Scrollable Filter Tabs */}
         <div className="overflow-x-auto no-scrollbar py-0.5">
           <div className="flex bg-slate-200/70 p-1 rounded-2xl gap-1 min-w-max">
-            <button 
+            <button
               type="button"
               onClick={() => setActiveTab('all')}
-              className={`px-3.5 py-1.5 text-xs font-black rounded-xl transition-all cursor-pointer whitespace-nowrap ${
-                activeTab === 'all' 
-                  ? 'bg-white text-slate-900 shadow-xs' 
+              className={`px-3.5 py-1.5 text-xs font-black rounded-xl transition-all cursor-pointer whitespace-nowrap ${activeTab === 'all'
+                  ? 'bg-white text-slate-900 shadow-xs'
                   : 'text-slate-500 hover:text-slate-800'
-              }`}
+                }`}
             >
               All Orders ({allRides.length})
             </button>
-            <button 
+            <button
               type="button"
               onClick={() => setActiveTab('ongoing')}
-              className={`px-3.5 py-1.5 text-xs font-black rounded-xl transition-all cursor-pointer whitespace-nowrap flex items-center gap-1.5 ${
-                activeTab === 'ongoing' 
-                  ? 'bg-white text-amber-900 shadow-xs' 
+              className={`px-3.5 py-1.5 text-xs font-black rounded-xl transition-all cursor-pointer whitespace-nowrap flex items-center gap-1.5 ${activeTab === 'ongoing'
+                  ? 'bg-white text-amber-900 shadow-xs'
                   : 'text-slate-500 hover:text-slate-800'
-              }`}
+                }`}
             >
               {ongoingRides.length > 0 && <span className="w-2 h-2 rounded-full bg-amber-500 animate-pulse" />}
               <span>Ongoing ({ongoingRides.length})</span>
             </button>
-            <button 
+            <button
               type="button"
               onClick={() => setActiveTab('completed')}
-              className={`px-3.5 py-1.5 text-xs font-black rounded-xl transition-all cursor-pointer whitespace-nowrap ${
-                activeTab === 'completed' 
-                  ? 'bg-white text-emerald-800 shadow-xs' 
+              className={`px-3.5 py-1.5 text-xs font-black rounded-xl transition-all cursor-pointer whitespace-nowrap ${activeTab === 'completed'
+                  ? 'bg-white text-emerald-800 shadow-xs'
                   : 'text-slate-500 hover:text-slate-800'
-              }`}
+                }`}
             >
               Completed ({completedRides.length})
             </button>
-            <button 
+            <button
               type="button"
               onClick={() => setActiveTab('rejected')}
-              className={`px-3.5 py-1.5 text-xs font-black rounded-xl transition-all cursor-pointer whitespace-nowrap ${
-                activeTab === 'rejected' 
-                  ? 'bg-white text-red-700 shadow-xs' 
+              className={`px-3.5 py-1.5 text-xs font-black rounded-xl transition-all cursor-pointer whitespace-nowrap ${activeTab === 'rejected'
+                  ? 'bg-white text-red-700 shadow-xs'
                   : 'text-slate-500 hover:text-slate-800'
-              }`}
+                }`}
             >
               Rejected ({rejectedRides.length})
             </button>
@@ -631,15 +627,15 @@ export default function RiderHistory({ user }) {
                 {activeTab === 'rejected' ? 'No Rejected Orders' : 'No Orders Found'}
               </h3>
               <p className="text-xs text-slate-500 font-medium max-w-xs mx-auto">
-                {activeTab === 'ongoing' 
-                  ? 'You currently have no active deliveries in progress.' 
-                  : (activeTab === 'completed' 
-                      ? 'No completed delivery rides recorded yet.' 
-                      : (activeTab === 'rejected' 
-                          ? 'No orders have been rejected by you.'
-                          : 'No real orders match your current filter.'))}
+                {activeTab === 'ongoing'
+                  ? 'You currently have no active deliveries in progress.'
+                  : (activeTab === 'completed'
+                    ? 'No completed delivery rides recorded yet.'
+                    : (activeTab === 'rejected'
+                      ? 'No orders have been rejected by you.'
+                      : 'No real orders match your current filter.'))}
               </p>
-              <button 
+              <button
                 type="button"
                 onClick={() => navigate(`${base}/dashboard`)}
                 className="mt-2 py-2 px-4 bg-[#FFB703] hover:bg-[#e5a400] text-slate-950 font-black text-xs rounded-xl shadow-xs transition-colors inline-flex items-center gap-1.5 cursor-pointer"
@@ -660,7 +656,7 @@ export default function RiderHistory({ user }) {
               const isAtDropStage = ['Picked Up', 'In Transit', 'Arrived at Origin Hub', 'Out for Delivery'].includes(ride.status);
 
               return (
-                <div 
+                <div
                   key={ride._id || ride.trackingId}
                   className="bg-white rounded-2xl p-4 border border-slate-100 shadow-xs space-y-3 hover:border-slate-200 transition-colors"
                 >
@@ -673,13 +669,12 @@ export default function RiderHistory({ user }) {
                       </span>
                     </div>
 
-                    <span className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider border ${
-                      isRejected
+                    <span className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider border ${isRejected
                         ? 'bg-red-50 text-red-700 border-red-200'
-                        : isOngoing 
-                          ? 'bg-amber-50 text-amber-800 border-amber-200' 
+                        : isOngoing
+                          ? 'bg-amber-50 text-amber-800 border-amber-200'
                           : 'bg-emerald-50 text-emerald-700 border-emerald-200'
-                    }`}>
+                      }`}>
                       {isOngoing && <span className="w-1.5 h-1.5 rounded-full bg-amber-500 animate-ping" />}
                       {isRejected && <XCircle size={10} />}
                       <span>{ride.status || 'Order'}</span>
@@ -764,11 +759,11 @@ export default function RiderHistory({ user }) {
                   {/* Ongoing Order Execution Workflow */}
                   {isOngoing && (
                     <div className="pt-2 border-t border-slate-100 space-y-2.5">
-                      
+
                       {/* Step A: Heading to Pickup Stage */}
                       {['Rider Assigned', 'Rider On the Way'].includes(ride.status) && (
                         <div className="space-y-2">
-                          <button 
+                          <button
                             type="button"
                             disabled={actionLoading}
                             onClick={() => handleStartRideToPickup(ride)}
@@ -779,7 +774,7 @@ export default function RiderHistory({ user }) {
                             <ArrowRight size={14} />
                           </button>
 
-                          <button 
+                          <button
                             type="button"
                             disabled={actionLoading}
                             onClick={() => handleArrivedAtPickup(ride)}
@@ -806,8 +801,8 @@ export default function RiderHistory({ user }) {
                             <p className="text-[10.5px] text-amber-800 font-medium">Ask sender for the 4-digit start OTP, enter it below to start ride:</p>
 
                             <div className="flex gap-2">
-                              <input 
-                                type="text" 
+                              <input
+                                type="text"
                                 maxLength={4}
                                 placeholder="----"
                                 value={otpInputs[ride._id] || ''}
@@ -829,7 +824,7 @@ export default function RiderHistory({ user }) {
                             </div>
                           </div>
 
-                          <button 
+                          <button
                             type="button"
                             onClick={() => handleStartRideToPickup(ride)}
                             className="w-full py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-[11px] rounded-xl flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
@@ -844,7 +839,7 @@ export default function RiderHistory({ user }) {
                       {isAtDropStage && (
                         <div className="space-y-2">
                           {!(isHubDrop && ride.status === 'Arrived at Origin Hub') && (
-                            <button 
+                            <button
                               type="button"
                               disabled={actionLoading}
                               onClick={() => handleStartRideToDrop(ride)}
@@ -859,12 +854,7 @@ export default function RiderHistory({ user }) {
                           {isHubDrop ? (
                             ride.status === 'Arrived at Origin Hub' ? (() => {
                               const handoffCode = ride.hubHandoffCode || `HUB-${String(ride.trackingId || ride._id || '').slice(-6).toUpperCase()}`;
-                              const qrPayload = JSON.stringify({
-                                trackingId: ride.trackingId,
-                                bookingId: ride._id,
-                                handoffCode,
-                                type: 'ZYPERGO_HUB_HANDOFF'
-                              });
+                              const qrPayload = String(ride.trackingId || handoffCode).trim();
                               return (
                                 <div className="w-full p-4 bg-teal-50/80 border-2 border-[#006D77]/30 rounded-2xl flex flex-col items-center text-center space-y-2.5">
                                   <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-100 text-amber-900 text-[10px] font-black uppercase tracking-wider">
@@ -885,7 +875,7 @@ export default function RiderHistory({ user }) {
                                 </div>
                               );
                             })() : (
-                              <button 
+                              <button
                                 type="button"
                                 disabled={actionLoading}
                                 onClick={() => handleArrivedAtOriginHub(ride)}
@@ -896,7 +886,7 @@ export default function RiderHistory({ user }) {
                               </button>
                             )
                           ) : (
-                            <button 
+                            <button
                               type="button"
                               disabled={actionLoading}
                               onClick={() => promptCompleteDelivery(ride)}
@@ -915,7 +905,7 @@ export default function RiderHistory({ user }) {
                   {/* Completed / Rejected Summary Button */}
                   {!isOngoing && (
                     <div className="pt-1">
-                      <button 
+                      <button
                         type="button"
                         onClick={() => setSelectedRide(ride)}
                         className="w-full py-2 bg-slate-50 hover:bg-slate-100 text-slate-700 font-bold text-xs rounded-xl flex items-center justify-center gap-1.5 border border-slate-200 transition-colors cursor-pointer"
@@ -936,11 +926,11 @@ export default function RiderHistory({ user }) {
 
       {/* Order Details Modal */}
       {selectedRide && (
-        <div 
+        <div
           onClick={() => setSelectedRide(null)}
           className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in"
         >
-          <div 
+          <div
             onClick={(e) => e.stopPropagation()}
             className="bg-white rounded-3xl w-full max-w-sm max-h-[85vh] overflow-y-auto p-5 shadow-2xl relative space-y-4 animate-in zoom-in-95"
           >
@@ -949,7 +939,7 @@ export default function RiderHistory({ user }) {
                 <h3 className="text-sm font-black text-slate-900">Order Details</h3>
                 <p className="font-mono text-xs font-bold text-[#0052CC]">{selectedRide.trackingId || selectedRide._id}</p>
               </div>
-              <button 
+              <button
                 type="button"
                 onClick={() => setSelectedRide(null)}
                 className="w-7 h-7 rounded-full bg-slate-100 flex items-center justify-center text-slate-500 hover:text-slate-800 cursor-pointer"
@@ -998,8 +988,8 @@ export default function RiderHistory({ user }) {
               </div>
             </div>
 
-            <button 
-              type="button" 
+            <button
+              type="button"
               onClick={() => setSelectedRide(null)}
               className="w-full py-2.5 rounded-xl bg-slate-900 text-white font-black text-xs hover:bg-slate-800 transition-colors cursor-pointer"
             >
