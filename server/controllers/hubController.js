@@ -1052,3 +1052,52 @@ exports.getHubWithdrawals = async (req, res) => {
     res.status(500).json({ success: false, error: 'Failed to fetch hub withdrawal requests' });
   }
 };
+
+exports.updateHubLocation = async (req, res) => {
+  try {
+    const hub = await Hub.findById(req.params.id);
+    if (!hub) {
+      return res.status(404).json({ success: false, error: 'Hub not found' });
+    }
+
+    // Security: HubManager / HubOperator can only update their own hub
+    const role = req.user?.role;
+    if (role === 'HubManager' || role === 'HubOperator') {
+      const userId = String(req.user?._id || req.user?.id || '');
+      const assignedHub = String(req.user?.assignedHubForStaff || '');
+      const isOwner = String(hub.managerId || '') === userId || (assignedHub && assignedHub === String(hub._id));
+      if (!isOwner) {
+        return res.status(403).json({ success: false, error: 'You can only update your own hub location.' });
+      }
+    }
+
+    const { address } = req.body || {};
+    if (!address || (!address.line1 && !address.city && (address.lat == null || address.lng == null))) {
+      return res.status(400).json({ success: false, error: 'Please provide hub address or GPS coordinates.' });
+    }
+
+    hub.address = {
+      line1: String(address.line1 ?? hub.address?.line1 ?? '').trim(),
+      city: String(address.city ?? hub.address?.city ?? '').trim(),
+      state: String(address.state ?? hub.address?.state ?? '').trim(),
+      pincode: String(address.pincode ?? hub.address?.pincode ?? '').trim(),
+      lat: address.lat !== '' && address.lat !== undefined && address.lat !== null && !Number.isNaN(Number(address.lat))
+        ? Number(address.lat)
+        : hub.address?.lat,
+      lng: address.lng !== '' && address.lng !== undefined && address.lng !== null && !Number.isNaN(Number(address.lng))
+        ? Number(address.lng)
+        : hub.address?.lng
+    };
+    hub.markModified('address');
+    await hub.save();
+
+    res.status(200).json({
+      success: true,
+      message: 'Hub location updated successfully!',
+      data: hub
+    });
+  } catch (error) {
+    console.error('updateHubLocation error:', error);
+    res.status(500).json({ success: false, error: 'Failed to update hub location.' });
+  }
+};

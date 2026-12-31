@@ -17,6 +17,7 @@ router.put('/:id/reject', authorize('SuperAdmin', 'OperationsAdmin'), logAction(
 router.get('/', authorize('SuperAdmin', 'OperationsAdmin', 'HubManager', 'HubOperator'), hubController.getAllHubs);
 router.get('/destinations', authorize('SuperAdmin', 'OperationsAdmin', 'HubManager', 'HubOperator'), hubController.getDestinationHubs);
 router.post('/', authorize('SuperAdmin', 'OperationsAdmin'), logAction('Hub'), hubController.createHub);
+router.put('/:id/location', authorize('SuperAdmin', 'OperationsAdmin', 'HubManager', 'HubOperator'), logAction('Hub'), hubController.updateHubLocation);
 router.put('/:id', authorize('SuperAdmin', 'OperationsAdmin'), logAction('Hub'), hubController.updateHub);
 router.delete('/:id', authorize('SuperAdmin', 'OperationsAdmin'), logAction('Hub'), hubController.deleteHub);
 router.post('/:id/riders', authorize('SuperAdmin', 'OperationsAdmin', 'HubManager'), logAction('Hub'), hubController.assignRidersToHub);

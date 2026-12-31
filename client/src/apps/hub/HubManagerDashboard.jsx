@@ -13,7 +13,7 @@ const NAV_ITEMS = [
   { id: 'manifests', path: '/dashboard/manifests', label: 'Manifests', icon: FileText },
   { id: 'inventory', path: '/dashboard/inventory', label: 'Inventory', icon: Warehouse },
   { id: 'records', path: '/dashboard/records', label: 'Records', icon: Activity },
-  { id: 'account', path: '/dashboard/account', label: 'Account', icon: User, mobileOnly: true },
+  { id: 'account', path: '/dashboard/account', label: 'Account & Location', icon: User },
 ];
 
 export default function HubManagerDashboard({ onLogout }) {
@@ -201,7 +201,7 @@ export default function HubManagerDashboard({ onLogout }) {
 
         {/* Main Content */}
         <main className="flex-1 p-4 md:p-6 overflow-x-hidden">
-          <Outlet context={{ user, selectedHub, setSelectedHub, hubs, fetchUnscannedAlerts, unscannedAlerts }} />
+          <Outlet context={{ user, selectedHub, setSelectedHub, hubs, setHubs, fetchUnscannedAlerts, unscannedAlerts }} />
         </main>
       </div>
     </div>
