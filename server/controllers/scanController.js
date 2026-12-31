@@ -155,6 +155,7 @@ function formatBookingSummary(booking) {
         }
       : null,
     packageDetails: booking.packageDetails || {},
+    photos: booking.photos || {},
     preferences: booking.preferences || {},
     pricing: booking.pricing || {},
     payment: booking.payment || {},

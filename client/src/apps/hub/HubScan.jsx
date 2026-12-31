@@ -18,6 +18,7 @@ import {
 } from 'lucide-react';
 import { useOutletContext } from 'react-router-dom';
 import api from '../../api';
+import { getImageUrl } from '../../utils/imageUrl';
 import QrCameraScanner from '../../components/common/QrCameraScanner';
 
 const SCAN_TYPES = [
@@ -534,7 +535,7 @@ export default function HubScan() {
                       </span>
                     )}
                   </div>
-                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
+                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 text-xs">
                     <div className="bg-white p-2 rounded-lg border border-amber-100">
                       <span className="text-[10px] text-slate-400 font-bold block">Category</span>
                       <span className="font-bold text-slate-800">{previewOrder.packageDetails?.category || '-'}</span>
@@ -543,15 +544,73 @@ export default function HubScan() {
                       <span className="text-[10px] text-slate-400 font-bold block">Weight</span>
                       <span className="font-bold text-slate-800">{previewOrder.packageDetails?.weight ?? '-'} kg</span>
                     </div>
-                    <div className="bg-white p-2 rounded-lg border border-amber-100">
-                      <span className="text-[10px] text-slate-400 font-bold block">Declared Value</span>
-                      <span className="font-bold text-slate-800">₹{previewOrder.packageDetails?.value ?? 0}</span>
-                    </div>
-                    <div className="bg-white p-2 rounded-lg border border-amber-100">
-                      <span className="text-[10px] text-slate-400 font-bold block">Speed</span>
-                      <span className="font-bold text-slate-800">{previewOrder.preferences?.speed || 'Standard'}</span>
-                    </div>
+                    {Number(previewOrder.packageDetails?.value) > 0 && (
+                      <div className="bg-white p-2 rounded-lg border border-amber-100">
+                        <span className="text-[10px] text-slate-400 font-bold block">Declared Value</span>
+                        <span className="font-bold text-slate-800">₹{previewOrder.packageDetails.value}</span>
+                      </div>
+                    )}
                   </div>
+                  {(previewOrder.photos?.parcelUrl || previewOrder.photos?.senderUrl || previewOrder.photos?.billUrl) && (
+                    <div className="pt-2 border-t border-amber-100 space-y-1.5">
+                      <span className="text-[10px] font-black uppercase tracking-wider text-amber-800 block">
+                        Parcel Images
+                      </span>
+                      <div className="flex flex-wrap gap-2">
+                        {previewOrder.photos?.parcelUrl && (
+                          <a
+                            href={getImageUrl(previewOrder.photos.parcelUrl)}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="group relative block w-24 h-24 rounded-xl overflow-hidden border border-amber-200 bg-white shadow-xs"
+                          >
+                            <img
+                              src={getImageUrl(previewOrder.photos.parcelUrl)}
+                              alt="Parcel"
+                              className="w-full h-full object-cover group-hover:scale-105 transition-transform"
+                            />
+                            <span className="absolute bottom-0 inset-x-0 bg-black/60 text-white text-[9px] font-bold text-center py-0.5">
+                              Parcel
+                            </span>
+                          </a>
+                        )}
+                        {previewOrder.photos?.billUrl && (
+                          <a
+                            href={getImageUrl(previewOrder.photos.billUrl)}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="group relative block w-24 h-24 rounded-xl overflow-hidden border border-amber-200 bg-white shadow-xs"
+                          >
+                            <img
+                              src={getImageUrl(previewOrder.photos.billUrl)}
+                              alt="Bill"
+                              className="w-full h-full object-cover group-hover:scale-105 transition-transform"
+                            />
+                            <span className="absolute bottom-0 inset-x-0 bg-black/60 text-white text-[9px] font-bold text-center py-0.5">
+                              Bill
+                            </span>
+                          </a>
+                        )}
+                        {previewOrder.photos?.senderUrl && (
+                          <a
+                            href={getImageUrl(previewOrder.photos.senderUrl)}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="group relative block w-24 h-24 rounded-xl overflow-hidden border border-amber-200 bg-white shadow-xs"
+                          >
+                            <img
+                              src={getImageUrl(previewOrder.photos.senderUrl)}
+                              alt="Sender"
+                              className="w-full h-full object-cover group-hover:scale-105 transition-transform"
+                            />
+                            <span className="absolute bottom-0 inset-x-0 bg-black/60 text-white text-[9px] font-bold text-center py-0.5">
+                              Sender
+                            </span>
+                          </a>
+                        )}
+                      </div>
+                    </div>
+                  )}
                   {(previewOrder.packageDetails?.description || previewOrder.preferences?.handlingNotes) && (
                     <p className="text-[11px] font-medium text-slate-600">
                       Notes: {previewOrder.packageDetails?.description || previewOrder.preferences?.handlingNotes}
