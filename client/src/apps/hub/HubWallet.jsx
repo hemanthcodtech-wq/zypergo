@@ -1,12 +1,16 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import {
   Wallet, ArrowDownLeft, ArrowUpRight, Search, RefreshCcw,
-  ExternalLink, Calendar, Filter, CheckCircle2, Clock, XCircle
+  ExternalLink, Calendar, Filter, CheckCircle2, Clock, XCircle,
+  X, Package, MapPin, Phone, User, Loader2, ChevronRight
 } from 'lucide-react';
 import { useOutletContext } from 'react-router-dom';
 import api from '../../api';
 import { getImageUrl } from '../../utils/imageUrl';
 import WithdrawalFormPanel from '../../components/common/WithdrawalFormPanel';
+import ParcelTimeline from '../../components/common/ParcelTimeline';
+
+const isRealUrl = (u) => Boolean(u && typeof u === 'string' && !u.includes('default-parcel.png'));
 
 const DATE_RANGES = [
   { id: 'all', label: 'All Time' },
@@ -42,6 +46,29 @@ export default function HubWallet() {
   const [fromDate, setFromDate] = useState('');
   const [toDate, setToDate] = useState('');
   const [searchQuery, setSearchQuery] = useState('');
+  const [selectedTxn, setSelectedTxn] = useState(null);
+  const [orderDetails, setOrderDetails] = useState(null);
+  const [orderLoading, setOrderLoading] = useState(false);
+
+  const openTransactionOrder = async (tx) => {
+    if (tx.type !== 'credit') return;
+    setSelectedTxn(tx);
+    setOrderDetails(null);
+    setOrderLoading(true);
+    try {
+      const r = await api.get(`/hub/${selectedHub._id}/orders`);
+      const list = r.data?.data?.orders || [];
+      const match = list.find(o =>
+        (tx.bookingId && String(o._id) === String(tx.bookingId)) ||
+        (tx.trackingId && String(o.trackingId).toUpperCase() === String(tx.trackingId).toUpperCase())
+      );
+      setOrderDetails(match || null);
+    } catch {
+      setOrderDetails(null);
+    } finally {
+      setOrderLoading(false);
+    }
+  };
 
   const fetchWallet = async (hubId = selectedHub?._id) => {
     if (!hubId) return;
@@ -111,16 +138,17 @@ export default function HubWallet() {
     const items = [];
     const walletTxns = Array.isArray(earnings?.transactions) ? earnings.transactions : [];
     walletTxns.forEach((tx, i) => {
+      const matchTracking = String(tx.title || '').match(/#(ZYP[A-Z0-9]+)/i);
       items.push({
         id: tx._id || `tx-${i}`,
         type: tx.type === 'debit' ? 'debit' : 'credit',
         title: tx.title || 'Order Earning',
         amount: Number(tx.netAmount ?? tx.grossAmount ?? 0),
-        grossAmount: Number(tx.grossAmount ?? 0),
-        commissionAmount: Number(tx.commissionAmount ?? 0),
+        bookingId: tx.bookingId || null,
+        trackingId: matchTracking ? matchTracking[1].toUpperCase() : '',
         status: tx.type === 'debit' ? 'Debited' : 'Credited',
         date: tx.createdAt ? new Date(tx.createdAt) : new Date(),
-        meta: tx.bookingId ? `Order Ref` : 'Wallet Entry'
+        meta: tx.bookingId ? 'Tap to view order details' : 'Wallet Entry'
       });
     });
 
@@ -241,17 +269,11 @@ export default function HubWallet() {
           </button>
         </div>
 
-        <div className="grid grid-cols-3 gap-3 pt-3 border-t border-white/15">
+        <div className="grid grid-cols-2 gap-3 pt-3 border-t border-white/15">
           <div>
             <p className="text-[10px] font-bold uppercase text-teal-200/80">Total Earned</p>
             <p className="text-base sm:text-lg font-black text-emerald-300 mt-0.5">
               ₹{Number(earnings.totalEarned || 0).toLocaleString('en-IN')}
-            </p>
-          </div>
-          <div>
-            <p className="text-[10px] font-bold uppercase text-teal-200/80">Admin Comm.</p>
-            <p className="text-base sm:text-lg font-black text-amber-300 mt-0.5">
-              ₹{Number(earnings.adminCommissionDeducted || 0).toLocaleString('en-IN')}
             </p>
           </div>
           <div>
@@ -387,7 +409,13 @@ export default function HubWallet() {
                   {txns.map(tx => {
                     const isCredit = tx.type === 'credit';
                     return (
-                      <div key={tx.id} className="px-4 sm:px-5 py-3.5 flex items-center justify-between gap-3 hover:bg-slate-50/60 transition">
+                      <div
+                        key={tx.id}
+                        onClick={() => isCredit && openTransactionOrder(tx)}
+                        className={`px-4 sm:px-5 py-3.5 flex items-center justify-between gap-3 transition ${
+                          isCredit ? 'hover:bg-teal-50/50 cursor-pointer' : 'hover:bg-slate-50/60'
+                        }`}
+                      >
                         <div className="flex items-center gap-3 min-w-0">
                           <div className={`w-10 h-10 rounded-full flex items-center justify-center shrink-0 ${
                             isCredit ? 'bg-emerald-50 text-emerald-600' : 'bg-red-50 text-red-600'
@@ -398,12 +426,10 @@ export default function HubWallet() {
                             <p className="text-xs sm:text-sm font-bold text-slate-900 truncate">{tx.title}</p>
                             <div className="flex flex-wrap items-center gap-1.5 text-[10px] font-semibold text-slate-500 mt-0.5">
                               <span>{tx.date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>
-                              {isCredit && tx.commissionAmount > 0 && (
+                              {isCredit && (
                                 <>
                                   <span>•</span>
-                                  <span>Gross: ₹{tx.grossAmount.toLocaleString('en-IN')}</span>
-                                  <span>•</span>
-                                  <span className="text-amber-700">Admin Comm: ₹{tx.commissionAmount.toLocaleString('en-IN')}</span>
+                                  <span className="text-[#006D77] font-bold">Tap to view order details</span>
                                 </>
                               )}
                               {!isCredit && tx.ref && (
@@ -427,20 +453,24 @@ export default function HubWallet() {
                           </div>
                         </div>
 
-                        <div className="text-right shrink-0">
-                          <p className={`text-sm sm:text-base font-black ${isCredit ? 'text-emerald-600' : 'text-red-600'}`}>
-                            {isCredit ? '+' : '-'}₹{tx.amount.toLocaleString('en-IN')}
-                          </p>
-                          {tx.proofUrl && (
-                            <a
-                              href={getImageUrl(tx.proofUrl)}
-                              target="_blank"
-                              rel="noreferrer"
-                              className="text-[10px] font-bold text-[#006D77] hover:underline inline-flex items-center gap-0.5"
-                            >
-                              Proof <ExternalLink size={9} />
-                            </a>
-                          )}
+                        <div className="text-right shrink-0 flex items-center gap-2">
+                          <div>
+                            <p className={`text-sm sm:text-base font-black ${isCredit ? 'text-emerald-600' : 'text-red-600'}`}>
+                              {isCredit ? '+' : '-'}₹{tx.amount.toLocaleString('en-IN')}
+                            </p>
+                            {tx.proofUrl && (
+                              <a
+                                href={getImageUrl(tx.proofUrl)}
+                                target="_blank"
+                                rel="noreferrer"
+                                onClick={(e) => e.stopPropagation()}
+                                className="text-[10px] font-bold text-[#006D77] hover:underline inline-flex items-center gap-0.5"
+                              >
+                                Proof <ExternalLink size={9} />
+                              </a>
+                            )}
+                          </div>
+                          {isCredit && <ChevronRight size={15} className="text-slate-400" />}
                         </div>
                       </div>
                     );
@@ -451,6 +481,146 @@ export default function HubWallet() {
           </div>
         )}
       </div>
+
+      {/* Order Details Modal when clicking a credited transaction */}
+      {selectedTxn && (
+        <div
+          onClick={() => setSelectedTxn(null)}
+          className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="bg-white rounded-2xl w-full max-w-2xl max-h-[88vh] overflow-y-auto shadow-2xl border border-slate-200"
+          >
+            <div className="px-5 py-4 bg-gradient-to-r from-[#006D77] to-teal-700 text-white flex items-center justify-between sticky top-0 z-10">
+              <div>
+                <h3 className="font-black text-base">
+                  {orderDetails?.trackingId ? `Order #${orderDetails.trackingId}` : selectedTxn.title}
+                </h3>
+                <p className="text-xs text-teal-100 font-semibold">
+                  Your Hub Earning: <strong className="text-emerald-300">+₹{selectedTxn.amount.toLocaleString('en-IN')}</strong>
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setSelectedTxn(null)}
+                className="p-1.5 rounded-lg bg-white/15 hover:bg-white/25 text-white cursor-pointer"
+              >
+                <X size={18} />
+              </button>
+            </div>
+
+            <div className="p-5 space-y-4">
+              {orderLoading ? (
+                <div className="py-10 text-center text-slate-400 text-xs font-bold">
+                  <Loader2 size={22} className="animate-spin mx-auto mb-2 text-[#006D77]" />
+                  Loading order details...
+                </div>
+              ) : !orderDetails ? (
+                <div className="py-8 text-center text-slate-500 text-xs font-semibold">
+                  Order details could not be loaded. Credit recorded: <strong>+₹{selectedTxn.amount.toLocaleString('en-IN')}</strong>.
+                </div>
+              ) : (() => {
+                const photos = [...new Set([
+                  ...(Array.isArray(orderDetails.photos?.parcelUrls) ? orderDetails.photos.parcelUrls : []),
+                  orderDetails.photos?.parcelUrl
+                ].filter(isRealUrl))];
+                const senderName = orderDetails.senderDetails?.name || orderDetails.sender?.name || 'Sender';
+                const senderPhone = orderDetails.senderDetails?.phone || orderDetails.sender?.phone || '';
+                const receiverName = orderDetails.receiver?.name || 'Receiver';
+                const receiverPhone = orderDetails.receiver?.phone || '';
+                const receiverAltPhone = orderDetails.receiver?.alternatePhone || '';
+                return (
+                  <>
+                    <ParcelTimeline status={orderDetails.status} />
+
+                    <div className="flex flex-wrap items-center gap-2 text-xs">
+                      <span className="font-mono font-black px-2.5 py-1 rounded-lg bg-slate-100 text-slate-800">
+                        #{orderDetails.trackingId}
+                      </span>
+                      {orderDetails.hubHandoffCode && (
+                        <span className="font-mono font-black px-2.5 py-1 rounded-lg bg-teal-50 text-[#006D77] border border-teal-200">
+                          Code: {orderDetails.hubHandoffCode}
+                        </span>
+                      )}
+                      <span className="font-black uppercase px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-700 border border-emerald-200">
+                        {orderDetails.status}
+                      </span>
+                      <span className="font-bold text-slate-600 flex items-center gap-1 ml-auto">
+                        <Package size={13} /> {orderDetails.packageDetails?.weight || '-'} kg • {orderDetails.packageDetails?.category || 'Parcel'}
+                      </span>
+                    </div>
+
+                    {photos.length > 0 && (
+                      <div className="flex flex-wrap gap-2">
+                        {photos.map((url, i) => (
+                          <a
+                            key={i}
+                            href={getImageUrl(url)}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="block w-20 h-20 rounded-xl overflow-hidden border border-slate-200 bg-slate-50"
+                          >
+                            <img src={getImageUrl(url)} alt={`Photo ${i + 1}`} className="w-full h-full object-cover" />
+                          </a>
+                        ))}
+                      </div>
+                    )}
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                      <div className="p-3 rounded-xl bg-blue-50/60 border border-blue-100 space-y-1">
+                        <div className="text-[10px] font-black uppercase text-blue-700 flex items-center gap-1">
+                          <MapPin size={12} /> Pickup &amp; Sender
+                        </div>
+                        <p className="font-semibold text-slate-800">{orderDetails.pickupLocation?.address || 'N/A'}</p>
+                        <div className="pt-1 border-t border-blue-100 flex flex-wrap items-center gap-2 font-bold">
+                          <span className="flex items-center gap-1"><User size={11} /> {senderName}</span>
+                          {senderPhone && (
+                            <a href={`tel:${senderPhone}`} className="text-blue-700 font-mono flex items-center gap-1 hover:underline">
+                              <Phone size={11} /> {senderPhone}
+                            </a>
+                          )}
+                        </div>
+                      </div>
+                      <div className="p-3 rounded-xl bg-emerald-50/60 border border-emerald-100 space-y-1">
+                        <div className="text-[10px] font-black uppercase text-emerald-700 flex items-center gap-1">
+                          <MapPin size={12} /> Final Drop &amp; Receiver
+                        </div>
+                        <p className="font-semibold text-slate-800">{orderDetails.dropLocation?.address || 'N/A'}</p>
+                        <div className="pt-1 border-t border-emerald-100 flex flex-wrap items-center gap-2 font-bold">
+                          <span className="flex items-center gap-1"><User size={11} /> {receiverName}</span>
+                          {receiverPhone && (
+                            <a href={`tel:${receiverPhone}`} className="text-emerald-700 font-mono flex items-center gap-1 hover:underline">
+                              <Phone size={11} /> {receiverPhone}
+                            </a>
+                          )}
+                          {receiverAltPhone && (
+                            <a href={`tel:${receiverAltPhone}`} className="text-blue-700 font-mono flex items-center gap-1 hover:underline">
+                              <Phone size={11} /> {receiverAltPhone}
+                            </a>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+
+                    {orderDetails.metadata?.destinationHub && (
+                      <div className="px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-xs flex flex-wrap items-center justify-between gap-2">
+                        <span className="font-bold text-slate-700">
+                          Dispatched To: <strong>{orderDetails.metadata.destinationHub.name}</strong>
+                          {orderDetails.metadata.destinationHub.address?.city ? ` (${orderDetails.metadata.destinationHub.address.city})` : ''}
+                        </span>
+                        <span className="font-black text-emerald-600">
+                          Credited: +₹{selectedTxn.amount.toLocaleString('en-IN')}
+                        </span>
+                      </div>
+                    )}
+                  </>
+                );
+              })()}
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

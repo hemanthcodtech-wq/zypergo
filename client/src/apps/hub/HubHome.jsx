@@ -371,7 +371,7 @@ export default function HubHome() {
               <p className="text-[10px] font-black uppercase tracking-wider text-slate-400">Hub Net Wallet Balance</p>
               <p className="text-2xl font-black text-emerald-700 mt-0.5">₹{Number(hubEarnings.balance || 0).toLocaleString('en-IN')}</p>
               <p className="text-[11px] font-semibold text-slate-500 mt-0.5">
-                Total Earned: ₹{Number(hubEarnings.totalEarned || 0).toLocaleString('en-IN')} • Admin Commission Deducted: ₹{Number(hubEarnings.adminCommissionDeducted || 0).toLocaleString('en-IN')}
+                Total Earned: ₹{Number(hubEarnings.totalEarned || 0).toLocaleString('en-IN')}
               </p>
             </div>
             <div className="flex items-center gap-3 flex-wrap">
@@ -379,7 +379,7 @@ export default function HubHome() {
                 <div className="text-right">
                   <p className="text-[10px] font-black uppercase text-slate-400">Latest Credit</p>
                   <p className="text-xs font-bold text-slate-800">{hubEarnings.transactions[0].title}</p>
-                  <p className="text-xs font-black text-emerald-600">+₹{hubEarnings.transactions[0].netAmount} (Comm: ₹{hubEarnings.transactions[0].commissionAmount})</p>
+                  <p className="text-xs font-black text-emerald-600">+₹{hubEarnings.transactions[0].netAmount}</p>
                 </div>
               )}
               <button
