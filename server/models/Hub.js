@@ -52,7 +52,16 @@ const hubSchema = new mongoose.Schema({
       bookingId: { type: mongoose.Schema.Types.ObjectId, ref: 'Booking' },
       createdAt: { type: Date, default: Date.now }
     }]
-  }
+  },
+  notifications: [{
+    title: String,
+    message: String,
+    type: { type: String, enum: ['dispatch', 'arrival', 'last_mile', 'info'], default: 'dispatch' },
+    trackingId: String,
+    bookingId: { type: mongoose.Schema.Types.ObjectId, ref: 'Booking' },
+    read: { type: Boolean, default: false },
+    createdAt: { type: Date, default: Date.now }
+  }]
 }, { timestamps: true });
 
 module.exports = mongoose.model('Hub', hubSchema);

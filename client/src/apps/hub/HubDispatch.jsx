@@ -6,6 +6,7 @@ import {
 import { useOutletContext } from 'react-router-dom';
 import api from '../../api';
 import { getImageUrl } from '../../utils/imageUrl';
+import ParcelTimeline from '../../components/common/ParcelTimeline';
 
 function calcHubDistKm(lat1, lng1, lat2, lng2) {
   if (lat1 == null || lng1 == null || lat2 == null || lng2 == null) return null;
@@ -362,6 +363,9 @@ export default function HubDispatch() {
                 </div>
 
                 <div className="p-4 space-y-3">
+                  {/* Amazon-Style Tracking Timeline */}
+                  <ParcelTimeline status={order.status} />
+
                   {/* Parcel Photos */}
                   {(parcelPhotos.length > 0 || billUrl) && (
                     <div className="space-y-1.5">

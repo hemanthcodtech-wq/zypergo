@@ -1,9 +1,10 @@
 import React, { useState, useEffect } from 'react';
 import {
   Scan, Activity, LayoutDashboard, LogOut,
-  User, Bell, PlusCircle, Menu, X, MapPin, Truck
+  User, Bell, PlusCircle, Menu, X, MapPin, Truck, Building2, CheckCheck
 } from 'lucide-react';
 import { NavLink, Outlet, useNavigate } from 'react-router-dom';
+import { io } from 'socket.io-client';
 import api from '../../api';
 
 const NAV_ITEMS = [
@@ -11,6 +12,7 @@ const NAV_ITEMS = [
   { id: 'book', path: '/dashboard/book', label: 'Book Parcel', icon: PlusCircle },
   { id: 'scan', path: '/dashboard/scan', label: 'Scan Desk', icon: Scan },
   { id: 'dispatch', path: '/dashboard/dispatch', label: 'Pending to Dest Hub', icon: Truck },
+  { id: 'incoming', path: '/dashboard/incoming', label: 'Incoming & Last-Mile', icon: Building2 },
   { id: 'records', path: '/dashboard/records', label: 'Records', icon: Activity },
   { id: 'account', path: '/dashboard/account', label: 'Account & Location', icon: User },
 ];
@@ -35,8 +37,31 @@ export default function HubManagerDashboard({ onLogout }) {
     } catch { return null; }
   });
   const [unscannedAlerts, setUnscannedAlerts] = useState([]);
+  const [hubNotifications, setHubNotifications] = useState([]);
+  const [unreadCount, setUnreadCount] = useState(0);
+  const [notifOpen, setNotifOpen] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const navigate = useNavigate();
+
+  const fetchHubNotifications = async (hubId = selectedHub?._id) => {
+    if (!hubId) return;
+    try {
+      const r = await api.get(`/hub/${hubId}/notifications`);
+      if (r.data?.success) {
+        setHubNotifications(r.data.data || []);
+        setUnreadCount(r.data.unreadCount || 0);
+      }
+    } catch {}
+  };
+
+  const handleMarkAllRead = async () => {
+    if (!selectedHub?._id) return;
+    try {
+      await api.post(`/hub/${selectedHub._id}/notifications/read`);
+      setHubNotifications(prev => prev.map(n => ({ ...n, read: true })));
+      setUnreadCount(0);
+    } catch {}
+  };
 
   useEffect(() => {
     const saved = localStorage.getItem('zypergo_user');
@@ -48,9 +73,34 @@ export default function HubManagerDashboard({ onLogout }) {
     if (selectedHub?._id) {
       try { localStorage.setItem('zypergo_cache_hub_selected', JSON.stringify(selectedHub)); } catch {}
       fetchUnscannedAlerts(selectedHub._id);
+      fetchHubNotifications(selectedHub._id);
     } else {
       setUnscannedAlerts([]);
+      setHubNotifications([]);
+      setUnreadCount(0);
     }
+  }, [selectedHub?._id]);
+
+  // Real-time Socket.IO dispatch alerts for Destination Hub
+  useEffect(() => {
+    if (!selectedHub?._id) return;
+    const socketUrl = import.meta.env.VITE_SOCKET_URL || window.location.origin;
+    const socket = io(socketUrl, { transports: ['websocket', 'polling'] });
+    const onDispatchAlert = (payload) => {
+      if (String(payload?.targetHubId) === String(selectedHub._id)) {
+        setHubNotifications(prev => [{
+          title: payload.title,
+          message: payload.message,
+          trackingId: payload.trackingId,
+          bookingId: payload.bookingId,
+          read: false,
+          createdAt: payload.createdAt || new Date().toISOString()
+        }, ...prev]);
+        setUnreadCount(c => c + 1);
+      }
+    };
+    socket.on('hub_dispatch_alert', onDispatchAlert);
+    return () => socket.disconnect();
   }, [selectedHub?._id]);
 
   const fetchHubs = async () => {
@@ -207,18 +257,64 @@ export default function HubManagerDashboard({ onLogout }) {
             )}
           </div>
 
-          <div className="flex items-center gap-3">
-            {unscannedAlerts.length > 0 && (
-              <button
-                onClick={() => navigate('/dashboard/scan')}
-                className="relative p-2 text-slate-600 hover:bg-slate-100 rounded-lg transition-colors"
-                title="Unscanned Parcel Alerts"
-              >
-                <Bell size={18} className="text-[#006D77]" />
-                <span className="absolute top-1 right-1 w-4 h-4 bg-red-500 rounded-full text-[9px] font-bold text-white flex items-center justify-center">
-                  {unscannedAlerts.length}
+          <div className="flex items-center gap-2 relative">
+            <button
+              type="button"
+              onClick={() => setNotifOpen(v => !v)}
+              className="relative p-2 text-slate-600 hover:bg-slate-100 rounded-lg transition-colors cursor-pointer"
+              title="Hub Notifications"
+            >
+              <Bell size={18} className="text-[#006D77]" />
+              {(unreadCount + unscannedAlerts.length) > 0 && (
+                <span className="absolute top-0.5 right-0.5 min-w-[16px] h-4 px-1 bg-red-500 rounded-full text-[9px] font-bold text-white flex items-center justify-center">
+                  {unreadCount + unscannedAlerts.length}
                 </span>
-              </button>
+              )}
+            </button>
+
+            {notifOpen && (
+              <div className="absolute right-0 top-12 w-80 max-w-[90vw] bg-white border border-slate-200 rounded-2xl shadow-xl z-50 overflow-hidden">
+                <div className="px-4 py-2.5 bg-slate-50 border-b border-slate-100 flex items-center justify-between">
+                  <span className="text-xs font-black text-slate-900">Hub Notifications</span>
+                  {unreadCount > 0 && (
+                    <button
+                      type="button"
+                      onClick={handleMarkAllRead}
+                      className="text-[10px] font-bold text-[#006D77] hover:underline flex items-center gap-1 cursor-pointer"
+                    >
+                      <CheckCheck size={12} /> Mark all read
+                    </button>
+                  )}
+                </div>
+                <div className="max-h-72 overflow-y-auto divide-y divide-slate-100">
+                  {hubNotifications.length === 0 ? (
+                    <p className="p-5 text-center text-xs text-slate-400 font-medium">No dispatch alerts yet.</p>
+                  ) : (
+                    hubNotifications.slice(0, 20).map((n, idx) => (
+                      <button
+                        key={n._id || idx}
+                        type="button"
+                        onClick={() => {
+                          setNotifOpen(false);
+                          navigate('/dashboard/incoming');
+                        }}
+                        className={`w-full text-left px-4 py-3 hover:bg-slate-50 transition cursor-pointer ${!n.read ? 'bg-teal-50/60' : ''}`}
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-xs font-black text-slate-900">{n.title}</span>
+                          {!n.read && <span className="w-2 h-2 rounded-full bg-[#006D77] shrink-0" />}
+                        </div>
+                        <p className="text-[11px] text-slate-600 mt-0.5 line-clamp-2">{n.message}</p>
+                        {n.createdAt && (
+                          <span className="text-[9px] text-slate-400 font-semibold mt-1 block">
+                            {new Date(n.createdAt).toLocaleString([], { dateStyle: 'short', timeStyle: 'short' })}
+                          </span>
+                        )}
+                      </button>
+                    ))
+                  )}
+                </div>
+              </div>
             )}
           </div>
         </header>

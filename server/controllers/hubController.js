@@ -731,6 +731,34 @@ exports.dispatchToHub = async (req, res) => {
       .populate('metadata.sourceHub', 'name code address')
       .populate('metadata.destinationHub', 'name code address');
 
+    const originHubName = populated?.metadata?.sourceHub?.name || 'Origin Hub';
+    const notifTitle = `Incoming Parcel #${booking.trackingId}`;
+    const notifMessage = `Dispatched from ${originHubName} to ${targetHub.name} (${booking.packageDetails?.weight || '-'} kg • ${booking.packageDetails?.category || 'Parcel'}). Drop: ${booking.dropLocation?.address || ''}`;
+
+    // 1. Persist in-panel notification on Destination Hub
+    try {
+      await Hub.findByIdAndUpdate(targetHub._id, {
+        $push: {
+          notifications: {
+            $each: [{
+              title: notifTitle,
+              message: notifMessage,
+              type: 'dispatch',
+              trackingId: booking.trackingId,
+              bookingId: booking._id,
+              read: false,
+              createdAt: new Date()
+            }],
+            $position: 0,
+            $slice: 100
+          }
+        }
+      });
+    } catch (nErr) {
+      console.warn('Hub notification save notice:', nErr.message);
+    }
+
+    // 2. Real-time Socket.IO alert to Destination Hub panel + tracking room
     try {
       const io = require('../socket').getIO();
       if (io) {
@@ -739,6 +767,35 @@ exports.dispatchToHub = async (req, res) => {
           status: 'In Transit',
           booking: populated
         });
+        io.emit('hub_dispatch_alert', {
+          targetHubId: String(targetHub._id),
+          trackingId: booking.trackingId,
+          bookingId: String(booking._id),
+          title: notifTitle,
+          message: notifMessage,
+          createdAt: new Date().toISOString()
+        });
+      }
+    } catch (e) {}
+
+    // 3. Email notification to Destination Hub manager (non-blocking)
+    try {
+      const destEmail = targetHub.contactDetails?.email;
+      if (destEmail) {
+        const htmlBody = `
+          <div style="font-family:Arial,sans-serif;max-width:560px;margin:0 auto;padding:20px;border:1px solid #e2e8f0;border-radius:12px;">
+            <h2 style="color:#006D77;margin-top:0;">Incoming Parcel Dispatched to ${targetHub.name}</h2>
+            <p>A parcel has been dispatched from <strong>${originHubName}</strong> to your hub.</p>
+            <table style="width:100%;border-collapse:collapse;margin:12px 0;font-size:14px;">
+              <tr><td style="padding:6px 0;color:#64748b;">Tracking ID</td><td style="font-weight:bold;">#${booking.trackingId}</td></tr>
+              <tr><td style="padding:6px 0;color:#64748b;">Category / Weight</td><td>${booking.packageDetails?.category || 'Parcel'} • ${booking.packageDetails?.weight || '-'} kg</td></tr>
+              <tr><td style="padding:6px 0;color:#64748b;">Final Drop</td><td>${booking.dropLocation?.address || '-'}</td></tr>
+              <tr><td style="padding:6px 0;color:#64748b;">Receiver</td><td>${booking.receiver?.name || '-'} (${booking.receiver?.phone || '-'})</td></tr>
+            </table>
+            <a href="https://zypergo.com/dashboard/incoming" style="display:inline-block;background:#006D77;color:#fff;text-decoration:none;padding:10px 18px;border-radius:8px;font-weight:bold;">Open Incoming &amp; Last-Mile</a>
+          </div>
+        `;
+        NotificationService.sendEmail(destEmail, `Incoming Parcel #${booking.trackingId} Dispatched to ${targetHub.name} - ZyperGo`, htmlBody).catch(() => {});
       }
     } catch (e) {}
 
@@ -746,6 +803,30 @@ exports.dispatchToHub = async (req, res) => {
   } catch (error) {
     console.error('Error dispatching to hub:', error);
     res.status(500).json({ success: false, error: 'Failed to dispatch order to destination hub' });
+  }
+};
+
+exports.getHubNotifications = async (req, res) => {
+  try {
+    const hub = await Hub.findById(req.params.id).select('notifications').lean();
+    if (!hub) return res.status(404).json({ success: false, error: 'Hub not found' });
+    const list = Array.isArray(hub.notifications) ? hub.notifications : [];
+    const unreadCount = list.filter(n => !n.read).length;
+    res.status(200).json({ success: true, data: list, unreadCount });
+  } catch (error) {
+    res.status(500).json({ success: false, error: 'Failed to fetch hub notifications' });
+  }
+};
+
+exports.markHubNotificationsRead = async (req, res) => {
+  try {
+    await Hub.updateOne(
+      { _id: req.params.id },
+      { $set: { 'notifications.$[].read': true } }
+    );
+    res.status(200).json({ success: true, message: 'All notifications marked as read' });
+  } catch (error) {
+    res.status(500).json({ success: false, error: 'Failed to mark notifications as read' });
   }
 };
 
