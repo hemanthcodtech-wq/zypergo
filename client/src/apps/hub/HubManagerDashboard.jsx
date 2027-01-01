@@ -16,9 +16,24 @@ const NAV_ITEMS = [
 ];
 
 export default function HubManagerDashboard({ onLogout }) {
-  const [user, setUser] = useState({ name: 'Hub Manager', role: 'HubManager', phone: '' });
-  const [hubs, setHubs] = useState([]);
-  const [selectedHub, setSelectedHub] = useState(null);
+  const [user, setUser] = useState(() => {
+    try {
+      const saved = localStorage.getItem('zypergo_user');
+      return saved ? JSON.parse(saved) : { name: 'Hub Manager', role: 'HubManager', phone: '' };
+    } catch { return { name: 'Hub Manager', role: 'HubManager', phone: '' }; }
+  });
+  const [hubs, setHubs] = useState(() => {
+    try {
+      const raw = localStorage.getItem('zypergo_cache_hubs');
+      return raw ? JSON.parse(raw) : [];
+    } catch { return []; }
+  });
+  const [selectedHub, setSelectedHub] = useState(() => {
+    try {
+      const raw = localStorage.getItem('zypergo_cache_hub_selected');
+      return raw ? JSON.parse(raw) : null;
+    } catch { return null; }
+  });
   const [unscannedAlerts, setUnscannedAlerts] = useState([]);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const navigate = useNavigate();
@@ -31,6 +46,7 @@ export default function HubManagerDashboard({ onLogout }) {
 
   useEffect(() => {
     if (selectedHub?._id) {
+      try { localStorage.setItem('zypergo_cache_hub_selected', JSON.stringify(selectedHub)); } catch {}
       fetchUnscannedAlerts(selectedHub._id);
     } else {
       setUnscannedAlerts([]);
@@ -42,7 +58,13 @@ export default function HubManagerDashboard({ onLogout }) {
       const r = await api.get('/hub');
       const hubList = r.data.data || [];
       setHubs(hubList);
-      if (hubList.length > 0) setSelectedHub(hubList[0]);
+      try { localStorage.setItem('zypergo_cache_hubs', JSON.stringify(hubList)); } catch {}
+      if (hubList.length > 0) {
+        setSelectedHub(prev => {
+          const match = prev?._id ? hubList.find(h => String(h._id) === String(prev._id)) : null;
+          return match || hubList[0];
+        });
+      }
     } catch {}
   };
 

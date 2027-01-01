@@ -629,11 +629,12 @@ exports.getHubOrders = async (req, res) => {
         };
 
     const orders = await Booking.find(filter)
+      .select('trackingId hubHandoffCode status deliveryMode pickupLocation dropLocation sender senderDetails receiver packageDetails photos pricing payment paymentFlow helpers metadata updatedAt createdAt')
       .populate('sender', 'name phone')
       .populate('metadata.sourceHub', 'name code address contactPhone')
       .populate('metadata.destinationHub', 'name code address contactPhone')
-      .sort({ createdAt: -1 })
-      .limit(100)
+      .sort({ updatedAt: -1 })
+      .limit(30)
       .lean();
 
     res.status(200).json({

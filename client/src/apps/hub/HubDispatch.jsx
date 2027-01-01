@@ -21,23 +21,62 @@ const isRealUrl = (u) => Boolean(u && typeof u === 'string' && !u.includes('defa
 
 export default function HubDispatch() {
   const { selectedHub } = useOutletContext();
+  const getCacheKey = (hubId) => `zypergo_cache_hub_dispatch_${hubId || 'anon'}`;
+  const getDistCacheKey = (hubId) => `zypergo_cache_hub_dist_${hubId || 'anon'}`;
+  const readCache = (hubId) => {
+    if (!hubId) return null;
+    try {
+      const raw = localStorage.getItem(getCacheKey(hubId));
+      return raw ? JSON.parse(raw) : null;
+    } catch { return null; }
+  };
+  const readDistCache = (hubId) => {
+    if (!hubId) return {};
+    try {
+      const raw = localStorage.getItem(getDistCacheKey(hubId));
+      return raw ? JSON.parse(raw) : {};
+    } catch { return {}; }
+  };
+
+  const initialCache = readCache(selectedHub?._id);
   const [tab, setTab] = useState('pending'); // 'pending' | 'completed'
-  const [orders, setOrders] = useState([]);
-  const [allActiveHubs, setAllActiveHubs] = useState([]);
+  const [orders, setOrders] = useState(() => initialCache?.orders || []);
+  const [allActiveHubs, setAllActiveHubs] = useState(() => initialCache?.hubs || []);
   const [loading, setLoading] = useState(false);
   const [targetHubSelection, setTargetHubSelection] = useState({});
-  const [roadDistances, setRoadDistances] = useState({});
+  const [roadDistances, setRoadDistances] = useState(() => readDistCache(selectedHub?._id));
   const [actionBusyId, setActionBusyId] = useState(null);
   const [notice, setNotice] = useState('');
 
   const fetchOrders = async (hubId = selectedHub?._id) => {
     if (!hubId) return;
-    setLoading(true);
+    const cached = readCache(hubId);
+    if (!cached) setLoading(true);
     try {
       const r = await api.get(`/hub/${hubId}/orders`);
       if (r.data?.success && r.data?.data) {
-        setOrders(r.data.data.orders || []);
-        setAllActiveHubs(r.data.data.hubs || []);
+        const nextOrders = r.data.data.orders || [];
+        const nextHubs = r.data.data.hubs || [];
+        setOrders(nextOrders);
+        setAllActiveHubs(nextHubs);
+        try {
+          localStorage.setItem(getCacheKey(hubId), JSON.stringify({
+            orders: nextOrders.slice(0, 30),
+            hubs: nextHubs
+          }));
+        } catch {
+          // If base64 photos exceed localStorage quota, cache lightweight copy without inline base64
+          try {
+            const liteOrders = nextOrders.slice(0, 30).map(o => ({
+              ...o,
+              photos: {
+                parcelUrl: (o.photos?.parcelUrl && !o.photos.parcelUrl.startsWith('data:')) ? o.photos.parcelUrl : undefined,
+                parcelUrls: Array.isArray(o.photos?.parcelUrls) ? o.photos.parcelUrls.filter(u => u && !u.startsWith('data:')) : []
+              }
+            }));
+            localStorage.setItem(getCacheKey(hubId), JSON.stringify({ orders: liteOrders, hubs: nextHubs }));
+          } catch {}
+        }
       }
     } catch (err) {
       console.error('Failed to load hub dispatch orders:', err);
@@ -48,6 +87,12 @@ export default function HubDispatch() {
 
   useEffect(() => {
     if (selectedHub?._id) {
+      const cached = readCache(selectedHub._id);
+      if (cached) {
+        setOrders(cached.orders || []);
+        setAllActiveHubs(cached.hubs || []);
+      }
+      setRoadDistances(readDistCache(selectedHub._id));
       fetchOrders(selectedHub._id);
     }
   }, [selectedHub?._id]);
@@ -98,7 +143,11 @@ export default function HubDispatch() {
         }
       });
       if (Object.keys(updates).length > 0) {
-        setRoadDistances(prev => ({ ...prev, ...updates }));
+        setRoadDistances(prev => {
+          const next = { ...prev, ...updates };
+          try { localStorage.setItem(getDistCacheKey(selectedHub?._id), JSON.stringify(next)); } catch {}
+          return next;
+        });
       }
     });
 
