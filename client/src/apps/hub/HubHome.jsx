@@ -290,7 +290,7 @@ export default function HubHome() {
               { label: 'Received Today', value: receivedTodayCount, color: '#006D77', icon: Package, onClick: () => navigate('/dashboard/dispatch') },
               { label: 'Pending to Dest Hub', value: pendingDestCount, color: '#F59E0B', icon: Truck, onClick: () => navigate('/dashboard/dispatch') },
               { label: 'Dispatched / Completed', value: completedDispatchCount, color: '#10B981', icon: CheckCircle2, onClick: () => navigate('/dashboard/dispatch') },
-              { label: 'Hub Earnings (Wallet)', value: `₹${walletAmt.toLocaleString('en-IN')}`, color: '#0052CC', icon: Wallet, onClick: () => setShowHubWithdraw(v => !v) }
+              { label: 'Hub Earnings (Wallet)', value: `₹${walletAmt.toLocaleString('en-IN')}`, color: '#0052CC', icon: Wallet, onClick: () => navigate('/dashboard/wallet') }
             ].map(stat => (
               <button
                 key={stat.label}

@@ -9,6 +9,7 @@ import { ProtectedRoute, PublicRoute } from '../components/Auth/RouteGuards';
 import HubScan from './hub/HubScan';
 import HubDispatch from './hub/HubDispatch';
 import HubIncoming from './hub/HubIncoming';
+import HubWallet from './hub/HubWallet';
 import HubManifests from './hub/HubManifests';
 import HubInventory from './hub/HubInventory';
 import HubRecords from './hub/HubRecords';
@@ -110,6 +111,7 @@ export default function HubApp() {
         <Route path="scan" element={<HubScan />} />
         <Route path="dispatch" element={<HubDispatch />} />
         <Route path="incoming" element={<HubIncoming />} />
+        <Route path="wallet" element={<HubWallet />} />
         <Route path="manifests" element={<HubManifests />} />
         <Route path="inventory" element={<HubInventory />} />
         <Route path="records" element={<HubRecords />} />
@@ -122,6 +124,7 @@ export default function HubApp() {
         <Route path="scan" element={<HubScan />} />
         <Route path="dispatch" element={<HubDispatch />} />
         <Route path="incoming" element={<HubIncoming />} />
+        <Route path="wallet" element={<HubWallet />} />
         <Route path="manifests" element={<HubManifests />} />
         <Route path="inventory" element={<HubInventory />} />
         <Route path="records" element={<HubRecords />} />
