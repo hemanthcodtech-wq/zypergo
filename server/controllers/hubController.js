@@ -951,7 +951,7 @@ exports.arriveAtDestinationHub = async (req, res) => {
 
 exports.bookLastMileRider = async (req, res) => {
   try {
-    const { bookingId, hubId } = req.body;
+    const { bookingId, hubId, vehicleType, estimatedPayout, distanceKm } = req.body;
     if (!bookingId) {
       return res.status(400).json({ success: false, error: 'bookingId is required' });
     }
@@ -964,13 +964,25 @@ exports.bookLastMileRider = async (req, res) => {
     const hub = hubId ? await Hub.findById(hubId) : (booking.metadata?.destinationHub ? await Hub.findById(booking.metadata.destinationHub) : null);
     if (!booking.metadata) booking.metadata = {};
     booking.metadata.lastMileRequested = true;
+    if (vehicleType && String(vehicleType).trim()) {
+      booking.metadata.vehicleType = String(vehicleType).trim();
+    }
+    if (Number(estimatedPayout) > 0) {
+      if (!booking.pricing) booking.pricing = {};
+      booking.pricing.riderPayout = Math.round(Number(estimatedPayout));
+    }
+    if (Number(distanceKm) > 0) {
+      booking.metadata.distanceKm = Number(Number(distanceKm).toFixed(1));
+    }
+
+    const selectedVehicle = booking.metadata.vehicleType || 'Tata Ace';
     booking.status = 'Relay Handoff Pending';
     booking.currentRider = null;
     booking.assignedRider = null;
     booking.trackingHistory.push({
       status: 'Relay Handoff Pending',
       location: hub ? `${hub.name} (${hub.address?.city || ''})` : 'Destination Hub',
-      description: 'Destination Hub requested a local Captain for final last-mile delivery.',
+      description: `Destination Hub requested a ${selectedVehicle} Captain for final last-mile delivery.`,
       timestamp: new Date()
     });
 
@@ -980,10 +992,73 @@ exports.bookLastMileRider = async (req, res) => {
       .populate('metadata.sourceHub', 'name code address')
       .populate('metadata.destinationHub', 'name code address');
 
+    // Strict vehicle-type matching + 20km radius-first with all-online fallback
+    const normalizeVehicleBucket = (raw = '') => {
+      const s = String(raw || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+      if (!s) return '';
+      if (s.includes('bike') || s.includes('scooter') || s.includes('2w') || s.includes('two')) return '2w';
+      if (s.includes('mini3') || s.includes('3wmini')) return 'mini_3w';
+      if (s.includes('3w') || s.includes('auto') || s.includes('three')) return '3w';
+      if (s.includes('tataace') || s.includes('ace') || s.includes('chotahathi')) return 'tata_ace';
+      if (s.includes('8ft')) return 'pickup_8ft';
+      if (s.includes('9ft')) return 'pickup_9ft';
+      if (s.includes('14ft')) return 'truck_14ft';
+      if (s.includes('17ft')) return 'truck_17ft';
+      return s;
+    };
+
+    const haversineKm = (aLat, aLng, bLat, bLng) => {
+      const R = 6371;
+      const dLat = (bLat - aLat) * Math.PI / 180;
+      const dLng = (bLng - aLng) * Math.PI / 180;
+      const a = Math.sin(dLat / 2) ** 2 +
+        Math.cos(aLat * Math.PI / 180) * Math.cos(bLat * Math.PI / 180) *
+        Math.sin(dLng / 2) ** 2;
+      return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+    };
+
+    const targetBucket = normalizeVehicleBucket(selectedVehicle);
+    const allOnlineCaptains = await User.find({
+      role: 'Rider',
+      isActive: true,
+      'riderDetails.isOnline': true
+    }).select('fcmToken riderDetails.vehicleType riderDetails.partnerMode riderDetails.currentLocation');
+
+    const matchingVehicleCaptains = allOnlineCaptains.filter(c => {
+      const rd = c.riderDetails || {};
+      if (rd.partnerMode === 'Helper') return false;
+      const cBucket = normalizeVehicleBucket(rd.vehicleType);
+      return Boolean(targetBucket && cBucket && cBucket === targetBucket);
+    });
+
+    const hubLat = hub?.address?.lat;
+    const hubLng = hub?.address?.lng;
+    const nearbyCaptains = (hubLat != null && hubLng != null)
+      ? matchingVehicleCaptains.filter(c => {
+          const cl = c.riderDetails?.currentLocation;
+          const cLat = cl?.lat ?? cl?.coordinates?.[1];
+          const cLng = cl?.lng ?? cl?.coordinates?.[0];
+          if (cLat == null || cLng == null) return false;
+          return haversineKm(hubLat, hubLng, cLat, cLng) <= 20;
+        })
+      : [];
+
+    // 20 km radius first; if none found nearby, fall back to ALL online Captains of that matching vehicle type
+    const targetCaptains = nearbyCaptains.length > 0 ? nearbyCaptains : matchingVehicleCaptains;
+    const alertScope = nearbyCaptains.length > 0 ? 'nearby_20km' : 'all_online_fallback';
+    const targetRiderIds = targetCaptains.map(c => String(c._id));
+    const fcmTokens = [...new Set(targetCaptains.map(c => c.fcmToken).filter(Boolean))];
+
     try {
       const io = require('../socket').getIO();
       if (io) {
-        io.to('available_riders').emit('new_booking', populated);
+        const socketPayload = {
+          ...(populated.toObject ? populated.toObject() : populated),
+          vehicleType: selectedVehicle,
+          targetRiderIds,
+          alertScope
+        };
+        io.to('available_riders').emit('new_booking', socketPayload);
         io.to(`track_${booking.trackingId}`).emit('order_status_update', {
           trackingId: booking.trackingId,
           status: 'Relay Handoff Pending',
@@ -992,7 +1067,31 @@ exports.bookLastMileRider = async (req, res) => {
       }
     } catch (e) {}
 
-    res.status(200).json({ success: true, data: populated, message: 'Last-mile Captain alert sent to nearby riders!' });
+    // High-priority FCM background buzzer push notification
+    try {
+      const fcmService = require('../services/fcmService');
+      if (fcmTokens.length > 0) {
+        fcmService.sendOrderBuzzerNotification(fcmTokens, populated);
+      }
+    } catch (fErr) {
+      console.warn('[FCM] Last-mile buzzer notice:', fErr.message);
+    }
+
+    const scopeText = alertScope === 'nearby_20km'
+      ? `within 20 km of ${hub?.name || 'Hub'}`
+      : `all online (none within 20 km)`;
+
+    res.status(200).json({
+      success: true,
+      data: populated,
+      alertedCount: targetCaptains.length,
+      fcmCount: fcmTokens.length,
+      alertScope,
+      vehicleType: selectedVehicle,
+      message: targetCaptains.length > 0
+        ? `Alert sent to ${targetCaptains.length} online ${selectedVehicle} captain(s) — ${scopeText}!`
+        : `No online ${selectedVehicle} captains found right now. Order queued as Relay Handoff Pending.`
+    });
   } catch (error) {
     console.error('Error booking last-mile rider:', error);
     res.status(500).json({ success: false, error: 'Failed to broadcast last-mile rider request' });

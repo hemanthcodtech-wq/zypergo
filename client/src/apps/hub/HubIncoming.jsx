@@ -1,12 +1,29 @@
 import React, { useState, useEffect } from 'react';
 import {
   Truck, Navigation, CheckCircle2, Phone, User, MapPin, Package,
-  RefreshCcw, Loader2, CreditCard, AlertCircle, Building2, Clock
+  RefreshCcw, Loader2, CreditCard, AlertCircle, Building2, Clock, X
 } from 'lucide-react';
 import { useOutletContext } from 'react-router-dom';
 import api from '../../api';
 import { getImageUrl } from '../../utils/imageUrl';
 import ParcelTimeline from '../../components/common/ParcelTimeline';
+
+const VEHICLE_OPTIONS = [
+  { name: 'Scooter', maxKg: 20, base: 40, perKm: 12 },
+  { name: 'Mini 3W', maxKg: 90, base: 80, perKm: 18 },
+  { name: '3 Wheeler', maxKg: 500, base: 150, perKm: 22 },
+  { name: 'Tata Ace', maxKg: 750, base: 250, perKm: 28 },
+  { name: 'Pickup 8ft', maxKg: 1200, base: 350, perKm: 35 },
+  { name: 'Pickup 9ft', maxKg: 1700, base: 450, perKm: 42 },
+  { name: '14ft', maxKg: 3500, base: 700, perKm: 55 },
+  { name: '17ft', maxKg: 10000, base: 900, perKm: 65 }
+];
+
+function suggestVehicleByWeight(weightKg) {
+  const w = Number(weightKg) || 10;
+  const match = VEHICLE_OPTIONS.find(v => w <= v.maxKg);
+  return (match || VEHICLE_OPTIONS[VEHICLE_OPTIONS.length - 1]).name;
+}
 
 const isRealUrl = (u) => Boolean(u && typeof u === 'string' && !u.includes('default-parcel.png'));
 
@@ -27,6 +44,42 @@ export default function HubIncoming() {
   const [loading, setLoading] = useState(false);
   const [actionBusyId, setActionBusyId] = useState(null);
   const [notice, setNotice] = useState('');
+  const [lastMileModal, setLastMileModal] = useState(null);
+  const [lmVehicle, setLmVehicle] = useState('Scooter');
+  const [lmDistanceKm, setLmDistanceKm] = useState(null);
+  const [lmDistLoading, setLmDistLoading] = useState(false);
+
+  const openLastMileModal = async (order) => {
+    const suggested = suggestVehicleByWeight(order.packageDetails?.weight);
+    setLmVehicle(suggested);
+    setLmDistanceKm(null);
+    setLastMileModal(order);
+
+    const hLat = selectedHub?.address?.lat;
+    const hLng = selectedHub?.address?.lng;
+    const dLat = order.dropLocation?.lat;
+    const dLng = order.dropLocation?.lng;
+    if (hLat != null && hLng != null && dLat != null && dLng != null) {
+      setLmDistLoading(true);
+      try {
+        const res = await api.get(`/bookings/route-distance?originLat=${hLat}&originLng=${hLng}&destLat=${dLat}&destLng=${dLng}&static=1`);
+        if (res.data?.success && typeof res.data.distanceKm === 'number') {
+          setLmDistanceKm(Number(res.data.distanceKm.toFixed(1)));
+        }
+      } catch {}
+      setLmDistLoading(false);
+    }
+  };
+
+  const getEstimatedPayout = (order, vehicleName, distKm) => {
+    const precomputed = Number(order?.paymentFlow?.last_mile_charge) || 0;
+    const v = VEHICLE_OPTIONS.find(x => x.name === vehicleName) || VEHICLE_OPTIONS[0];
+    if (distKm != null && distKm > 0) {
+      const roadGross = Math.round(v.base + distKm * v.perKm);
+      return Math.round(roadGross * 0.80); // 80% Captain net after 20% platform commission
+    }
+    return precomputed > 0 ? Math.round(precomputed * 0.80) : v.base;
+  };
 
   const fetchOrders = async (hubId = selectedHub?._id) => {
     if (!hubId) return;
@@ -76,16 +129,20 @@ export default function HubIncoming() {
     }
   };
 
-  const handleBookLastMile = async (order) => {
+  const handleBookLastMile = async (order, vehicleType, estimatedPayout, distanceKm) => {
     setActionBusyId(order._id);
     setNotice('');
     try {
       const r = await api.post('/hub/book-last-mile', {
         bookingId: order._id,
-        hubId: selectedHub?._id
+        hubId: selectedHub?._id,
+        vehicleType,
+        estimatedPayout,
+        distanceKm
       });
       if (r.data?.success) {
-        setNotice(r.data.message || `Last-mile Captain alert sent for #${order.trackingId}!`);
+        setLastMileModal(null);
+        setNotice(r.data.message || `Last-mile ${vehicleType} Captain alert sent for #${order.trackingId}!`);
         await fetchOrders();
       }
     } catch (err) {
@@ -369,7 +426,7 @@ export default function HubIncoming() {
                       <button
                         type="button"
                         disabled={actionBusyId === order._id}
-                        onClick={() => handleBookLastMile(order)}
+                        onClick={() => openLastMileModal(order)}
                         className="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black flex items-center gap-1.5 disabled:opacity-50 cursor-pointer shrink-0"
                       >
                         <Navigation size={14} />
@@ -389,6 +446,91 @@ export default function HubIncoming() {
           })}
         </div>
       )}
+
+      {/* Book Last-Mile Captain Modal (Vehicle Selector + Road KM Payout + 20km Radius Fallback) */}
+      {lastMileModal && (() => {
+        const estPayout = getEstimatedPayout(lastMileModal, lmVehicle, lmDistanceKm);
+        return (
+          <div
+            onClick={() => setLastMileModal(null)}
+            className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4"
+          >
+            <div
+              onClick={(e) => e.stopPropagation()}
+              className="bg-white rounded-2xl w-full max-w-md shadow-2xl border border-slate-200 overflow-hidden"
+            >
+              <div className="px-5 py-4 bg-gradient-to-r from-emerald-600 to-teal-700 text-white flex items-center justify-between">
+                <div>
+                  <h3 className="font-black text-base">Book Last-Mile Captain</h3>
+                  <p className="text-xs text-emerald-100 font-semibold">
+                    Order #{lastMileModal.trackingId} • {lastMileModal.packageDetails?.weight || '-'} kg
+                  </p>
+                </div>
+                <button type="button" onClick={() => setLastMileModal(null)} className="p-1.5 rounded-lg bg-white/15 hover:bg-white/25 cursor-pointer">
+                  <X size={18} />
+                </button>
+              </div>
+
+              <div className="p-5 space-y-4 text-xs">
+                <div className="space-y-1.5">
+                  <label className="block text-[10px] font-black uppercase tracking-wider text-slate-500">
+                    Select Vehicle Type (Auto-suggested by weight)
+                  </label>
+                  <select
+                    value={lmVehicle}
+                    onChange={(e) => setLmVehicle(e.target.value)}
+                    className="w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl font-bold text-slate-900 outline-none focus:border-emerald-600"
+                  >
+                    {VEHICLE_OPTIONS.map(v => (
+                      <option key={v.name} value={v.name}>
+                        {v.name} (up to {v.maxKg} kg)
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div className="grid grid-cols-2 gap-3">
+                  <div className="p-3 rounded-xl bg-slate-50 border border-slate-200">
+                    <span className="text-[10px] font-bold uppercase text-slate-400 block">Hub → Drop Distance</span>
+                    <span className="text-base font-black text-slate-900 mt-0.5 block">
+                      {lmDistLoading ? 'Calculating...' : (lmDistanceKm != null ? `${lmDistanceKm} km` : 'Est. Local')}
+                    </span>
+                  </div>
+                  <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200">
+                    <span className="text-[10px] font-bold uppercase text-emerald-700 block">Captain Payout</span>
+                    <span className="text-base font-black text-emerald-700 mt-0.5 block">
+                      ₹{estPayout.toLocaleString('en-IN')}
+                    </span>
+                  </div>
+                </div>
+
+                <div className="px-3 py-2.5 rounded-xl bg-blue-50 border border-blue-200 text-[11px] font-semibold text-blue-900">
+                  Alerts online <strong>{lmVehicle}</strong> Captains within <strong>20 km</strong> first; if none nearby, automatically alerts <strong>all online {lmVehicle} Captains</strong> (Socket + FCM Buzzer).
+                </div>
+
+                <div className="flex gap-2 pt-1">
+                  <button
+                    type="button"
+                    onClick={() => setLastMileModal(null)}
+                    className="flex-1 py-2.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-black cursor-pointer"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="button"
+                    disabled={actionBusyId === lastMileModal._id}
+                    onClick={() => handleBookLastMile(lastMileModal, lmVehicle, estPayout, lmDistanceKm)}
+                    className="flex-1 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-black flex items-center justify-center gap-1.5 disabled:opacity-50 cursor-pointer"
+                  >
+                    <Navigation size={14} />
+                    <span>{actionBusyId === lastMileModal._id ? 'Sending...' : 'Send Captain Alert'}</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        );
+      })()}
     </div>
   );
 }
