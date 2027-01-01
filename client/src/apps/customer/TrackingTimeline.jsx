@@ -1068,8 +1068,8 @@ export default function TrackingTimeline() {
             </div>
           )}
 
-          {/* Dynamic Real-Time ETA Box (Hidden when order is Cancelled/Failed) */}
-          {!isCancelledOrFailed && (
+          {/* Dynamic Real-Time ETA Box (Within-City live map only — hidden for Outstation & Cancelled/Failed) */}
+          {!isCancelledOrFailed && booking.deliveryMode !== 'HUB_RELAY' && booking.deliveryMode !== 'DIRECT_OUTSTATION' && (
           <div className="bg-gradient-to-r from-blue-50/80 to-indigo-50/80 rounded-2xl p-3.5 border border-blue-100/90 flex items-center justify-between shadow-2xs">
             <div>
               <div className="flex items-center gap-1.5">
@@ -1107,7 +1107,8 @@ export default function TrackingTimeline() {
             );
           })()}
 
-          {/* Stepper Progress Bar */}
+          {/* Stepper Progress Bar (Within-City only — Outstation already has the clean 7-step Amazon tracker above) */}
+          {booking.deliveryMode !== 'HUB_RELAY' && booking.deliveryMode !== 'DIRECT_OUTSTATION' && (
           <div className="mt-4 pt-3 border-t border-slate-100">
             <div className="flex justify-between relative mb-2">
               <div className="absolute top-1/2 left-0 right-0 h-0.5 bg-slate-200 -translate-y-1/2 z-0"></div>
@@ -1129,6 +1130,7 @@ export default function TrackingTimeline() {
               <span>Delivered</span>
             </div>
           </div>
+          )}
         </div>
 
         {/* Assigned Captain Card with Call Action (Hidden when Cancelled/Failed) */}
@@ -1238,7 +1240,8 @@ export default function TrackingTimeline() {
           </div>
         ) : null}
 
-        {/* Tracking Timeline Activity */}
+        {/* Raw Tracking History dump hidden for Outstation — clean 7-step Amazon checklist above is sufficient */}
+        {booking.deliveryMode !== 'HUB_RELAY' && booking.deliveryMode !== 'DIRECT_OUTSTATION' && (
         <div className="bg-white rounded-3xl p-4.5 border border-slate-100 shadow-xs">
           <h3 className="text-xs font-black text-slate-900 uppercase tracking-wider mb-4">Tracking History</h3>
           
@@ -1269,6 +1272,7 @@ export default function TrackingTimeline() {
             )}
           </div>
         </div>
+        )}
 
         {/* Route Details Card */}
         <div className="bg-white rounded-2xl p-4 border border-slate-100 shadow-xs space-y-3">
