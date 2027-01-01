@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import {
   Truck, Navigation, CheckCircle2, Phone, User, MapPin, Package,
-  RefreshCcw, Loader2, CreditCard, AlertCircle, Building2
+  RefreshCcw, Loader2, CreditCard, AlertCircle, Building2, Clock
 } from 'lucide-react';
 import { useOutletContext } from 'react-router-dom';
 import api from '../../api';
@@ -219,6 +219,49 @@ export default function HubIncoming() {
                 <div className="p-4 space-y-3">
                   {/* Amazon-Style Tracking Timeline */}
                   <ParcelTimeline status={order.status} />
+
+                  {/* Transit & Collection Point Details (for Train / Air / Bus / Road Linehaul) */}
+                  {order.metadata?.transitDetails?.mode && (
+                    <div className="p-3.5 rounded-xl bg-teal-50/80 border-2 border-[#006D77]/25 space-y-2 text-xs">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span className="font-black uppercase px-2.5 py-0.5 rounded bg-[#006D77] text-white text-[10px]">
+                          {order.metadata.transitDetails.mode}
+                        </span>
+                        {order.metadata.transitDetails.expectedArrival && (
+                          <span className="font-black text-amber-800 bg-amber-100 px-2.5 py-0.5 rounded-full text-[10px] flex items-center gap-1">
+                            <Clock size={11} /> ETA: {new Date(order.metadata.transitDetails.expectedArrival).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' })}
+                          </span>
+                        )}
+                      </div>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                        {order.metadata.transitDetails.collectionPoint && (
+                          <div>
+                            <span className="text-[10px] font-black uppercase text-slate-500 block">Collect From</span>
+                            <span className="font-bold text-slate-900">{order.metadata.transitDetails.collectionPoint}</span>
+                          </div>
+                        )}
+                        {(order.metadata.transitDetails.carrierRef || order.metadata.transitDetails.lrNumber) && (
+                          <div>
+                            <span className="text-[10px] font-black uppercase text-slate-500 block">Carrier / LR / Receipt No.</span>
+                            <span className="font-bold text-slate-900 font-mono">
+                              {[order.metadata.transitDetails.carrierRef, order.metadata.transitDetails.lrNumber].filter(Boolean).join(' • ')}
+                            </span>
+                          </div>
+                        )}
+                      </div>
+                      {order.metadata.transitDetails.receiptPhoto && (
+                        <a
+                          href={getImageUrl(order.metadata.transitDetails.receiptPhoto)}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="inline-flex items-center gap-2 pt-1 font-black text-[#0052CC] hover:underline"
+                        >
+                          <img src={getImageUrl(order.metadata.transitDetails.receiptPhoto)} alt="Receipt" className="w-10 h-10 rounded-lg object-cover border border-slate-200" />
+                          <span>View Booking / LR Receipt Photo</span>
+                        </a>
+                      )}
+                    </div>
+                  )}
 
                   {/* Parcel Photos */}
                   {parcelPhotos.length > 0 && (

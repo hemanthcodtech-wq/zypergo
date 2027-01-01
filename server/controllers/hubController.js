@@ -649,7 +649,12 @@ exports.getHubOrders = async (req, res) => {
 
 exports.dispatchToHub = async (req, res) => {
   try {
-    const { bookingId, targetHubId, sourceHubId, carrierName, vehicleNumber } = req.body;
+    const {
+      bookingId, targetHubId, sourceHubId,
+      carrierName, vehicleNumber,
+      transitMode, customTransitMode, collectionPoint,
+      carrierRef, lrNumber, expectedArrival, receiptPhoto
+    } = req.body;
     if (!bookingId || !targetHubId) {
       return res.status(400).json({ success: false, error: 'bookingId and targetHubId are required' });
     }
@@ -664,29 +669,44 @@ exports.dispatchToHub = async (req, res) => {
       return res.status(404).json({ success: false, error: 'Booking not found' });
     }
 
+    const finalMode = (transitMode === 'Other' && customTransitMode?.trim())
+      ? customTransitMode.trim()
+      : (transitMode || carrierName || 'Road / Truck');
+    const finalCollectionPoint = (collectionPoint || '').trim();
+    const finalCarrierRef = (carrierRef || vehicleNumber || '').trim();
+    const finalLrNumber = (lrNumber || '').trim();
+    const finalExpectedArrival = (expectedArrival || '').trim();
+
     if (!booking.metadata) booking.metadata = {};
     if (sourceHubId && !booking.metadata.sourceHub) {
       booking.metadata.sourceHub = sourceHubId;
     }
     booking.metadata.destinationHub = targetHub._id;
+    booking.metadata.transitDetails = {
+      mode: finalMode,
+      collectionPoint: finalCollectionPoint,
+      carrierRef: finalCarrierRef,
+      lrNumber: finalLrNumber,
+      expectedArrival: finalExpectedArrival,
+      receiptPhoto: receiptPhoto || '',
+      dispatchedAt: new Date()
+    };
     booking.status = 'In Transit';
     booking.currentRider = null;
     booking.assignedRider = null;
     booking.trackingHistory.push({
       status: 'In Transit',
-      location: `${targetHub.name} (${targetHub.address?.city || ''})`,
-      description: `Dispatched from Origin Hub to ${targetHub.name}${targetHub.address?.city ? `, ${targetHub.address.city}` : ''}`,
+      location: finalCollectionPoint || `${targetHub.name} (${targetHub.address?.city || ''})`,
+      description: `Dispatched via ${finalMode} to ${targetHub.name}${finalCollectionPoint ? ` (Collect from: ${finalCollectionPoint})` : ''}${finalLrNumber ? ` • LR: ${finalLrNumber}` : ''}`,
       timestamp: new Date()
     });
 
-    if (carrierName || vehicleNumber) {
-      booking.intercityTransitLog.push({
-        carrierName: carrierName || 'ZyperGo Linehaul',
-        vehicleNumber: vehicleNumber || 'HUB-LINEHAUL',
-        dispatchTime: new Date(),
-        status: 'Dispatched'
-      });
-    }
+    booking.intercityTransitLog.push({
+      carrierName: finalMode,
+      vehicleNumber: finalCarrierRef || finalLrNumber || 'HUB-TRANSIT',
+      dispatchTime: new Date(),
+      status: 'Dispatched'
+    });
 
     // Credit Origin Hub wallet (Origin Hub Share + Linehaul Share from post-commission Partner Pool — NO double commission)
     try {
@@ -732,8 +752,17 @@ exports.dispatchToHub = async (req, res) => {
       .populate('metadata.destinationHub', 'name code address');
 
     const originHubName = populated?.metadata?.sourceHub?.name || 'Origin Hub';
-    const notifTitle = `Incoming Parcel #${booking.trackingId}`;
-    const notifMessage = `Dispatched from ${originHubName} to ${targetHub.name} (${booking.packageDetails?.weight || '-'} kg • ${booking.packageDetails?.category || 'Parcel'}). Drop: ${booking.dropLocation?.address || ''}`;
+    const etaFormatted = finalExpectedArrival
+      ? new Date(finalExpectedArrival).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' })
+      : '';
+    const notifTitle = `Incoming #${booking.trackingId} via ${finalMode}`;
+    const notifMessage = [
+      `From ${originHubName}`,
+      finalCollectionPoint ? `Collect from: ${finalCollectionPoint}` : '',
+      finalCarrierRef ? `Carrier/No.: ${finalCarrierRef}` : '',
+      finalLrNumber ? `LR/PNR: ${finalLrNumber}` : '',
+      etaFormatted ? `ETA: ${etaFormatted}` : ''
+    ].filter(Boolean).join(' • ');
 
     // 1. Persist in-panel notification on Destination Hub
     try {
@@ -778,16 +807,22 @@ exports.dispatchToHub = async (req, res) => {
       }
     } catch (e) {}
 
-    // 3. Email notification to Destination Hub manager (non-blocking)
+    // 3. Email notification to Destination Hub manager (includes all 5 transit details, non-blocking)
     try {
       const destEmail = targetHub.contactDetails?.email;
       if (destEmail) {
         const htmlBody = `
-          <div style="font-family:Arial,sans-serif;max-width:560px;margin:0 auto;padding:20px;border:1px solid #e2e8f0;border-radius:12px;">
+          <div style="font-family:Arial,sans-serif;max-width:580px;margin:0 auto;padding:20px;border:1px solid #e2e8f0;border-radius:12px;">
             <h2 style="color:#006D77;margin-top:0;">Incoming Parcel Dispatched to ${targetHub.name}</h2>
             <p>A parcel has been dispatched from <strong>${originHubName}</strong> to your hub.</p>
             <table style="width:100%;border-collapse:collapse;margin:12px 0;font-size:14px;">
-              <tr><td style="padding:6px 0;color:#64748b;">Tracking ID</td><td style="font-weight:bold;">#${booking.trackingId}</td></tr>
+              <tr><td style="padding:6px 0;color:#64748b;width:42%;">Tracking ID</td><td style="font-weight:bold;">#${booking.trackingId}</td></tr>
+              <tr><td style="padding:6px 0;color:#64748b;">1. Transit Mode</td><td style="font-weight:bold;color:#006D77;">${finalMode}</td></tr>
+              <tr><td style="padding:6px 0;color:#64748b;">2. Collection Point</td><td style="font-weight:bold;">${finalCollectionPoint || 'Direct to Hub'}</td></tr>
+              <tr><td style="padding:6px 0;color:#64748b;">3. Carrier / Vehicle No.</td><td>${finalCarrierRef || '-'}</td></tr>
+              <tr><td style="padding:6px 0;color:#64748b;">3b. LR / PNR / Receipt No.</td><td style="font-family:monospace;font-weight:bold;">${finalLrNumber || '-'}</td></tr>
+              <tr><td style="padding:6px 0;color:#64748b;">4. Expected Arrival</td><td style="font-weight:bold;color:#d97706;">${etaFormatted || 'Not specified'}</td></tr>
+              <tr><td style="padding:6px 0;color:#64748b;">5. Receipt Photo</td><td>${receiptPhoto ? 'Attached (view in Hub Panel)' : 'Not attached'}</td></tr>
               <tr><td style="padding:6px 0;color:#64748b;">Category / Weight</td><td>${booking.packageDetails?.category || 'Parcel'} • ${booking.packageDetails?.weight || '-'} kg</td></tr>
               <tr><td style="padding:6px 0;color:#64748b;">Final Drop</td><td>${booking.dropLocation?.address || '-'}</td></tr>
               <tr><td style="padding:6px 0;color:#64748b;">Receiver</td><td>${booking.receiver?.name || '-'} (${booking.receiver?.phone || '-'})</td></tr>
@@ -795,7 +830,7 @@ exports.dispatchToHub = async (req, res) => {
             <a href="https://zypergo.com/dashboard/incoming" style="display:inline-block;background:#006D77;color:#fff;text-decoration:none;padding:10px 18px;border-radius:8px;font-weight:bold;">Open Incoming &amp; Last-Mile</a>
           </div>
         `;
-        NotificationService.sendEmail(destEmail, `Incoming Parcel #${booking.trackingId} Dispatched to ${targetHub.name} - ZyperGo`, htmlBody).catch(() => {});
+        NotificationService.sendEmail(destEmail, `Incoming #${booking.trackingId} via ${finalMode} — Collect at ${finalCollectionPoint || targetHub.name} | ZyperGo`, htmlBody).catch(() => {});
       }
     } catch (e) {}
 

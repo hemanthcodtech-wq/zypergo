@@ -135,7 +135,16 @@ const bookingSchema = new mongoose.Schema({
     assignedPartner: { type: mongoose.Schema.Types.ObjectId, ref: 'Partner' },
     deliveryType: { type: String },
     lastMileRequested: { type: Boolean, default: false },
-    hubCollectionOnly: { type: Boolean, default: false }
+    hubCollectionOnly: { type: Boolean, default: false },
+    transitDetails: {
+      mode: { type: String },
+      collectionPoint: { type: String },
+      carrierRef: { type: String },
+      lrNumber: { type: String },
+      expectedArrival: { type: String },
+      receiptPhoto: { type: String },
+      dispatchedAt: { type: Date }
+    }
   },
   commissionSplit: {
     riderCommission: { type: Number, default: 0 },

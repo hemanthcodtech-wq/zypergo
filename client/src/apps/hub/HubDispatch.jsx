@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import {
   Truck, Send, CheckCircle2, Phone, User, MapPin, Package,
-  RefreshCcw, Loader2, CreditCard, AlertCircle
+  RefreshCcw, Loader2, CreditCard, AlertCircle, X, Clock, Upload
 } from 'lucide-react';
 import { useOutletContext } from 'react-router-dom';
 import api from '../../api';
@@ -48,6 +48,56 @@ export default function HubDispatch() {
   const [roadDistances, setRoadDistances] = useState(() => readDistCache(selectedHub?._id));
   const [actionBusyId, setActionBusyId] = useState(null);
   const [notice, setNotice] = useState('');
+  const [dispatchModal, setDispatchModal] = useState(null); // { order, targetHubId, targetHubName }
+  const [transitForm, setTransitForm] = useState({
+    transitMode: 'Train',
+    customTransitMode: '',
+    collectionPoint: '',
+    carrierRef: '',
+    lrNumber: '',
+    expectedArrival: '',
+    receiptPhoto: ''
+  });
+
+  const handleReceiptUpload = (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = (ev) => {
+      const img = new Image();
+      img.onload = () => {
+        const canvas = document.createElement('canvas');
+        const maxDim = 1000;
+        let w = img.width;
+        let h = img.height;
+        if (w > maxDim || h > maxDim) {
+          if (w > h) { h = Math.round((h * maxDim) / w); w = maxDim; }
+          else { w = Math.round((w * maxDim) / h); h = maxDim; }
+        }
+        canvas.width = w;
+        canvas.height = h;
+        canvas.getContext('2d').drawImage(img, 0, 0, w, h);
+        setTransitForm(prev => ({ ...prev, receiptPhoto: canvas.toDataURL('image/jpeg', 0.72) }));
+      };
+      img.src = ev.target.result;
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const openDispatchModal = (order, targetHubId) => {
+    if (!targetHubId) return;
+    const targetHub = allActiveHubs.find(h => String(h._id) === String(targetHubId));
+    setTransitForm({
+      transitMode: 'Train',
+      customTransitMode: '',
+      collectionPoint: '',
+      carrierRef: '',
+      lrNumber: '',
+      expectedArrival: '',
+      receiptPhoto: ''
+    });
+    setDispatchModal({ order, targetHubId, targetHubName: targetHub?.name || 'Destination Hub' });
+  };
 
   const fetchOrders = async (hubId = selectedHub?._id) => {
     if (!hubId) return;
@@ -155,7 +205,7 @@ export default function HubDispatch() {
     return () => { cancelled = true; };
   }, [orders, allActiveHubs, selectedHub?._id]);
 
-  const handleDispatch = async (order, targetHubId) => {
+  const handleDispatch = async (order, targetHubId, details = {}) => {
     if (!targetHubId) return;
     setActionBusyId(order._id);
     setNotice('');
@@ -163,10 +213,12 @@ export default function HubDispatch() {
       const r = await api.post('/hub/dispatch-to-hub', {
         bookingId: order._id,
         targetHubId,
-        sourceHubId: selectedHub?._id
+        sourceHubId: selectedHub?._id,
+        ...details
       });
       if (r.data?.success) {
-        setNotice(r.data.message || `Order #${order.trackingId} dispatched to Destination Hub!`);
+        setDispatchModal(null);
+        setNotice(r.data.message || `Order #${order.trackingId} dispatched to Destination Hub! Notification sent.`);
         await fetchOrders();
         setTab('completed');
       }
@@ -491,7 +543,7 @@ export default function HubDispatch() {
                         <button
                           type="button"
                           disabled={!defaultTargetId || actionBusyId === order._id}
-                          onClick={() => handleDispatch(order, defaultTargetId)}
+                          onClick={() => openDispatchModal(order, defaultTargetId)}
                           className="px-4 py-2 rounded-lg bg-[#0052CC] hover:bg-[#0047cc] text-white text-xs font-black flex items-center justify-center gap-1.5 disabled:opacity-50 cursor-pointer shrink-0"
                         >
                           <Send size={13} />
@@ -500,21 +552,216 @@ export default function HubDispatch() {
                       </div>
                     </div>
                   ) : (
-                    <div className="px-3 py-2.5 rounded-xl bg-emerald-50 border border-emerald-200 flex flex-wrap items-center justify-between gap-2 text-xs">
-                      <span className="font-bold text-emerald-900 flex items-center gap-1.5">
-                        <CheckCircle2 size={14} className="text-emerald-600" />
-                        Dispatched to: <strong>{order.metadata?.destinationHub?.name || 'Destination Hub'}</strong>
-                        {order.metadata?.destinationHub?.address?.city ? ` (${order.metadata.destinationHub.address.city})` : ''}
-                      </span>
-                      <span className="text-[11px] font-semibold text-emerald-700">
-                        {order.updatedAt ? new Date(order.updatedAt).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' }) : ''}
-                      </span>
+                    <div className="space-y-2">
+                      <div className="px-3 py-2.5 rounded-xl bg-emerald-50 border border-emerald-200 flex flex-wrap items-center justify-between gap-2 text-xs">
+                        <span className="font-bold text-emerald-900 flex items-center gap-1.5">
+                          <CheckCircle2 size={14} className="text-emerald-600" />
+                          Dispatched to: <strong>{order.metadata?.destinationHub?.name || 'Destination Hub'}</strong>
+                          {order.metadata?.destinationHub?.address?.city ? ` (${order.metadata.destinationHub.address.city})` : ''}
+                        </span>
+                        <span className="text-[11px] font-semibold text-emerald-700">
+                          {order.updatedAt ? new Date(order.updatedAt).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' }) : ''}
+                        </span>
+                      </div>
+                      {order.metadata?.transitDetails?.mode && (
+                        <div className="px-3 py-2.5 rounded-xl bg-teal-50/70 border border-teal-200 text-xs flex flex-wrap items-center gap-x-4 gap-y-1.5">
+                          <span className="font-black uppercase px-2 py-0.5 rounded bg-[#006D77] text-white text-[10px]">
+                            {order.metadata.transitDetails.mode}
+                          </span>
+                          {order.metadata.transitDetails.collectionPoint && (
+                            <span className="font-bold text-slate-800">
+                              Collect: <strong className="text-[#006D77]">{order.metadata.transitDetails.collectionPoint}</strong>
+                            </span>
+                          )}
+                          {order.metadata.transitDetails.carrierRef && (
+                            <span className="font-semibold text-slate-700">No.: {order.metadata.transitDetails.carrierRef}</span>
+                          )}
+                          {order.metadata.transitDetails.lrNumber && (
+                            <span className="font-mono font-bold text-slate-800">LR: {order.metadata.transitDetails.lrNumber}</span>
+                          )}
+                          {order.metadata.transitDetails.expectedArrival && (
+                            <span className="font-bold text-amber-800 flex items-center gap-1">
+                              <Clock size={12} /> ETA: {new Date(order.metadata.transitDetails.expectedArrival).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' })}
+                            </span>
+                          )}
+                          {order.metadata.transitDetails.receiptPhoto && (
+                            <a href={getImageUrl(order.metadata.transitDetails.receiptPhoto)} target="_blank" rel="noreferrer" className="text-[#0052CC] font-bold underline">
+                              View Receipt
+                            </a>
+                          )}
+                        </div>
+                      )}
                     </div>
                   )}
                 </div>
               </div>
             );
           })}
+        </div>
+      )}
+
+      {/* Dispatch Transit Details Modal (5 Fields) */}
+      {dispatchModal && (
+        <div
+          onClick={() => setDispatchModal(null)}
+          className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="bg-white rounded-2xl w-full max-w-lg max-h-[90vh] overflow-y-auto shadow-2xl border border-slate-200"
+          >
+            <div className="px-5 py-4 bg-gradient-to-r from-[#0052CC] to-[#00388A] text-white flex items-center justify-between sticky top-0 z-10">
+              <div>
+                <h3 className="font-black text-base">Dispatch Details — #{dispatchModal.order.trackingId}</h3>
+                <p className="text-xs text-blue-100 font-semibold">Sending to: <strong>{dispatchModal.targetHubName}</strong></p>
+              </div>
+              <button type="button" onClick={() => setDispatchModal(null)} className="p-1.5 rounded-lg bg-white/15 hover:bg-white/25 cursor-pointer">
+                <X size={18} />
+              </button>
+            </div>
+
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                handleDispatch(dispatchModal.order, dispatchModal.targetHubId, transitForm);
+              }}
+              className="p-5 space-y-4 text-xs"
+            >
+              {/* 1. Transit Mode */}
+              <div className="space-y-1.5">
+                <label className="block font-black uppercase tracking-wider text-slate-600 text-[10px]">
+                  1. Transit Mode *
+                </label>
+                <div className="grid grid-cols-3 sm:grid-cols-5 gap-1.5">
+                  {['Train', 'Air Cargo', 'Bus Parcel', 'Road / Truck', 'Other'].map(m => (
+                    <button
+                      key={m}
+                      type="button"
+                      onClick={() => setTransitForm(prev => ({ ...prev, transitMode: m }))}
+                      className={`py-2 px-2 rounded-lg font-black text-[11px] border transition cursor-pointer ${
+                        transitForm.transitMode === m
+                          ? 'bg-[#006D77] border-[#006D77] text-white'
+                          : 'bg-slate-50 border-slate-200 text-slate-700 hover:bg-slate-100'
+                      }`}
+                    >
+                      {m}
+                    </button>
+                  ))}
+                </div>
+                {transitForm.transitMode === 'Other' && (
+                  <input
+                    type="text"
+                    required
+                    value={transitForm.customTransitMode}
+                    onChange={(e) => setTransitForm(prev => ({ ...prev, customTransitMode: e.target.value }))}
+                    placeholder="Enter custom transit mode (e.g. Tempo, Courier, Cargo Van)"
+                    className="w-full px-3 py-2 border border-slate-200 rounded-xl font-semibold outline-none focus:border-[#006D77]"
+                  />
+                )}
+              </div>
+
+              {/* 2. Collection Point */}
+              <div className="space-y-1">
+                <label className="block font-black uppercase tracking-wider text-slate-600 text-[10px]">
+                  2. Collection Point (Where Destination Hub collects) *
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={transitForm.collectionPoint}
+                  onChange={(e) => setTransitForm(prev => ({ ...prev, collectionPoint: e.target.value }))}
+                  placeholder="e.g. KSR Bengaluru Railway Station Parcel Office / BLR Air Cargo Gate 2"
+                  className="w-full px-3 py-2.5 border border-slate-200 rounded-xl font-semibold outline-none focus:border-[#006D77]"
+                />
+              </div>
+
+              {/* 3. Carrier / Vehicle No. & LR / Receipt No. */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div className="space-y-1">
+                  <label className="block font-black uppercase tracking-wider text-slate-600 text-[10px]">
+                    3. Train / Flight / Bus / Vehicle No.
+                  </label>
+                  <input
+                    type="text"
+                    value={transitForm.carrierRef}
+                    onChange={(e) => setTransitForm(prev => ({ ...prev, carrierRef: e.target.value }))}
+                    placeholder="e.g. 12785 Kacheguda Exp / TS09AB1234"
+                    className="w-full px-3 py-2.5 border border-slate-200 rounded-xl font-semibold outline-none focus:border-[#006D77]"
+                  />
+                </div>
+                <div className="space-y-1">
+                  <label className="block font-black uppercase tracking-wider text-slate-600 text-[10px]">
+                    LR / PNR / AWB / Receipt No.
+                  </label>
+                  <input
+                    type="text"
+                    value={transitForm.lrNumber}
+                    onChange={(e) => setTransitForm(prev => ({ ...prev, lrNumber: e.target.value }))}
+                    placeholder="e.g. PRL-847329"
+                    className="w-full px-3 py-2.5 border border-slate-200 rounded-xl font-mono font-bold outline-none focus:border-[#006D77]"
+                  />
+                </div>
+              </div>
+
+              {/* 4. Expected Arrival Date & Time */}
+              <div className="space-y-1">
+                <label className="block font-black uppercase tracking-wider text-slate-600 text-[10px]">
+                  4. Expected Arrival Date &amp; Time *
+                </label>
+                <input
+                  type="datetime-local"
+                  required
+                  value={transitForm.expectedArrival}
+                  onChange={(e) => setTransitForm(prev => ({ ...prev, expectedArrival: e.target.value }))}
+                  className="w-full px-3 py-2.5 border border-slate-200 rounded-xl font-semibold outline-none focus:border-[#006D77]"
+                />
+              </div>
+
+              {/* 5. Receipt Photo (Optional) */}
+              <div className="space-y-1.5">
+                <label className="block font-black uppercase tracking-wider text-slate-600 text-[10px]">
+                  5. Parcel / Booking Receipt Photo (Optional)
+                </label>
+                <div className="flex items-center gap-3">
+                  <label className="px-3.5 py-2.5 rounded-xl bg-slate-50 hover:bg-slate-100 border border-slate-200 font-bold text-slate-700 flex items-center gap-1.5 cursor-pointer">
+                    <Upload size={14} className="text-[#006D77]" />
+                    <span>{transitForm.receiptPhoto ? 'Change Photo' : 'Upload Receipt Photo'}</span>
+                    <input type="file" accept="image/*" onChange={handleReceiptUpload} className="hidden" />
+                  </label>
+                  {transitForm.receiptPhoto && (
+                    <div className="relative w-14 h-14 rounded-lg overflow-hidden border border-slate-200">
+                      <img src={transitForm.receiptPhoto} alt="Receipt" className="w-full h-full object-cover" />
+                      <button
+                        type="button"
+                        onClick={() => setTransitForm(prev => ({ ...prev, receiptPhoto: '' }))}
+                        className="absolute top-0.5 right-0.5 bg-red-600 text-white rounded-full p-0.5 cursor-pointer"
+                      >
+                        <X size={10} />
+                      </button>
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              <div className="pt-2 flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setDispatchModal(null)}
+                  className="flex-1 py-2.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-black cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={actionBusyId === dispatchModal.order._id}
+                  className="flex-1 py-2.5 rounded-xl bg-[#0052CC] hover:bg-[#0047cc] text-white font-black flex items-center justify-center gap-1.5 disabled:opacity-50 cursor-pointer"
+                >
+                  <Send size={14} />
+                  <span>{actionBusyId === dispatchModal.order._id ? 'Dispatching...' : 'Confirm & Notify Dest Hub'}</span>
+                </button>
+              </div>
+            </form>
+          </div>
         </div>
       )}
     </div>
