@@ -667,27 +667,6 @@ export default function HubHome() {
         );
       })()}
 
-      {/* Recent Manifests */}
-      <div className="bg-white rounded-xl border border-slate-200/80 shadow-xs overflow-hidden">
-        <div className="px-4 py-3 border-b border-slate-100 flex justify-between items-center bg-slate-50/50">
-          <h3 className="font-bold text-sm text-slate-800 tracking-tight">Recent Manifests</h3>
-          <button onClick={() => navigate('/dashboard/manifests')} className="text-xs font-bold text-[#006D77] bg-white border border-slate-200 px-3 py-1 rounded-lg hover:bg-slate-50 transition-all">View All</button>
-        </div>
-        <div className="divide-y divide-slate-100">
-          {manifests.slice(0, 5).map(m => (
-            <div key={m._id} onClick={() => navigate('/dashboard/manifests')}
-              className="flex items-center justify-between px-4 py-3 hover:bg-slate-50 cursor-pointer transition-all">
-              <div>
-                <div className="font-bold text-sm text-[#006D77]">{m.manifestId}</div>
-                <div className="text-[11px] font-medium text-slate-500 uppercase tracking-wider mt-0.5">{m.manifestType} • {m.parcelCount} parcels</div>
-              </div>
-              <span className={`text-[10px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-full ${statusBadge(m.status)}`}>{m.status}</span>
-            </div>
-          ))}
-          {manifests.length === 0 && <p className="text-slate-400 font-medium text-center py-6 text-xs">No manifests yet</p>}
-        </div>
-      </div>
-
       {/* Unscanned Alerts */}
       {unscannedAlerts?.length > 0 && (
         <div className="bg-red-50 border border-red-200 rounded-xl p-4">

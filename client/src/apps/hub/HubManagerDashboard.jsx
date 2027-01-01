@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import {
-  Scan, FileText, Activity, LayoutDashboard, LogOut,
+  Scan, Activity, LayoutDashboard, LogOut,
   User, Bell, PlusCircle, Menu, X, MapPin, Truck
 } from 'lucide-react';
 import { NavLink, Outlet, useNavigate } from 'react-router-dom';
@@ -11,7 +11,6 @@ const NAV_ITEMS = [
   { id: 'book', path: '/dashboard/book', label: 'Book Parcel', icon: PlusCircle },
   { id: 'scan', path: '/dashboard/scan', label: 'Scan Desk', icon: Scan },
   { id: 'dispatch', path: '/dashboard/dispatch', label: 'Pending to Dest Hub', icon: Truck },
-  { id: 'manifests', path: '/dashboard/manifests', label: 'Manifests', icon: FileText },
   { id: 'records', path: '/dashboard/records', label: 'Records', icon: Activity },
   { id: 'account', path: '/dashboard/account', label: 'Account & Location', icon: User },
 ];
